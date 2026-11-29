@@ -1,9 +1,7 @@
 name: Push enquesta del dia
-# 9:00 and 20:00 Europe/Madrid. Cron is UTC, so we run at :50 for both CET and CEST hours;
-# the script waits for the exact hour and the server ignores repeats.
+# Triggered at 9:00 and 20:00 Europe/Madrid by Supabase pg_cron (push_dispatch() in schema.sql),
+# because GitHub's own schedule runs hours late. Can also be run by hand from the Actions tab.
 on:
-  schedule:
-    - cron: '50 6,7,17,18 * * *'
   workflow_dispatch:
     inputs:
       slot:
@@ -13,7 +11,6 @@ on:
         options: [prova, auto, mati, vespre]
 permissions:
   contents: read
-  actions: write # to re-enable this workflow (GitHub disables schedules after 60 days without commits)
 concurrency: { group: push, cancel-in-progress: false }
 jobs:
   send:
@@ -33,7 +30,3 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: node scripts/push.mjs
-      - name: Keep this schedule enabled
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/push.yml/enable"

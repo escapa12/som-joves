@@ -864,3 +864,28 @@ end $fn$;
 
 grant execute on function push_subscribe(text, text, text), push_unsubscribe(text) to authenticated;
 grant execute on function push_job(text, text), push_done(text, text), push_gone(text, text) to anon, authenticated;
+
+-- ───────────────────────── Push schedule (pg_cron → GitHub Actions) ─────────────────────────
+-- GitHub's own cron runs hours late, so Supabase triggers the sender instead: every hour on the hour,
+-- and push_dispatch() only fires at 9:00 and 20:00 Europe/Madrid (DST handled here).
+-- Needs a Vault secret 'gh_dispatch_token' (fine-grained PAT: som-joves, Actions read/write), set by hand.
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+create or replace function push_dispatch(p_slot text default null) returns bigint
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_h int := extract(hour from now() at time zone 'Europe/Madrid'); v_slot text; v_tok text;
+begin
+  v_slot := coalesce(p_slot, case v_h when 9 then 'mati' when 20 then 'vespre' end);
+  if v_slot is null then return null; end if;
+  select decrypted_secret into v_tok from vault.decrypted_secrets where name = 'gh_dispatch_token';
+  if v_tok is null then raise exception 'falta gh_dispatch_token'; end if;
+  return net.http_post(
+    url := 'https://api.github.com/repos/escapa12/som-joves/actions/workflows/push.yml/dispatches',
+    body := jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('slot', v_slot)),
+    headers := jsonb_build_object('Authorization', 'Bearer ' || v_tok, 'Accept', 'application/vnd.github+json',
+                                  'X-GitHub-Api-Version', '2022-11-28', 'User-Agent', 'som-joves-cron'));
+end $fn$;
+revoke execute on function push_dispatch(text) from public, anon, authenticated;
+
+select cron.schedule('push-enquesta', '0 * * * *', 'select public.push_dispatch()');
