@@ -889,3 +889,61 @@ end $fn$;
 revoke execute on function push_dispatch(text) from public, anon, authenticated;
 
 select cron.schedule('push-enquesta', '0 * * * *', 'select public.push_dispatch()');
+
+-- ───────────────────────── Tier comments ─────────────────────────
+-- Comments on a tier list. To avoid spoilers you can only read/write them once you've guessed the list
+-- (or if you made it); everyone can see how many there are.
+create table if not exists tier_comments (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references tier_games(id) on delete cascade,
+  member_id uuid not null references members(id) on delete cascade,
+  body text not null check (length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists tier_comments_game on tier_comments(game_id, created_at);
+alter table tier_comments enable row level security;
+revoke all on tier_comments from anon, authenticated;
+
+create or replace function tier_can_comment(p_game uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $fn$
+  select is_member() and (
+    exists(select 1 from tier_secrets where game_id = p_game and creator_id = current_member())
+    or exists(select 1 from tier_guesses where game_id = p_game and member_id = current_member()))
+$fn$;
+
+create or replace function tier_comments_list(p_game uuid)
+returns table(id uuid, member_id uuid, body text, created_at timestamptz)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select c.id, c.member_id, c.body, c.created_at from tier_comments c
+  where c.game_id = p_game and tier_can_comment(p_game)
+  order by c.created_at
+$fn$;
+
+create or replace function tier_comment_counts() returns table(game_id uuid, n int)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select c.game_id, count(*)::int from tier_comments c where is_member() group by c.game_id
+$fn$;
+
+create or replace function tier_comment_add(p_game uuid, p_body text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_id uuid; v_body text := btrim(coalesce(p_body, ''));
+begin
+  if current_member() is null or not is_member() then raise exception 'no_membre'; end if;
+  if not exists(select 1 from tier_games where id = p_game) then raise exception 'joc_desconegut'; end if;
+  if not tier_can_comment(p_game) then raise exception 'respon_primer'; end if;
+  if length(v_body) not between 1 and 500 then raise exception 'comentari_invalid'; end if;
+  insert into tier_comments(game_id, member_id, body) values (p_game, current_member(), v_body) returning id into v_id;
+  return v_id;
+end $fn$;
+
+create or replace function tier_comment_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+begin
+  if not exists(select 1 from tier_comments where id = p_id and (member_id = current_member() or is_admin())) then
+    raise exception 'no_permis';
+  end if;
+  delete from tier_comments where id = p_id;
+end $fn$;
+
+grant execute on function tier_can_comment(uuid), tier_comments_list(uuid), tier_comment_counts(),
+  tier_comment_add(uuid, text), tier_comment_delete(uuid) to authenticated;

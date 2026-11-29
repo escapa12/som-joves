@@ -294,3 +294,10 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .eq-who { min-height: 2rem; }
 .eq-voter { gap: .35rem; background: var(--card2); border-radius: 99px; padding: .15rem .6rem .15rem .15rem; }
 .eq-push { border-color: var(--accent); }
+
+/* ── Tier comments ── */
+.tc-item { align-items: flex-start; }
+.tc-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-del { width: 32px; height: 32px; font-size: 1.1rem; }
+.tc-form { align-items: flex-end; }
+.tc-form textarea { resize: vertical; min-height: 2.8rem; }

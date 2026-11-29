@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Api, MeetupDraft } from './api';
-import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame } from './types';
+import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame } from './types';
 
 function ok<T>(r: { data: T; error: any }): T {
   if (r.error) throw r.error;
@@ -151,6 +151,19 @@ export class SupabaseApi implements Api {
   }
   async tierDelete(gameId: string) {
     ok(await this.sb.rpc('tier_delete', { p_game: gameId }));
+  }
+  async tierComments(gameId: string) {
+    return ok(await this.sb.rpc('tier_comments_list', { p_game: gameId })) as TierComment[];
+  }
+  async tierCommentCounts() {
+    const r = ok(await this.sb.rpc('tier_comment_counts')) as { game_id: string; n: number }[];
+    return Object.fromEntries(r.map((x) => [x.game_id, x.n]));
+  }
+  async tierCommentAdd(gameId: string, body: string) {
+    return ok(await this.sb.rpc('tier_comment_add', { p_game: gameId, p_body: body })) as string;
+  }
+  async tierCommentDelete(id: string) {
+    ok(await this.sb.rpc('tier_comment_delete', { p_id: id }));
   }
 
   async nmMatches(): Promise<NmMatch[]> {

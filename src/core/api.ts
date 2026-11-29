@@ -1,7 +1,7 @@
 import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
   Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
-  FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub,
+  FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment,
 } from './types';
 
 export type MeetupDraft = Omit<Meetup, 'id' | 'created_at' | 'created_by' | 'deleted_at' | 'attendance'> & { id?: string };
@@ -35,6 +35,11 @@ export interface Api {
   tierGuess(gameId: string, category: number, creatorId: string | null): Promise<GuessResult>;
   tierLeaderboard(): Promise<TierScore[]>;
   tierDelete(gameId: string): Promise<void>;
+  tierComments(gameId: string): Promise<TierComment[]>;
+  /** game id → number of comments (visible to everyone, the comments themselves only after guessing). */
+  tierCommentCounts(): Promise<Record<string, number>>;
+  tierCommentAdd(gameId: string, body: string): Promise<string>;
+  tierCommentDelete(id: string): Promise<void>;
 
   // no diguis el mateix
   nmMatches(): Promise<NmMatch[]>;
@@ -82,6 +87,8 @@ const MSG: Record<string, string> = {
   ja_votat_avui: 'Avui ja has votat aquesta persona. Torna demà 😉',
   vot_a_tu_mateix: 'No et pots votar a tu mateix 😅',
   vot_invalid: 'Vot invàlid (0–10).',
+  respon_primer: 'Endevina primer la llista per veure i escriure comentaris 😉',
+  comentari_invalid: 'El comentari ha de tenir entre 1 i 500 caràcters.',
   ja_respost_avui: 'Ja has respost l\'enquesta d\'avui. Torna demà!',
   pregunta_invalida: 'La pregunta necessita text i 4 opcions diferents.',
   massa_preguntes: 'Ja tens 10 preguntes a la cua. Espera que en surtin algunes 😉',

@@ -1,7 +1,7 @@
 // Demo backend: everything in this browser (localStorage). Used when no Supabase env is configured.
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
-import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame } from './types';
+import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame } from './types';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -15,6 +15,7 @@ interface DemoState extends AppData {
   eqDays?: { day: string; question: string; options: string[]; author_id: string | null; bank_id: number | null }[];
   eqVotes?: { day: string; member_id: string; option: number; created_at: string }[];
   push?: (PushSub & { member_id: string })[];
+  tierComments?: (TierComment & { game_id: string })[];
   guesses: { game_id: string; member_id: string; category_index: number; creator_guess_id: string | null; correct_category: boolean; correct_creator: boolean }[];
 }
 
@@ -187,7 +188,31 @@ export class DemoApi implements Api {
     const t = this.s.tiers.find((x) => x.id === gameId)!;
     this.need(this.isAdmin() || t.creator_id === this.s.me);
     this.s.tiers = this.s.tiers.filter((x) => x.id !== gameId); this.s.guesses = this.s.guesses.filter((g) => g.game_id !== gameId); this.save();
+  }  private get tc() { return (this.s.tierComments ??= []); }
+  private tierCan(gameId: string) {
+    const t = this.s.tiers.find((x) => x.id === gameId);
+    return !!t && (t.creator_id === this.s.me || this.s.guesses.some((g) => g.game_id === gameId && g.member_id === this.s.me));
   }
+  async tierComments(gameId: string) {
+    if (!this.tierCan(gameId)) return [];
+    return this.tc.filter((c) => c.game_id === gameId).map(({ game_id: _, ...c }) => c);
+  }
+  async tierCommentCounts() {
+    const r: Record<string, number> = {};
+    for (const c of this.tc) r[c.game_id] = (r[c.game_id] ?? 0) + 1;
+    return r;
+  }
+  async tierCommentAdd(gameId: string, body: string) {
+    this.need(!!this.s.me, 'no_membre'); this.need(this.s.tiers.some((t) => t.id === gameId), 'joc_desconegut');
+    this.need(this.tierCan(gameId), 'respon_primer');
+    const b = body.trim(); this.need(b.length >= 1 && b.length <= 500, 'comentari_invalid');
+    const id = uid(); this.tc.push({ id, game_id: gameId, member_id: this.s.me!, body: b, created_at: new Date().toISOString() }); this.save(); return id;
+  }
+  async tierCommentDelete(id: string) {
+    const c = this.tc.find((x) => x.id === id); this.need(!!c && (c.member_id === this.s.me || this.isAdmin()));
+    this.s.tierComments = this.tc.filter((x) => x.id !== id); this.save();
+  }
+
 
   private get nm() { return (this.s.nm ??= []); }
   private get nmPlays() { return (this.s.nmPlays ??= []); }

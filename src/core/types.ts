@@ -147,3 +147,5 @@ export interface EqResult { member_id: string; option: number }
 export interface EqDay { day: string; question: string; options: string[]; author_id: string | null; counts: number[]; my_vote: number | null }
 export interface EqQueued { id: string; author_id: string; question: string; options: string[]; created_at: string; queue_pos: number }
 export interface PushSub { endpoint: string; p256dh: string; auth: string }
+
+export interface TierComment { id: string; member_id: string; body: string; created_at: string }
