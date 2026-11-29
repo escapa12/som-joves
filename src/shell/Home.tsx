@@ -2,6 +2,7 @@ import { modules } from '../modules';
 import { me, useStore, memberById } from '../core/store';
 import { href } from '../core/router';
 import { Avatar, fmtDate } from '../ui/components';
+import { PushCard } from '../ui/PushCard';
 
 function Badge({ use }: { use: () => string | null }) {
   const b = use();
@@ -22,6 +23,8 @@ export function Home() {
         </div>
         <a href={href('membres/' + m?.id)}><Avatar m={m} size={52} ring /></a>
       </header>
+
+      <PushCard />
 
       <div class="modules">
         {modules.map((mod) => (

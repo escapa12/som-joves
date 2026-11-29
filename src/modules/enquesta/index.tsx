@@ -3,7 +3,6 @@ import type { ModuleDef } from '../../core/registry';
 import { api, getState, isAdmin, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
 import { go, href } from '../../core/router';
-import { disablePush, enablePush, usePushStatus } from '../../core/push';
 import type { EqDay, EqQueued, EqResult, EqState } from '../../core/types';
 import { Avatar, Empty, Header, fmtDate, useConfirm } from '../../ui/components';
 import { tally, whenLabel } from './logic';
@@ -88,33 +87,6 @@ function Results({ options, votes, mine }: { options: string[]; votes: EqResult[
   );
 }
 
-function PushCard() {
-  const [st, reload] = usePushStatus();
-  const [busy, setBusy] = useState(false);
-  const run = async (fn: () => Promise<void>, ok: string) => {
-    setBusy(true);
-    try { await fn(); toast(ok); } catch (e) { toast(humanError(e), 'err'); }
-    setBusy(false); reload();
-  };
-  if (st === 'loading') return null;
-  if (st === 'on') return (
-    <div class="row small-gap muted small">
-      <span class="grow">🔔 Notificacions activades (9:00 i 20:00)</span>
-      <button class="btn ghost small" disabled={busy} onClick={() => run(disablePush, 'Notificacions desactivades')}>Desactivar</button>
-    </div>
-  );
-  return (
-    <div class="card stack tight eq-push">
-      <strong>🔔 Vols que t'avisem?</strong>
-      <span class="small muted">Cada dia a les 9:00 amb la pregunta nova, i a les 20:00 si encara no has respost.</span>
-      {st === 'off' && <button class="btn primary" disabled={busy} onClick={() => run(enablePush, 'Notificacions activades 🔔')}>{busy ? '…' : 'Activar notificacions'}</button>}
-      {st === 'ios-install' && <span class="small">A l'iPhone primer has d'afegir l'app a la pantalla d'inici: a Safari, botó <b>Compartir</b> → <b>Afegir a la pantalla d'inici</b>. Obre-la des d'allà i activa-les aquí.</span>}
-      {st === 'denied' && <span class="small">Les tens bloquejades. Activa-les a la configuració del navegador per a aquesta web.</span>}
-      {st === 'unsupported' && <span class="small">Aquest navegador no permet notificacions.</span>}
-    </div>
-  );
-}
-
 // ───────────────────────── Today ─────────────────────────
 function Today() {
   const st = useEqState();
@@ -145,7 +117,6 @@ function Today() {
   return (
     <div class="page">
       <Header title="Enquesta del dia" back="" />
-      <PushCard />
       {!st ? <p class="muted">Carregant…</p> : (
         <section class="card stack eq-today">
           <div class="row small-gap"><span class="grow"><Author id={st.author_id} /></span><span class="muted small">{fmtDate(st.day)}</span></div>
