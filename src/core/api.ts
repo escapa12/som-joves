@@ -69,6 +69,7 @@ export interface Api {
   tdVote(placements: Placements): Promise<void>;
   tdResults(day: string): Promise<TdResult[]>;
   tdMyVote(day: string): Promise<{ target_id: string; tier: string }[]>;
+  tdVotes(day: string): Promise<{ voter_id: string; target_id: string; tier: string }[]>;
   tdHistory(limit: number): Promise<TdDay[]>;
   tdQueue(): Promise<TdQueued[]>;
   tdAdd(category: string): Promise<string>;

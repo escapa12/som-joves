@@ -255,6 +255,9 @@ export class SupabaseApi implements Api {
   async tdMyVote(day: string) {
     return ok(await this.sb.rpc('td_my_vote', { p_day: day })) as { target_id: string; tier: string }[];
   }
+  async tdVotes(day: string) {
+    return ok(await this.sb.rpc('td_votes_list', { p_day: day })) as { voter_id: string; target_id: string; tier: string }[];
+  }
   async tdHistory(limit: number) {
     return ok(await this.sb.rpc('td_history', { p_limit: limit })) as TdDay[];
   }

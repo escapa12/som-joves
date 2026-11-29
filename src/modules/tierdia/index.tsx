@@ -11,7 +11,7 @@ import { whenLabel } from '../enquesta/logic';
 import { avgTier, pctLabel, personStats } from './logic';
 
 // Tier del dia: one category per day, everyone places every other member in S–E.
-// Once you've voted you see, per person, what % put them in each tier (anonymous).
+// Once you've voted you see, per person, what % put them in each tier; tapping a row shows who voted what.
 
 // ── today's state (shared cache: home badge + page) ──
 let cache: { meId: string | null; st: TdState } | null = null;
@@ -64,7 +64,7 @@ function Vote({ onDone }: { onDone: () => void }) {
   };
   return (
     <div class="stack">
-      <p class="muted small" style={{ margin: 0 }}>Arrossega cada cara al seu tier, o toca una cara i després el tier. Cal col·locar tothom (menys tu). És anònim: només es veuen percentatges.</p>
+      <p class="muted small" style={{ margin: 0 }}>Arrossega cada cara al seu tier, o toca una cara i després el tier. Cal col·locar tothom (menys tu). Els vots són públics: tocant la barra d'algú es veu qui l'ha posat on.</p>
       <Board placements={pl} selected={sel} onTier={(t) => sel && place(sel, t)} renderFace={face} />
       <div class={'bench' + (sel && placed.has(sel) ? ' droppable' : '')} data-bench="1" onClick={() => sel && place(sel, 'bench')}>
         <div class="bench-title">🪑 Banqueta ({bench.length})</div>
@@ -81,8 +81,11 @@ function Vote({ onDone }: { onDone: () => void }) {
 function Results({ day }: { day: string }) {
   const [rows, setRows] = useState<TdResult[] | null>(null);
   const [mine, setMine] = useState<Record<string, string>>({});
+  const [votes, setVotes] = useState<{ voter_id: string; target_id: string; tier: string }[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     api.tdResults(day).then(setRows).catch(() => setRows([]));
+    api.tdVotes(day).then(setVotes).catch(() => {});
     api.tdMyVote(day).then((v) => setMine(Object.fromEntries(v.map((x) => [x.target_id, x.tier])))).catch(() => {});
   }, [day]);
   if (!rows) return <p class="muted">Carregant…</p>;
@@ -93,8 +96,10 @@ function Results({ day }: { day: string }) {
       {stats.map((s, i) => {
         const m = memberById(s.id);
         const top = avgTier(s.avg);
+        const isOpen = open === s.id;
+        const who = TIERS.map((t) => [t, votes.filter((v) => v.target_id === s.id && v.tier === t).map((v) => v.voter_id)] as const).filter(([, ids]) => ids.length);
         return (
-          <div class="row td-row">
+          <div class="row td-row tap" onClick={() => setOpen(isOpen ? null : s.id)}>
             <span class="pos">{i + 1}</span>
             <span class="td-face"><Avatar m={m} size={40} /><b class="td-badge" style={{ background: TIER_COLORS[top] }}>{top}</b></span>
             <div class="grow stack tight" style={{ gap: '.2rem' }}>
@@ -104,7 +109,17 @@ function Results({ day }: { day: string }) {
                   <div style={{ width: `${s.pct[t]}%`, background: TIER_COLORS[t] }} title={`${s.pct[t]}% ${t}`}>{s.pct[t] >= 12 ? t : ''}</div>
                 ))}
               </div>
-              <span class="small muted">{pctLabel(s)} · {s.total} vot{s.total === 1 ? '' : 's'}</span>
+              <span class="small muted">{pctLabel(s)} · {s.total} vot{s.total === 1 ? '' : 's'} <span class="chev">{isOpen ? '▾' : '▸'}</span></span>
+              {isOpen && (
+                <div class="td-who stack tight">
+                  {who.length === 0 ? <span class="muted small">Sense vots.</span> : who.map(([t, ids]) => (
+                    <div class="row small-gap">
+                      <b class="td-badge static" style={{ background: TIER_COLORS[t] }}>{t}</b>
+                      <div class="row small-gap wrap">{ids.map((id) => { const v = memberById(id); return <span class="row small-gap small"><Avatar m={v} size={22} />{v?.nickname ?? '?'}</span>; })}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         );

@@ -408,6 +408,10 @@ export class DemoApi implements Api {
   async tdMyVote(day: string) {
     return this.tdV.filter((v) => v.day === day && v.voter_id === this.s.me).map((v) => ({ target_id: v.target_id, tier: v.tier }));
   }
+  async tdVotes(day: string) {
+    if (!(day < this.madrid() || this.tdVoted(day))) return [];
+    return this.tdV.filter((v) => v.day === day).map((v) => ({ voter_id: v.voter_id, target_id: v.target_id, tier: v.tier }));
+  }
   async tdHistory(limit: number): Promise<TdDay[]> {
     const today = this.madrid();
     return this.tdD.filter((d) => d.day < today).sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit).map((d) => ({

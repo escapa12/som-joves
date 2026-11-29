@@ -1099,6 +1099,14 @@ language sql stable security definer set search_path = public, extensions as $fn
   group by v.target_id, v.tier
 $fn$;
 
+-- Public votes: who put whom where (same visibility as results: voted today, or a past day).
+create or replace function td_votes_list(p_day date) returns table(voter_id uuid, target_id uuid, tier text)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select v.voter_id, v.target_id, v.tier from td_votes v
+  where v.day = p_day and is_member() and (p_day < eq_today_date() or td_voted(p_day))
+$fn$;
+grant execute on function td_votes_list(date) to authenticated;
+
 -- My own placement for a day (to show "la teva tria").
 create or replace function td_my_vote(p_day date) returns table(target_id uuid, tier text)
 language sql stable security definer set search_path = public, extensions as $fn$
