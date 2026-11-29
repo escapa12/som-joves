@@ -149,3 +149,9 @@ export interface EqQueued { id: string; author_id: string; question: string; opt
 export interface PushSub { endpoint: string; p256dh: string; auth: string }
 
 export interface TierComment { id: string; member_id: string; body: string; created_at: string }
+
+// Tier del dia
+export interface TdState { day: string; category: string; author_id: string | null; voted: boolean; voters: number; pending: number }
+export interface TdResult { target_id: string; tier: Tier; n: number }
+export interface TdDay { day: string; category: string; author_id: string | null; voters: number; voted: boolean }
+export interface TdQueued { id: string; author_id: string; category: string; created_at: string; queue_pos: number }

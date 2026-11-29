@@ -3,11 +3,12 @@ import type { ModuleDef } from '../../core/registry';
 import { api, getState, isAdmin, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
 import { go, href } from '../../core/router';
-import { Placements, TIERS, Tier, TierGame, TierScore, GuessResult, TierComment } from '../../core/types';
+import { Placements, TIERS, Tier, TierGame, TierScore, GuessResult } from '../../core/types';
 import { Avatar, Empty, Header, useConfirm } from '../../ui/components';
+import { Comments } from '../../ui/Comments';
 
-const TIER_COLORS: Record<Tier, string> = { S: '#ff5c7a', A: '#ff9f43', B: '#ffd23f', C: '#7bd389', D: '#5bc0ff', E: '#a68bff' };
-const emptyPlacements = (): Placements => ({ S: [], A: [], B: [], C: [], D: [], E: [] });
+export const TIER_COLORS: Record<Tier, string> = { S: '#ff5c7a', A: '#ff9f43', B: '#ffd23f', C: '#7bd389', D: '#5bc0ff', E: '#a68bff' };
+export const emptyPlacements = (): Placements => ({ S: [], A: [], B: [], C: [], D: [], E: [] });
 
 // Shared cache so the home badge and list don't refetch constantly
 let cache: TierGame[] | null = null;
@@ -30,7 +31,7 @@ function useGames(): TierGame[] | null {
   return cache;
 }
 
-function Board({ placements, selected, onTier, renderFace }: {
+export function Board({ placements, selected, onTier, renderFace }: {
   placements: Placements;
   selected?: string | null;
   onTier?: (t: Tier) => void;
@@ -60,7 +61,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** Face that can be tapped (select) or dragged (pointer events, works on touch). */
-function DragFace({ id, selected, onTap, onDrop }: { id: string; selected: boolean; onTap: () => void; onDrop: (target: Tier | 'bench' | null) => void }) {
+export function DragFace({ id, selected, onTap, onDrop }: { id: string; selected: boolean; onTap: () => void; onDrop: (target: Tier | 'bench' | null) => void }) {
   const st = useRef<{ x: number; y: number; ghost: HTMLElement | null; pid: number } | null>(null);
   const m = memberById(id);
   useEffect(() => () => { if (st.current?.ghost) clearGhosts(); st.current = null; }, []);
@@ -208,64 +209,12 @@ function Result({ game, res }: { game: TierGame; res: { real_index: number; crea
   );
 }
 
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString('ca-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
 /** Comments on a list: readable/writable only after guessing it (or if you made it), to avoid spoilers. */
-function Comments({ gameId, canSee }: { gameId: string; canSee: boolean }) {
-  const { meId } = useStore();
-  const [list, setList] = useState<TierComment[] | null>(null);
-  const [count, setCount] = useState<number | null>(null);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [confirm, dialog] = useConfirm();
-  const reload = () => {
-    if (canSee) api.tierComments(gameId).then(setList).catch(() => setList([]));
-    else api.tierCommentCounts().then((c) => setCount(c[gameId] ?? 0)).catch(() => setCount(0));
-  };
-  useEffect(reload, [gameId, canSee]);
-  const send = async (e: Event) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    setBusy(true);
-    try { await api.tierCommentAdd(gameId, text); setText(''); reload(); } catch (err) { toast(humanError(err), 'err'); }
-    setBusy(false);
-  };
-  const del = async (c: TierComment) => {
-    if (!(await confirm('Esborrar aquest comentari?', 'Esborrar'))) return;
-    try { await api.tierCommentDelete(c.id); reload(); } catch (err) { toast(humanError(err), 'err'); }
-  };
-  if (!canSee) return (
-    <section class="card row small-gap tc-locked">
-      <span class="emoji">💬</span>
-      <span class="small muted grow">{count === null ? '…' : count === 0 ? 'Encara no hi ha comentaris.' : `${count} comentari${count === 1 ? '' : 's'}.`} Respon primer per veure'ls i comentar (spoilers! 🙈)</span>
-    </section>
-  );
+function TierComments({ gameId, canSee }: { gameId: string; canSee: boolean }) {
   return (
-    <section class="stack tc">
-      <h3 class="section-title">💬 Comentaris{list ? ` (${list.length})` : ''}</h3>
-      {!list ? <p class="muted small">Carregant…</p> : list.length === 0 ? <p class="muted small">Ningú ha dit res encara. Obre la boca 👇</p> : (
-        <div class="card stack tight">
-          {list.map((c) => {
-            const m = memberById(c.member_id);
-            return (
-              <div class="row tc-item">
-                <Avatar m={m} size={32} />
-                <div class="grow stack tight" style={{ gap: '.1rem' }}>
-                  <span class="small"><b>{m?.nickname ?? '?'}</b> <span class="muted">· {fmtWhen(c.created_at)}</span></span>
-                  <span class="tc-body">{c.body}</span>
-                </div>
-                {(c.member_id === meId || isAdmin()) && <button class="iconbtn ghost tc-del" aria-label="Esborrar comentari" onClick={() => del(c)}>×</button>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <form class="row small-gap tc-form" onSubmit={send}>
-        <textarea rows={2} maxLength={500} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Escriu un comentari…" class="grow" />
-        <button class="btn primary" disabled={busy || !text.trim()}>{busy ? '…' : 'Enviar'}</button>
-      </form>
-      {dialog}
-    </section>
+    <Comments key={gameId} canSee={canSee} lockedHint="Respon primer per veure'ls i comentar (spoilers! 🙈)"
+      load={() => api.tierComments(gameId)} count={() => api.tierCommentCounts().then((c) => c[gameId] ?? 0)}
+      add={(b) => api.tierCommentAdd(gameId, b)} del={(id) => api.tierCommentDelete(id)} />
   );
 }
 
@@ -329,7 +278,7 @@ function Play({ id }: { id: string }) {
           <button class="btn primary big" disabled={cat === null || busy} onClick={submit}>{busy ? '…' : 'Enviar resposta'}</button>
         </div>
       )}
-      <Comments gameId={g.id} canSee={g.is_creator || !!done} />
+      <TierComments gameId={g.id} canSee={g.is_creator || !!done} />
       {dialog}
     </div>
   );

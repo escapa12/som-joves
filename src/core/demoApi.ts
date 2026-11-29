@@ -1,7 +1,8 @@
 // Demo backend: everything in this browser (localStorage). Used when no Supabase env is configured.
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
-import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame } from './types';
+import { TD_BANK } from '../modules/tierdia/bank';
+import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame } from './types';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -16,6 +17,10 @@ interface DemoState extends AppData {
   eqVotes?: { day: string; member_id: string; option: number; created_at: string }[];
   push?: (PushSub & { member_id: string })[];
   tierComments?: (TierComment & { game_id: string })[];
+  tdQueue?: { id: string; author_id: string; category: string; created_at: string; used_on: string | null }[];
+  tdDays?: { day: string; category: string; author_id: string | null; bank_id: number | null }[];
+  tdVotes?: { day: string; voter_id: string; target_id: string; tier: Tier }[];
+  tdComments?: (TierComment & { day: string })[];
   guesses: { game_id: string; member_id: string; category_index: number; creator_guess_id: string | null; correct_category: boolean; correct_creator: boolean }[];
 }
 
@@ -354,5 +359,91 @@ export class DemoApi implements Api {
   }
   async pushUnsubscribe(endpoint: string) {
     this.s.push = (this.s.push ?? []).filter((x) => x.endpoint !== endpoint); this.save();
+  }
+
+  // ── tier del dia (same rules as the SQL functions) ──
+  private get tdQ() { return (this.s.tdQueue ??= []); }
+  private get tdD() { return (this.s.tdDays ??= []); }
+  private get tdV() { return (this.s.tdVotes ??= []); }
+  private get tdC() { return (this.s.tdComments ??= []); }
+  private tdEnsure(day: string) {
+    let d = this.tdD.find((x) => x.day === day);
+    if (d) return d;
+    const q = this.tdQ.filter((x) => !x.used_on).sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+    if (q) { q.used_on = day; d = { day, category: q.category, author_id: q.author_id, bank_id: null }; }
+    else {
+      const last = (id: number) => this.tdD.filter((x) => x.bank_id === id).map((x) => x.day).sort().pop() ?? '';
+      const b = [...TD_BANK].sort((a, c) => last(a.id).localeCompare(last(c.id)) || a.id - c.id)[0];
+      d = { day, category: b.category, author_id: null, bank_id: b.id };
+    }
+    this.tdD.push(d); this.save(); return d;
+  }
+  private tdVoted(day: string) { return this.tdV.some((v) => v.day === day && v.voter_id === this.s.me); }
+  async tdState(): Promise<TdState> {
+    this.need(!!this.s.me, 'no_membre');
+    const day = this.madrid(), d = this.tdEnsure(day);
+    return { day, category: d.category, author_id: d.author_id, voted: this.tdVoted(day),
+      voters: new Set(this.tdV.filter((v) => v.day === day).map((v) => v.voter_id)).size, pending: this.tdQ.filter((x) => !x.used_on).length };
+  }
+  async tdVote(placements: Placements) {
+    this.need(!!this.s.me, 'no_membre');
+    const day = this.madrid(); this.tdEnsure(day);
+    this.need(!this.tdVoted(day), 'ja_respost_avui');
+    const pairs = (Object.keys(placements) as Tier[]).flatMap((t) => placements[t].map((id) => ({ t, id })));
+    const want = this.s.members.filter((m) => m.active && m.id !== this.s.me).map((m) => m.id).sort();
+    const got = pairs.map((p) => p.id).sort();
+    this.need(JSON.stringify(want) === JSON.stringify(got), 'tria_invalida');
+    for (const p of pairs) this.tdV.push({ day, voter_id: this.s.me!, target_id: p.id, tier: p.t });
+    this.save();
+  }
+  async tdResults(day: string): Promise<TdResult[]> {
+    if (!(day < this.madrid() || this.tdVoted(day))) return [];
+    const m = new Map<string, TdResult>();
+    for (const v of this.tdV.filter((x) => x.day === day)) {
+      const k = v.target_id + v.tier;
+      m.set(k, { target_id: v.target_id, tier: v.tier, n: (m.get(k)?.n ?? 0) + 1 });
+    }
+    return [...m.values()];
+  }
+  async tdMyVote(day: string) {
+    return this.tdV.filter((v) => v.day === day && v.voter_id === this.s.me).map((v) => ({ target_id: v.target_id, tier: v.tier }));
+  }
+  async tdHistory(limit: number): Promise<TdDay[]> {
+    const today = this.madrid();
+    return this.tdD.filter((d) => d.day < today).sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit).map((d) => ({
+      day: d.day, category: d.category, author_id: d.author_id,
+      voters: new Set(this.tdV.filter((v) => v.day === d.day).map((v) => v.voter_id)).size, voted: this.tdVoted(d.day),
+    }));
+  }
+  async tdQueue(): Promise<TdQueued[]> {
+    return this.tdQ.filter((x) => !x.used_on).sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((x, i) => ({ id: x.id, author_id: x.author_id, category: x.category, created_at: x.created_at, queue_pos: i + 1 }))
+      .filter((x) => x.author_id === this.s.me || this.isAdmin());
+  }
+  async tdAdd(category: string) {
+    this.need(!!this.s.me, 'no_membre');
+    const c = category.trim(); this.need(c.length >= 3 && c.length <= 120, 'categoria_invalida');
+    this.need(this.tdQ.filter((x) => x.author_id === this.s.me && !x.used_on).length < 10, 'massa_preguntes');
+    const id = uid(); this.tdQ.push({ id, author_id: this.s.me!, category: c, created_at: new Date().toISOString(), used_on: null }); this.save(); return id;
+  }
+  async tdDelete(id: string) {
+    const q = this.tdQ.find((x) => x.id === id && !x.used_on);
+    this.need(!!q && (q.author_id === this.s.me || this.isAdmin()));
+    this.s.tdQueue = this.tdQ.filter((x) => x.id !== id); this.save();
+  }
+  private tdCan(day: string) { return this.tdD.some((d) => d.day === day) && (day < this.madrid() || this.tdVoted(day)); }
+  async tdComments(day: string) {
+    if (!this.tdCan(day)) return [];
+    return this.tdC.filter((c) => c.day === day).map(({ day: _, ...c }) => c);
+  }
+  async tdCommentCount(day: string) { return this.tdC.filter((c) => c.day === day).length; }
+  async tdCommentAdd(day: string, body: string) {
+    this.need(!!this.s.me, 'no_membre'); this.need(this.tdCan(day), 'respon_primer');
+    const b = body.trim(); this.need(b.length >= 1 && b.length <= 500, 'comentari_invalid');
+    const id = uid(); this.tdC.push({ id, day, member_id: this.s.me!, body: b, created_at: new Date().toISOString() }); this.save(); return id;
+  }
+  async tdCommentDelete(id: string) {
+    const c = this.tdC.find((x) => x.id === id); this.need(!!c && (c.member_id === this.s.me || this.isAdmin()));
+    this.s.tdComments = this.tdC.filter((x) => x.id !== id); this.save();
   }
 }

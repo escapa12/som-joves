@@ -301,3 +301,10 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tc-del { width: 32px; height: 32px; font-size: 1.1rem; }
 .tc-form { align-items: flex-end; }
 .tc-form textarea { resize: vertical; min-height: 2.8rem; }
+
+/* ── Tier del dia ── */
+.td-row { align-items: flex-start; }
+.td-face { position: relative; flex: none; display: inline-grid; }
+.td-badge { position: absolute; right: -6px; bottom: -4px; min-width: 1.2rem; height: 1.2rem; border-radius: 6px; font-size: .72rem; display: grid; place-items: center; color: #1a1726; border: 2px solid var(--card); }
+.td-bar { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--card2); }
+.td-bar > div { height: 100%; font-size: .6rem; font-weight: 800; color: #1a1726; display: grid; place-items: center; }

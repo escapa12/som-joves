@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Api, MeetupDraft } from './api';
-import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame } from './types';
+import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame } from './types';
 
 function ok<T>(r: { data: T; error: any }): T {
   if (r.error) throw r.error;
@@ -242,5 +242,41 @@ export class SupabaseApi implements Api {
   }
   async pushUnsubscribe(endpoint: string) {
     ok(await this.sb.rpc('push_unsubscribe', { p_endpoint: endpoint }));
+  }
+  async tdState() {
+    return ok(await this.sb.rpc('td_state')) as TdState;
+  }
+  async tdVote(placements: Placements) {
+    ok(await this.sb.rpc('td_vote', { p_placements: placements }));
+  }
+  async tdResults(day: string) {
+    return ok(await this.sb.rpc('td_results', { p_day: day })) as TdResult[];
+  }
+  async tdMyVote(day: string) {
+    return ok(await this.sb.rpc('td_my_vote', { p_day: day })) as { target_id: string; tier: string }[];
+  }
+  async tdHistory(limit: number) {
+    return ok(await this.sb.rpc('td_history', { p_limit: limit })) as TdDay[];
+  }
+  async tdQueue() {
+    return ok(await this.sb.rpc('td_queue_list')) as TdQueued[];
+  }
+  async tdAdd(category: string) {
+    return ok(await this.sb.rpc('td_add', { p_category: category })) as string;
+  }
+  async tdDelete(id: string) {
+    ok(await this.sb.rpc('td_delete', { p_id: id }));
+  }
+  async tdComments(day: string) {
+    return ok(await this.sb.rpc('td_comments_list', { p_day: day })) as TierComment[];
+  }
+  async tdCommentCount(day: string) {
+    return ok(await this.sb.rpc('td_comment_count', { p_day: day })) as number;
+  }
+  async tdCommentAdd(day: string, body: string) {
+    return ok(await this.sb.rpc('td_comment_add', { p_day: day, p_body: body })) as string;
+  }
+  async tdCommentDelete(id: string) {
+    ok(await this.sb.rpc('td_comment_delete', { p_id: id }));
   }
 }

@@ -1,7 +1,7 @@
 import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
   Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
-  FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment,
+  FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued,
 } from './types';
 
 export type MeetupDraft = Omit<Meetup, 'id' | 'created_at' | 'created_by' | 'deleted_at' | 'attendance'> & { id?: string };
@@ -64,6 +64,20 @@ export interface Api {
   eqAdd(question: string, options: string[]): Promise<string>;
   eqDelete(id: string): Promise<void>;
 
+  // tier del dia
+  tdState(): Promise<TdState>;
+  tdVote(placements: Placements): Promise<void>;
+  tdResults(day: string): Promise<TdResult[]>;
+  tdMyVote(day: string): Promise<{ target_id: string; tier: string }[]>;
+  tdHistory(limit: number): Promise<TdDay[]>;
+  tdQueue(): Promise<TdQueued[]>;
+  tdAdd(category: string): Promise<string>;
+  tdDelete(id: string): Promise<void>;
+  tdComments(day: string): Promise<TierComment[]>;
+  tdCommentCount(day: string): Promise<number>;
+  tdCommentAdd(day: string, body: string): Promise<string>;
+  tdCommentDelete(id: string): Promise<void>;
+
   // push notifications (this device)
   pushSubscribe(sub: PushSub): Promise<void>;
   pushUnsubscribe(endpoint: string): Promise<void>;
@@ -89,6 +103,8 @@ const MSG: Record<string, string> = {
   vot_invalid: 'Vot invàlid (0–10).',
   respon_primer: 'Endevina primer la llista per veure i escriure comentaris 😉',
   comentari_invalid: 'El comentari ha de tenir entre 1 i 500 caràcters.',
+  tria_invalida: 'Has de col·locar tothom (menys tu) en algun tier.',
+  categoria_invalida: 'La categoria ha de tenir entre 3 i 120 caràcters.',
   ja_respost_avui: 'Ja has respost l\'enquesta d\'avui. Torna demà!',
   pregunta_invalida: 'La pregunta necessita text i 4 opcions diferents.',
   massa_preguntes: 'Ja tens 10 preguntes a la cua. Espera que en surtin algunes 😉',

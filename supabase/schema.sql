@@ -947,3 +947,237 @@ end $fn$;
 
 grant execute on function tier_can_comment(uuid), tier_comments_list(uuid), tier_comment_counts(),
   tier_comment_add(uuid, text), tier_comment_delete(uuid) to authenticated;
+
+-- ───────────────────────── Tier del dia (td_) ─────────────────────────
+-- One category per day (Europe/Madrid) for everyone. Each member places every other active member in S–E.
+-- Results (anonymous: % of each tier per person) are visible once you've voted, or after the day is over.
+-- The day's category: oldest in the members' queue, otherwise the house bank in id order (least recently used first).
+create table if not exists td_bank (
+  id int primary key,
+  category text not null
+);
+create table if not exists td_queue (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references members(id) on delete cascade,
+  category text not null check (length(category) between 3 and 120),
+  created_at timestamptz not null default now(),
+  used_on date unique
+);
+create table if not exists td_days (
+  day date primary key,
+  category text not null,
+  author_id uuid references members(id) on delete set null,
+  queue_id uuid references td_queue(id) on delete set null,
+  bank_id int references td_bank(id),
+  created_at timestamptz not null default now()
+);
+create table if not exists td_votes (
+  day date not null references td_days(day) on delete cascade,
+  voter_id uuid not null references members(id) on delete cascade,
+  target_id uuid not null references members(id) on delete cascade,
+  tier text not null check (tier in ('S', 'A', 'B', 'C', 'D', 'E')),
+  created_at timestamptz not null default now(),
+  primary key (day, voter_id, target_id),
+  check (voter_id <> target_id)
+);
+create table if not exists td_comments (
+  id uuid primary key default gen_random_uuid(),
+  day date not null references td_days(day) on delete cascade,
+  member_id uuid not null references members(id) on delete cascade,
+  body text not null check (length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists td_comments_day on td_comments(day, created_at);
+alter table td_bank enable row level security;
+alter table td_queue enable row level security;
+alter table td_days enable row level security;
+alter table td_votes enable row level security;
+alter table td_comments enable row level security;
+revoke all on td_bank, td_queue, td_days, td_votes, td_comments from anon, authenticated;
+
+insert into td_bank(id, category) values
+  (1, 'El més guarro / marrà 🐷'),
+  (2, 'El més garrepa 💸'),
+  (3, 'El que més aguanta de festa 🪩'),
+  (4, 'El més calçasses 🩲'),
+  (5, 'El pitjor conductor 🚗'),
+  (6, 'El més impuntual ⏰'),
+  (7, 'El que porta pitjor les ressaques 🤢'),
+  (8, 'El més pesat al grup de WhatsApp 📱'),
+  (9, 'El millor cuiner 👨‍🍳'),
+  (10, 'El més hipocondríac 🤒'),
+  (11, 'El que més lligava de jove 😏'),
+  (12, 'El que sobreviuria més a un apocalipsi zombi 🧟'),
+  (13, 'El més friki 🤓'),
+  (14, 'El més competitiu 🏆'),
+  (15, 'El més dormilega 😴'),
+  (16, 'El que més exagera les batalletes 🎣'),
+  (17, 'El que balla pitjor 🕺'),
+  (18, 'El més presumit 💅'),
+  (19, 'El que té més números d''acabar a la presó 🚔'),
+  (20, 'El que menys contesta els missatges 👻'),
+  (21, 'El que beu més cervesa 🍺'),
+  (22, 'El més vell d''esperit 👴'),
+  (23, 'El més queixica 😤'),
+  (24, 'El que trucaries a les 4 de la matinada 🆘'),
+  (25, 'El més manetes 🔧'),
+  (26, 'El més fanàtic del futbol ⚽'),
+  (27, 'El pitjor humor al matí ☕'),
+  (28, 'El més graciós 😂'),
+  (29, 'El que s''arruïnaria primer si li toqués la loteria 🎰'),
+  (30, 'El millor amic (sincerament) ❤️')
+on conflict (id) do update set category = excluded.category;
+
+create or replace function td_ensure_day(p_day date) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare q td_queue; b td_bank;
+begin
+  if exists(select 1 from td_days where day = p_day) then return; end if;
+  perform pg_advisory_xact_lock(hashtext('td_ensure_day'));
+  if exists(select 1 from td_days where day = p_day) then return; end if;
+  select * into q from td_queue where used_on is null order by created_at limit 1;
+  if found then
+    update td_queue set used_on = p_day where id = q.id;
+    insert into td_days(day, category, author_id, queue_id) values (p_day, q.category, q.author_id, q.id);
+  else
+    select k.* into b from td_bank k
+      left join (select bank_id, max(day) last from td_days where bank_id is not null group by bank_id) u on u.bank_id = k.id
+      order by u.last nulls first, k.id limit 1;
+    insert into td_days(day, category, bank_id) values (p_day, b.category, b.id);
+  end if;
+end $fn$;
+revoke execute on function td_ensure_day(date) from public, anon, authenticated;
+
+create or replace function td_voted(p_day date) returns boolean
+language sql stable security definer set search_path = public, extensions as $fn$
+  select exists(select 1 from td_votes where day = p_day and voter_id = current_member())
+$fn$;
+
+create or replace function td_state() returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare d td_days; v_day date := eq_today_date();
+begin
+  if not is_member() then raise exception 'no_membre'; end if;
+  perform td_ensure_day(v_day);
+  select * into d from td_days where day = v_day;
+  return jsonb_build_object('day', d.day, 'category', d.category, 'author_id', d.author_id,
+    'voted', td_voted(v_day),
+    'voters', (select count(distinct voter_id) from td_votes where day = v_day),
+    'pending', (select count(*) from td_queue where used_on is null));
+end $fn$;
+
+-- p_placements = {"S": [member ids], "A": [...], ..., "E": [...]}: every other active member exactly once.
+create or replace function td_vote(p_placements jsonb) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_me uuid := current_member(); v_day date := eq_today_date();
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  if jsonb_typeof(p_placements) <> 'object' then raise exception 'tria_invalida'; end if;
+  perform td_ensure_day(v_day);
+  if td_voted(v_day) then raise exception 'ja_respost_avui'; end if;
+  create temp table if not exists _td(tier text, target uuid) on commit drop;
+  delete from _td;
+  insert into _td select t.key, e.value::uuid from jsonb_each(p_placements) t, jsonb_array_elements_text(t.value) e;
+  if exists(select 1 from _td where tier not in ('S', 'A', 'B', 'C', 'D', 'E'))
+     or (select count(*) from _td) <> (select count(distinct target) from _td)
+     or exists(select target from _td except select id from members where active and id <> v_me)
+     or exists(select id from members where active and id <> v_me except select target from _td) then
+    raise exception 'tria_invalida';
+  end if;
+  insert into td_votes(day, voter_id, target_id, tier) select v_day, v_me, target, tier from _td;
+end $fn$;
+
+-- Aggregated (anonymous) results: how many put each person in each tier.
+create or replace function td_results(p_day date) returns table(target_id uuid, tier text, n int)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select v.target_id, v.tier, count(*)::int from td_votes v
+  where v.day = p_day and is_member() and (p_day < eq_today_date() or td_voted(p_day))
+  group by v.target_id, v.tier
+$fn$;
+
+-- My own placement for a day (to show "la teva tria").
+create or replace function td_my_vote(p_day date) returns table(target_id uuid, tier text)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select v.target_id, v.tier from td_votes v where v.day = p_day and v.voter_id = current_member()
+$fn$;
+
+create or replace function td_history(p_limit int default 30)
+returns table(day date, category text, author_id uuid, voters int, voted boolean)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select d.day, d.category, d.author_id,
+         (select count(distinct voter_id)::int from td_votes v where v.day = d.day), td_voted(d.day)
+  from td_days d where d.day < eq_today_date() and is_member()
+  order by d.day desc limit least(greatest(p_limit, 1), 200)
+$fn$;
+
+create or replace function td_queue_list()
+returns table(id uuid, author_id uuid, category text, created_at timestamptz, queue_pos int)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select * from (
+    select q.id, q.author_id, q.category, q.created_at, (row_number() over (order by q.created_at))::int
+    from td_queue q where q.used_on is null
+  ) t where is_member() and (t.author_id = current_member() or is_admin())
+  order by 5
+$fn$;
+
+create or replace function td_add(p_category text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_me uuid := current_member(); v_id uuid;
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  if length(btrim(coalesce(p_category, ''))) not between 3 and 120 then raise exception 'categoria_invalida'; end if;
+  if (select count(*) from td_queue where author_id = v_me and used_on is null) >= 10 then raise exception 'massa_preguntes'; end if;
+  insert into td_queue(author_id, category) values (v_me, btrim(p_category)) returning id into v_id;
+  return v_id;
+end $fn$;
+
+create or replace function td_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+begin
+  if not exists(select 1 from td_queue where id = p_id and used_on is null and (author_id = current_member() or is_admin())) then
+    raise exception 'no_permis';
+  end if;
+  delete from td_queue where id = p_id;
+end $fn$;
+
+-- Comments: readable/writable once you've voted that day, or once the day is over.
+create or replace function td_can_comment(p_day date) returns boolean
+language sql stable security definer set search_path = public, extensions as $fn$
+  select is_member() and exists(select 1 from td_days where day = p_day) and (p_day < eq_today_date() or td_voted(p_day))
+$fn$;
+
+create or replace function td_comments_list(p_day date)
+returns table(id uuid, member_id uuid, body text, created_at timestamptz)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select c.id, c.member_id, c.body, c.created_at from td_comments c
+  where c.day = p_day and td_can_comment(p_day) order by c.created_at
+$fn$;
+
+create or replace function td_comment_count(p_day date) returns int
+language sql stable security definer set search_path = public, extensions as $fn$
+  select count(*)::int from td_comments where day = p_day and is_member()
+$fn$;
+
+create or replace function td_comment_add(p_day date, p_body text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_id uuid; v_body text := btrim(coalesce(p_body, ''));
+begin
+  if current_member() is null or not is_member() then raise exception 'no_membre'; end if;
+  if not td_can_comment(p_day) then raise exception 'respon_primer'; end if;
+  if length(v_body) not between 1 and 500 then raise exception 'comentari_invalid'; end if;
+  insert into td_comments(day, member_id, body) values (p_day, current_member(), v_body) returning id into v_id;
+  return v_id;
+end $fn$;
+
+create or replace function td_comment_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+begin
+  if not exists(select 1 from td_comments where id = p_id and (member_id = current_member() or is_admin())) then
+    raise exception 'no_permis';
+  end if;
+  delete from td_comments where id = p_id;
+end $fn$;
+
+grant execute on function td_voted(date), td_state(), td_vote(jsonb), td_results(date), td_my_vote(date), td_history(int),
+  td_queue_list(), td_add(text), td_delete(uuid), td_can_comment(date), td_comments_list(date), td_comment_count(date),
+  td_comment_add(date, text), td_comment_delete(uuid) to authenticated;
