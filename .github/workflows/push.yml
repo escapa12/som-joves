@@ -5,10 +5,19 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: 'auto (segons l''hora), mati, vespre o prova (no compta com enviat)'
+        description: 'auto (segons l''hora), mati, vespre, prova (només admins) o anunci (a tothom, amb títol i text)'
         default: prova
         type: choice
-        options: [prova, auto, mati, vespre]
+        options: [prova, auto, mati, vespre, anunci]
+      title:
+        description: 'Anunci: títol'
+        required: false
+      body:
+        description: 'Anunci: text'
+        required: false
+      url:
+        description: 'Anunci: on porta en tocar-la (ex: ./#/tierdia)'
+        required: false
 permissions:
   contents: read
 concurrency: { group: push, cancel-in-progress: false }
@@ -24,6 +33,9 @@ jobs:
       - name: Send notifications
         env:
           SLOT: ${{ inputs.slot || 'auto' }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+          URL: ${{ inputs.url }}
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}

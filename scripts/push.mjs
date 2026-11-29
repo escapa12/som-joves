@@ -38,7 +38,11 @@ if (slot === 'auto') {
   slot = target;
 }
 
-const job = await rpc('push_job', { p_token: PUSH_TOKEN, p_slot: slot });
+// One-off announcement to everyone: SLOT=anunci with TITLE / BODY / URL.
+const job = slot === 'anunci'
+  ? { title: process.env.TITLE, body: process.env.BODY ?? '', url: process.env.URL || './', tag: 'anunci-' + Date.now(), subs: await rpc('push_all_subs', { p_token: PUSH_TOKEN }) }
+  : await rpc('push_job', { p_token: PUSH_TOKEN, p_slot: slot });
+if (slot === 'anunci' && !job.title) { console.error('Missing TITLE'); process.exit(1); }
 if (!job) { console.log(`Slot "${slot}" already sent today`); process.exit(0); }
 
 webpush.setVapidDetails('https://escapa12.github.io/som-joves/', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
@@ -53,5 +57,5 @@ await Promise.all(job.subs.map(async (s) => {
     else { failed++; console.error(`Push failed (${e.statusCode ?? '?'}): ${e.body ?? e.message}`); }
   }
 }));
-await rpc('push_done', { p_token: PUSH_TOKEN, p_slot: slot });
+if (slot !== 'anunci') await rpc('push_done', { p_token: PUSH_TOKEN, p_slot: slot });
 console.log(`Slot "${slot}": ${ok} sent, ${gone} expired removed, ${failed} failed (of ${job.subs.length})`);

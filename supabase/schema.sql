@@ -1181,3 +1181,13 @@ end $fn$;
 grant execute on function td_voted(date), td_state(), td_vote(jsonb), td_results(date), td_my_vote(date), td_history(int),
   td_queue_list(), td_add(text), td_delete(uuid), td_can_comment(date), td_comments_list(date), td_comment_count(date),
   td_comment_add(date, text), td_comment_delete(uuid) to authenticated;
+
+-- For the sender: every active subscription, for one-off announcements (title/body come from the workflow inputs).
+create or replace function push_all_subs(p_token text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+begin
+  if not push_token_ok(p_token) then raise exception 'no_permis'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+                   from push_subs s join members m on m.id = s.member_id and m.active), '[]'::jsonb);
+end $fn$;
+grant execute on function push_all_subs(text) to anon, authenticated;
