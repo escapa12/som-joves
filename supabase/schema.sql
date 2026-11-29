@@ -824,7 +824,7 @@ $fn$;
 revoke execute on function push_token_ok(text) from public, anon, authenticated;
 
 -- For the sender: today's notification for p_slot ('mati' | 'vespre' | 'prova') and who gets it.
--- Returns null if that slot was already sent today. 'vespre' skips members who already answered.
+-- Returns null if that slot was already sent today. 'vespre' skips members who already answered; 'prova' only goes to admins.
 create or replace function push_job(p_token text, p_slot text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $fn$
 declare v_day date := eq_today_date(); d eq_days; v_title text; v_body text;
@@ -841,7 +841,8 @@ begin
   return jsonb_build_object('title', v_title, 'body', v_body, 'url', './#/enquesta', 'tag', 'eq-' || v_day,
     'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
                       from push_subs s join members m on m.id = s.member_id and m.active
-                      where p_slot <> 'vespre' or not exists(select 1 from eq_votes v where v.day = v_day and v.member_id = s.member_id)),
+                      where (p_slot <> 'vespre' or not exists(select 1 from eq_votes v where v.day = v_day and v.member_id = s.member_id))
+                        and (p_slot <> 'prova' or m.role = 'admin')),
                      '[]'::jsonb));
 end $fn$;
 
