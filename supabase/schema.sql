@@ -1069,22 +1069,26 @@ end $fn$;
 -- p_placements = {"S": [member ids], "A": [...], ..., "E": [...]}: every other active member exactly once.
 create or replace function td_vote(p_placements jsonb) returns void
 language plpgsql security definer set search_path = public, extensions as $fn$
-declare v_me uuid := current_member(); v_day date := eq_today_date();
+declare v_me uuid := current_member(); v_day date := eq_today_date(); v_bad boolean;
 begin
   if v_me is null or not is_member() then raise exception 'no_membre'; end if;
-  if jsonb_typeof(p_placements) <> 'object' then raise exception 'tria_invalida'; end if;
-  perform td_ensure_day(v_day);
-  if td_voted(v_day) then raise exception 'ja_respost_avui'; end if;
-  create temp table if not exists _td(tier text, target uuid) on commit drop;
-  delete from _td;
-  insert into _td select t.key, e.value::uuid from jsonb_each(p_placements) t, jsonb_array_elements_text(t.value) e;
-  if exists(select 1 from _td where tier not in ('S', 'A', 'B', 'C', 'D', 'E'))
-     or (select count(*) from _td) <> (select count(distinct target) from _td)
-     or exists(select target from _td except select id from members where active and id <> v_me)
-     or exists(select id from members where active and id <> v_me except select target from _td) then
+  if jsonb_typeof(p_placements) <> 'object'
+     or exists(select 1 from jsonb_each(p_placements) t where jsonb_typeof(t.value) <> 'array') then
     raise exception 'tria_invalida';
   end if;
-  insert into td_votes(day, voter_id, target_id, tier) select v_day, v_me, target, tier from _td;
+  perform td_ensure_day(v_day);
+  if td_voted(v_day) then raise exception 'ja_respost_avui'; end if;
+  -- No temp tables / unqualified DELETE here: Supabase's safeupdate rejects them for API calls.
+  with p as (select t.key as tier, e.value as target from jsonb_each(p_placements) t, jsonb_array_elements_text(t.value) e),
+       want as (select id::text as target from members where active and id <> v_me)
+  select exists(select 1 from p where tier not in ('S', 'A', 'B', 'C', 'D', 'E'))
+      or (select count(*) from p) <> (select count(distinct target) from p)
+      or exists(select target from p except select target from want)
+      or exists(select target from want except select target from p)
+    into v_bad;
+  if v_bad then raise exception 'tria_invalida'; end if;
+  insert into td_votes(day, voter_id, target_id, tier)
+  select v_day, v_me, e.value::uuid, t.key from jsonb_each(p_placements) t, jsonb_array_elements_text(t.value) e;
 end $fn$;
 
 -- Aggregated (anonymous) results: how many put each person in each tier.
