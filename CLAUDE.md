@@ -1,6 +1,6 @@
 # Som joves però no tant — context for Claude
 
-Web app for Arnau's friend group (11 members). UI 100% in **Catalan**, mobile-first. Talk to Arnau in Catalan, concise and decisive. He is "Escarpa", the admin.
+Web app for Arnau's friend group (12 members). UI 100% in **Catalan**, mobile-first. Talk to Arnau in Catalan, concise and decisive. He is "Escarpa", the admin.
 
 - Live: https://escapa12.github.io/som-joves/ (join link: `#/join/<group code>`, the code is private: never commit it)
 - Repo: github.com/escapa12/som-joves, branch `main`. Push to `main` → GitHub Actions (tests → build → Pages) → live in 1–2 min.
