@@ -218,20 +218,21 @@ export function exactLabel(game: TvGame, p: SensParams, answer: unknown): string
   const sign = (v: number, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d).replace('.', ',');
   if (answer === null || answer === undefined) return '';
   switch (game) {
-    case 'ovelles': { const g = Math.round(Number(answer) || 0), n = (p as OvellesP).n; return `${g} (${sign(g - n)})`; }
+    case 'ovelles': { const g = Math.round(Number(answer) || 0), n = (p as OvellesP).n; return `ha dit ${g} (${sign(g - n)})`; }
     case 'tempo': {
       const I = 60000 / (p as TempoP).bpm, t = Array.isArray(answer) ? answer.map(Number) : [];
-      if (t.length < TEMPO_TAPS) return `${t.length}/${TEMPO_TAPS} tocs`;
-      const mean = t.slice(0, TEMPO_TAPS).reduce((a, v, k) => a + v - (k + 1) * I, 0) / TEMPO_TAPS;
-      return `${sign(Math.round(mean))} ms ${mean >= 0 ? 'tard' : 'avançat'}`;
+      if (t.length < TEMPO_TAPS) return `només ${t.length} de ${TEMPO_TAPS} tocs`;
+      const d = t.slice(0, TEMPO_TAPS).map((v, k) => v - (k + 1) * I);
+      const mean = d.reduce((a, v) => a + v, 0) / d.length, sd = Math.sqrt(d.reduce((a, v) => a + (v - mean) ** 2, 0) / d.length);
+      return `${Math.abs(mean) < 5 ? 'clavat' : `${Math.abs(Math.round(mean))} ms ${mean > 0 ? 'tard' : 'avançat'}`} · irregular ±${Math.round(sd)} ms`;
     }
-    case 'angle': { const a = Math.max(0, Number(answer) || 0), t = (p as AngleP).target; return `${Math.round(a)}° (${sign(Math.round(t > 360 ? a - t : ((((a % 360) - t + 540) % 360) - 180)))}°)`; }
+    case 'angle': { const a = Math.max(0, Number(answer) || 0), t = (p as AngleP).target; return `ha fet ${Math.round(a)}° (${sign(Math.round(t > 360 ? a - t : ((((a % 360) - t + 540) % 360) - 180)))}°)`; }
     case 'split': {
       const s = p as SplitP, x = Number(answer) || 0, yours = (s.from === 'left' ? x : 1 - x) * 100, goal = (s.from === 'left' ? s.target : 1 - s.target) * 100;
-      return `${yours.toFixed(1).replace('.', ',')}% (${sign(yours - goal, 1)})`;
+      return `ha marcat ${yours.toFixed(1).replace('.', ',')}% (${sign(yours - goal, 1)})`;
     }
     case 'track': { const x = Number(answer) || 0, l = (p as TrackP).land; return `${Math.round(Math.abs(x - l))} ${x < l ? 'curt' : 'llarg'}`; }
-    case 'esquiva': return `${(Math.min(ESQ_MAX_MS, Math.max(0, Number(answer) || 0)) / 1000).toFixed(1).replace('.', ',')} s`;
+    case 'esquiva': return `ha aguantat ${(Math.min(ESQ_MAX_MS, Math.max(0, Number(answer) || 0)) / 1000).toFixed(1).replace('.', ',')} s`;
   }
 }
 

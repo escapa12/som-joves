@@ -26,10 +26,13 @@ interface DemoState extends AppData {
   tvDays?: { day: string; kind: TvKind; items: { data: TvData; secret: KnowSecret | null }[] }[];
   tvPlays?: { day: string; idx: number; member_id: string; started: number; answered: number | null; answer: unknown; correct: boolean | null; score: number | null; ms: number | null }[];
   tvForce?: { day: string; kind: TvKind } | null;
+  tvVersion?: number;
   guesses: { game_id: string; member_id: string; category_index: number; creator_guess_id: string | null; correct_category: boolean; correct_creator: boolean }[];
 }
 
 const KEY = 'somjoves-demo-v1';
+/** Bump when the shape of the demo's Seny i Rauxa data changes: old data is discarded on load. */
+const TV_DEMO_VERSION = 2;
 const uid = () => (crypto as any).randomUUID?.() ?? Math.random().toString(36).slice(2);
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 
@@ -100,6 +103,8 @@ export class DemoApi implements Api {
     this.s = s ?? seed();
     // members removed from the roster (demo only)
     this.s.members = this.s.members.filter((m) => m.nickname !== 'Roc');
+    // Seny i Rauxa demo data from an older shape (3-round days, fake rivals without answers): start it over
+    if (this.s.tvVersion !== TV_DEMO_VERSION) { delete this.s.tvDays; delete this.s.tvPlays; delete this.s.tvForce; this.s.tvVersion = TV_DEMO_VERSION; }
     // add members introduced after this browser's demo data was created
     for (const m of seed().members) if (!this.s.members.some((x) => x.nickname === m.nickname)) this.s.members.push({ ...m, id: 'm' + this.s.members.length, sort_order: this.s.members.length });
     // fill in faces provided at load time (demo build), without touching ones set in the app
@@ -498,6 +503,8 @@ export class DemoApi implements Api {
     let d = this.tvD.find((x) => x.day === day);
     if (d) return d;
     const { LEXIC, GENERAL, PLACES } = await import('../modules/formatgets/bank');
+    const again = this.tvD.find((x) => x.day === day); // created by a concurrent call while importing
+    if (again) return again;
     const r = Math.random;
     const kind = force?.kind ?? dayKind(day);
     const items: { data: TvData; secret: KnowSecret | null }[] = [];
@@ -518,8 +525,12 @@ export class DemoApi implements Api {
     return this.tvEnsure(day, f && f.day === day ? f : undefined);
   }
   /** Demo only: fake rivals so the history, seasons and today's results have something to show. */
-  private async tvSeed(today: string) {
-    if (this.tvD.length) return;
+  private seeding: Promise<void> | null = null;
+  private tvSeed(today: string) {
+    if (this.tvD.length && !this.seeding) return Promise.resolve();
+    return (this.seeding ??= this.tvSeedRun(today));
+  }
+  private async tvSeedRun(today: string) {
     const others = this.s.members.filter((m) => m.active).map((m) => m.id);
     for (let k = 26; k >= 0; k--) {
       const day = new Date(Date.parse(today + 'T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);

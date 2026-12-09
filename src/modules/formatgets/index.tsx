@@ -432,7 +432,7 @@ function Day({ day }: { day: string }) {
                   return (
                     <div class="row small-gap">
                       <Avatar m={memberById(m)} size={22} />
-                      <span class="grow small">{kind === 'coneixement' ? <>{p?.correct ? '✅' : '❌'} {ans}</> : <>{memberById(m)?.nickname}{p?.answered && <span class="muted"> · {exactLabel(d.game, d.params, p.answer)}</span>}</>}</span>
+                      <span class="grow small">{kind === 'coneixement' ? <>{p?.correct ? '✅' : '❌'} {ans}</> : <>{memberById(m)?.nickname}{p?.answered && exactLabel(d.game, d.params, p.answer) && <span class="muted"> · {exactLabel(d.game, d.params, p.answer)}</span>}</>}</span>
                       <span class="small muted">{kind === 'coneixement' ? (p?.ms != null ? fmtMs(p.ms) : '') : <b class="tv-pts">{ans}</b>}</span>
                     </div>
                   );
@@ -450,8 +450,9 @@ function roundLabel(game: TvGame, p: any): string {
   if (game === 'ovelles') return ` · ${p.n} ovelles`;
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'angle') return ` · ${p.target}°`;
-  if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}`;
-  if (game === 'esquiva') return ' · segons aguantats';
+  if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;
+  if (game === 'track') return ' · error on cau la pilota (camp de 800)';
+  if (game === 'esquiva') return ' · qui aguanta més';
   return '';
 }
 

@@ -38,13 +38,13 @@ describe('scoring (Perceptle formula)', () => {
 
 describe('exact results', () => {
   it('shows what the player actually did', () => {
-    expect(exactLabel('ovelles', { n: 87, seed: 1 }, 80)).toBe('80 (−7)');
-    expect(exactLabel('angle', { target: 450 }, 457)).toBe('457° (+7°)');
-    expect(exactLabel('angle', { target: 5 }, 355)).toBe('355° (−10°)');
-    expect(exactLabel('split', { label: '1/4', from: 'right', target: 0.75 }, 0.7)).toBe('30,0% (+5,0)');
+    expect(exactLabel('ovelles', { n: 87, seed: 1 }, 80)).toBe('ha dit 80 (−7)');
+    expect(exactLabel('angle', { target: 450 }, 457)).toBe('ha fet 457° (+7°)');
+    expect(exactLabel('angle', { target: 5 }, 355)).toBe('ha fet 355° (−10°)');
+    expect(exactLabel('split', { label: '1/4', from: 'right', target: 0.75 }, 0.7)).toBe('ha marcat 30,0% (+5,0)');
     expect(exactLabel('track', { land: 500 } as TrackP, 470)).toBe('30 curt');
-    expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('+60 ms tard');
-    expect(exactLabel('esquiva', { seed: 1 }, 7400)).toBe('7,4 s');
+    expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('60 ms tard · irregular ±0 ms');
+    expect(exactLabel('esquiva', { seed: 1 }, 7400)).toBe('ha aguantat 7,4 s');
     expect(scoreSensorial('ovelles', { n: 87, seed: 1 }, 80).expected).toBe('Hi havia 87 ovelles · has dit 80');
   });
 });
