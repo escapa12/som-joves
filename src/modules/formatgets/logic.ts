@@ -1,5 +1,5 @@
 // Formatgets: pure logic shared by the UI, the demo backend and the tests.
-// The Supabase backend (supabase/schema.sql, section tv_) mirrors: dayKind/dayGame, the sensorial generators'
+// The Supabase backend (supabase/schema.sql, section tv_) mirrors: dayKind, the round order, the sensorial generators'
 // ranges and every score formula. Keep both in sync.
 
 export type TvKind = 'coneixement' | 'sensorial';
@@ -7,14 +7,14 @@ export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track';
 export type TvCat = 'lexic' | 'mates' | 'geo' | 'general';
 
 export const CHEESE = 6;                 // wedges per category
-export const SENS_ROUNDS = 3;            // rounds per sensorial day (same game)
+export const SENS_ROUNDS = 5;            // Sentits day: one round of each game (GAMES order)
 export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general'];
 export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track'];
 const EPOCH = Date.UTC(2026, 0, 1);
 
 export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: string }> = {
   coneixement: { name: 'Coneixement', emoji: '🧠', color: '#5bc0ff' },
-  sensorial: { name: 'Capacitat sensorial', emoji: '👁️', color: '#ff8a5b' },
+  sensorial: { name: 'Sentits', emoji: '👁️', color: '#ff8a5b' },
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
   ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant poc més de 3 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },
@@ -34,9 +34,6 @@ export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
 const dayNum = (day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - EPOCH) / 864e5);
 /** Days alternate: even → coneixement, odd → sensorial. */
 export const dayKind = (day: string): TvKind => (((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
-/** Sensorial days cycle through the 5 games. */
-export const dayGame = (day: string): TvGame | null =>
-  dayKind(day) === 'sensorial' ? GAMES[(((Math.floor(dayNum(day) / 2)) % GAMES.length) + GAMES.length) % GAMES.length] : null;
 export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS);
 
 // ───────────── scoring ─────────────

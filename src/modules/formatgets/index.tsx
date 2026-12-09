@@ -6,7 +6,7 @@ import { go, href } from '../../core/router';
 import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState } from '../../core/types';
 import { Avatar, Empty, Header, fmtDate } from '../../ui/components';
 import {
-  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
+  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game } from './games';
@@ -187,9 +187,9 @@ function Main() {
           const w = season?.dayWinners[d.day] ?? [];
           return (
             <a class="card row small-gap" href={href('formatgets/d/' + d.day)}>
-              <span class="emoji">{d.game ? GAME_INFO[d.game].emoji : KIND_INFO[d.kind].emoji}</span>
+              <span class="emoji">{KIND_INFO[d.kind].emoji}</span>
               <div class="grow stack tight" style={{ gap: 0 }}>
-                <strong class="small">{d.game ? GAME_INFO[d.game].name : KIND_INFO[d.kind].name}</strong>
+                <strong class="small">{KIND_INFO[d.kind].name}</strong>
                 <span class="muted small">{fmtDate(d.day)} · {d.board.length} {d.board.length === 1 ? 'jugador' : 'jugadors'}</span>
               </div>
               {w.length === 0 ? <span class="muted small">Ningú 🦗</span> : <span class="row small-gap">{w.map((id) => <Avatar m={memberById(id)} size={30} />)}<span>🧀</span></span>}
@@ -208,9 +208,9 @@ function Main() {
       <details class="card">
         <summary><b>Com funciona</b></summary>
         <ul class="small tv-rules">
-          <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Coneixement</b> i {KIND_INFO.sensorial.emoji} <b>Capacitat sensorial</b>.</li>
+          <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Coneixement</b> i {KIND_INFO.sensorial.emoji} <b>Sentits</b>.</li>
           <li><b>Coneixement</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
-          <li><b>Capacitat sensorial</b>: 3 rondes d'un minijoc ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada ronda té una nota sobre 100 segons com t'hi has acostat (el dia és sobre 300). Guanya qui sumi més.</li>
+          <li><b>Sentits</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Un cop comences una pregunta, el temps corre encara que tanquis l'app. Les respostes dels altres les veus quan acabes.</li>
@@ -229,10 +229,10 @@ function TodayCard({ st }: { st: TvState | null }) {
   return (
     <a class={'card stack tv-today ' + st.kind + (st.finished ? ' done' : '')} href={href(st.finished ? 'formatgets/d/' + st.day : 'formatgets/jugar')}>
       <div class="row small-gap">
-        <span class="emoji">{st.game ? GAME_INFO[st.game].emoji : info.emoji}</span>
+        <span class="emoji">{info.emoji}</span>
         <div class="grow">
           <span class="small muted">Repte d'avui · {info.name}</span>
-          <h2>{st.game ? GAME_INFO[st.game].name : '4 preguntes contra rellotge'}</h2>
+          <h2>{st.kind === 'coneixement' ? `${st.rounds} preguntes contra rellotge` : `${st.rounds} proves: ${GAMES.map((g) => GAME_INFO[g].emoji).join(' ')}`}</h2>
         </div>
       </div>
       {st.finished ? (
@@ -245,8 +245,8 @@ function TodayCard({ st }: { st: TvState | null }) {
 }
 
 function DemoTools() {
-  const set = async (kind: TvKind, game: TvGame | null) => {
-    await (api as any).tvDemoForce(kind, game);
+  const set = async (kind: TvKind) => {
+    await (api as any).tvDemoForce(kind);
     await loadState();
     toast('Repte d\'avui canviat (només demo)');
   };
@@ -254,8 +254,8 @@ function DemoTools() {
     <details class="card small">
       <summary>🧪 Demo: canviar el repte d'avui</summary>
       <div class="row wrap small-gap" style={{ marginTop: '.6rem' }}>
-        <button class="btn small" onClick={() => set('coneixement', null)}>{KIND_INFO.coneixement.emoji} Coneixement</button>
-        {GAMES.map((g) => <button class="btn small" onClick={() => set('sensorial', g)}>{GAME_INFO[g].emoji} {GAME_INFO[g].name}</button>)}
+        <button class="btn small" onClick={() => set('coneixement')}>{KIND_INFO.coneixement.emoji} {KIND_INFO.coneixement.name}</button>
+        <button class="btn small" onClick={() => set('sensorial')}>{KIND_INFO.sensorial.emoji} {KIND_INFO.sensorial.name}</button>
       </div>
     </details>
   );
@@ -313,10 +313,10 @@ function Play() {
     if (last) { loadHistory(); go('formatgets/d/' + st.day); }
   };
 
-  const title = st.game ? GAME_INFO[st.game].name : info.name;
+  const nextGame = st.kind === 'sensorial' ? GAMES[idx] : null; // Sentits rounds always follow GAMES order
   return (
     <div class="page">
-      <Header title={`${st.game ? GAME_INFO[st.game].emoji : info.emoji} ${title}`} back="formatgets" />
+      <Header title={`${info.emoji} ${info.name}`} back="formatgets" />
       <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i < done ? 'on' : i === idx ? 'cur' : ''} />)}</div>
 
       {!cur && st.finished && (
@@ -327,12 +327,13 @@ function Play() {
 
       {!cur && !st.finished && (
         <div class="card stack center-text tv-intro">
-          <span class="small muted">{st.kind === 'coneixement' ? 'Pregunta' : 'Ronda'} {idx + 1} de {st.rounds}</span>
-          {st.game ? (
+          <span class="small muted">{st.kind === 'coneixement' ? 'Pregunta' : 'Prova'} {idx + 1} de {st.rounds}</span>
+          {nextGame ? (
             <>
-              <span class="big">{GAME_INFO[st.game].emoji}</span>
-              <p style={{ margin: 0 }}>{GAME_INFO[st.game].how}</p>
-              <p class="small muted" style={{ margin: 0 }}>Cada ronda té una nota sobre 100 (com més a prop, més nota). El total del dia és sobre {st.rounds * 100}.</p>
+              <span class="big">{GAME_INFO[nextGame].emoji}</span>
+              <h2>{GAME_INFO[nextGame].name}</h2>
+              <p style={{ margin: 0 }}>{GAME_INFO[nextGame].how}</p>
+              <p class="small muted" style={{ margin: 0 }}>Nota sobre 100 (com més a prop, més nota). El total del dia és sobre {st.rounds * 100}.</p>
             </>
           ) : (
             <>
@@ -379,7 +380,6 @@ function Day({ day }: { day: string }) {
     </div>
   );
   const kind = kindOf(items);
-  const game = kind === 'sensorial' ? ((items[0].data as any).game as TvGame) : null;
   const board = rankBoard(kind, boardFromPlays(items, plays));
   const w = isToday ? winners(kind, board) : season?.dayWinners[day] ?? winners(kind, board);
   const ids = board.map((r) => r.member_id);
@@ -389,8 +389,8 @@ function Day({ day }: { day: string }) {
     <div class="page">
       <Header title={fmtDate(day)} back="formatgets" />
       <div class="card row small-gap">
-        <span class="emoji">{game ? GAME_INFO[game].emoji : KIND_INFO[kind].emoji}</span>
-        <div class="grow"><b>{game ? GAME_INFO[game].name : KIND_INFO[kind].name}</b><div class="small muted">{isToday ? 'Avui · provisional fins a mitjanit' : 'Dia tancat'}</div></div>
+        <span class="emoji">{KIND_INFO[kind].emoji}</span>
+        <div class="grow"><b>{KIND_INFO[kind].name}</b><div class="small muted">{isToday ? 'Avui · provisional fins a mitjanit' : 'Dia tancat'}</div></div>
         <Cheese n={1} kind={kind} size={34} />
       </div>
 
@@ -410,7 +410,7 @@ function Day({ day }: { day: string }) {
       </section>
 
       <section class="stack">
-        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : 'Rondes'}</h3>
+        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : 'Proves'}</h3>
         {items.map((it) => {
           const d = it.data as any;
           return (
@@ -422,7 +422,7 @@ function Day({ day }: { day: string }) {
                   {d.flag && <img class="tv-flag small" src={`https://flagcdn.com/w160/${d.flag}.png`} alt="Bandera" />}
                   <span class="small">Resposta: <b class="tv-ok">{it.expected}</b></span>
                 </>
-              ) : <b class="small">Ronda {it.idx + 1}{roundLabel(game!, d.params)}</b>}
+              ) : <b class="small">{GAME_INFO[d.game as TvGame].emoji} {GAME_INFO[d.game as TvGame].name}{roundLabel(d.game, d.params)}</b>}
               <div class="stack tight tv-answers">
                 {ids.map((m) => {
                   const p = playOf(m, it.idx);
@@ -468,8 +468,8 @@ function Person({ id }: { id: string }) {
   const c = season?.cheeses[id] ?? { coneixement: 0, sensorial: 0 };
   const know = mine.filter((x) => x.d.kind === 'coneixement');
   const sens = mine.filter((x) => x.d.kind === 'sensorial');
-  const pct = know.length ? Math.round((100 * know.reduce((a, x) => a + x.row.score, 0)) / know.reduce((a, x) => a + 4, 0)) : null;
-  const avg = sens.length ? Math.round(sens.reduce((a, x) => a + x.row.score, 0) / sens.length / 3) : null;
+  const pct = know.length ? Math.round((100 * know.reduce((a, x) => a + x.row.score, 0)) / know.reduce((a, x) => a + KNOW_CATS.length, 0)) : null;
+  const avg = sens.length ? Math.round(sens.reduce((a, x) => a + x.row.score, 0) / sens.length / SENS_ROUNDS) : null;
   const titles = season?.champions.filter((ch) => ch.members.includes(id)).length ?? 0;
   return (
     <div class="page">
@@ -486,17 +486,17 @@ function Person({ id }: { id: string }) {
         <div><b>{season?.wins[id] ?? 0}</b><span>dies guanyats</span></div>
         <div><b>{titles}</b><span>temporades 🏆</span></div>
         <div><b>{pct === null ? '—' : pct + '%'}</b><span>{KIND_INFO.coneixement.emoji} encerts</span></div>
-        <div><b>{avg === null ? '—' : avg + '/100'}</b><span>{KIND_INFO.sensorial.emoji} punts/ronda</span></div>
+        <div><b>{avg === null ? '—' : avg + '/100'}</b><span>{KIND_INFO.sensorial.emoji} nota/prova</span></div>
       </div>
       <h3 class="section-title">Historial</h3>
       {!days ? <p class="muted">Carregant…</p> : mine.length === 0 ? <Empty emoji="🧀" text="Encara no ha jugat cap dia tancat." /> : mine.slice(0, 60).map((x) => (
         <a class="card row small-gap" href={href('formatgets/d/' + x.d.day)}>
-          <span class="emoji">{x.d.game ? GAME_INFO[x.d.game].emoji : KIND_INFO[x.d.kind].emoji}</span>
+          <span class="emoji">{KIND_INFO[x.d.kind].emoji}</span>
           <div class="grow stack tight" style={{ gap: 0 }}>
             <span class="small"><b>{x.pos + 1}è de {x.of}</b>{x.won && ' 🧀'}</span>
             <span class="muted small">{fmtDate(x.d.day)}</span>
           </div>
-          <span class="small">{fmtScore(x.d.kind, x.row, x.d.kind === 'coneixement' ? 4 : 3)}</span>
+          <span class="small">{fmtScore(x.d.kind, x.row, x.d.kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS)}</span>
         </a>
       ))}
     </div>
@@ -504,11 +504,42 @@ function Person({ id }: { id: string }) {
 }
 
 // ───────────────────────── Practice ─────────────────────────
+// 3 attempts per day in total (this device), counted when an attempt starts. The limit is not announced:
+// once it's used up the player just gets mocked.
+const TRAIN_MAX = 3;
+const TRAIN_KEY = 'somjoves-entrena';
+const madridDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+function trainUsed(): number {
+  try { const v = JSON.parse(localStorage.getItem(TRAIN_KEY) || 'null'); return v?.day === madridDay() ? Number(v.n) || 0 : 0; } catch { return 0; }
+}
+function trainCount() {
+  try { localStorage.setItem(TRAIN_KEY, JSON.stringify({ day: madridDay(), n: trainUsed() + 1 })); } catch { /* ignore */ }
+}
+
+function Tryhard() {
+  return (
+    <Empty emoji="🤓" text="Ei, putu tryhard. Ja has entrenat prou per avui: no et tornaràs bo a última hora. Ves a fer una birra i torna demà.">
+      <a class="btn primary" href={href('formatgets')}>D'acord, em rendeixo</a>
+    </Empty>
+  );
+}
+
 function Train({ game }: { game?: string }) {
   const g = GAMES.includes(game as TvGame) ? (game as TvGame) : null;
   const [n, setN] = useState(0);
-  const params = useMemo<SensParams | null>(() => (g ? genSensorial(g, Math.random) : null), [g, n]);
+  const [blocked, setBlocked] = useState(() => !!g && trainUsed() >= TRAIN_MAX);
+  const params = useMemo<SensParams | null>(() => {
+    if (!g || trainUsed() >= TRAIN_MAX) return null;
+    trainCount();
+    return genSensorial(g, Math.random);
+  }, [g, n]);
   const [res, setRes] = useState<{ answer: unknown; score: number; expected: string } | null>(null);
+  if (g && (blocked || !params)) return (
+    <div class="page">
+      <Header title={`${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`} back="formatgets" />
+      <Tryhard />
+    </div>
+  );
   if (!g || !params) return (
     <div class="page">
       <Header title="Entrena" back="formatgets" />
@@ -524,7 +555,7 @@ function Train({ game }: { game?: string }) {
       {res && (
         <div class={'card stack tv-result ' + (res.score >= 80 ? 'good' : res.score >= 40 ? 'meh' : 'bad')}>
           <div class="row small-gap"><span class="tv-score">{res.score}<small>/100</small></span><div class="grow small">{res.expected}</div></div>
-          <button class="btn primary block" onClick={() => { setRes(null); setN(n + 1); }}>Una altra</button>
+          <button class="btn primary block" onClick={() => { setRes(null); if (trainUsed() >= TRAIN_MAX) setBlocked(true); else setN(n + 1); }}>Una altra</button>
         </div>
       )}
     </div>

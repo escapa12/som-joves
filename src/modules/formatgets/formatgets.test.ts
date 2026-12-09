@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkKnow, dayGame, dayKind, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
+  checkKnow, dayKind, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
   seasons, sheepLayout, winners, type DayRow, type OvellesP, type TrackP, trackAt, TRACK_H,
 } from './logic';
 import lexic from './bank/lexic.json';
@@ -33,15 +33,11 @@ describe('scoring (Perceptle formula)', () => {
   });
 });
 
-describe('day plan (same as tv_kind_for / tv_game_for in SQL)', () => {
-  it('alternates and rotates games', () => {
+describe('day plan (same as tv_kind_for in SQL)', () => {
+  it('alternates coneixement / sentits', () => {
     expect(dayKind('2026-12-09')).toBe('coneixement');
-    expect(dayGame('2026-12-09')).toBeNull();
-    expect(dayGame('2026-12-08')).toBe('ovelles');
-    expect(dayGame('2026-12-06')).toBe('track');
-    expect(dayGame('2026-12-04')).toBe('split');
-    expect(dayGame('2026-12-02')).toBe('angle');
-    expect(dayGame('2026-11-30')).toBe('tempo');
+    expect(dayKind('2026-12-08')).toBe('sensorial');
+    expect(dayKind('2026-12-10')).toBe('sensorial');
     expect(dayKind('2027-03-28')).not.toBe(dayKind('2027-03-29')); // across DST
   });
 });

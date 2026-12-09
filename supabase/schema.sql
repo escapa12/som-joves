@@ -1260,10 +1260,10 @@ grant execute on function eq_can_comment(date), eq_comments_list(date), eq_comme
 
 -- ───────────────────────── Formatgets (tv_) ─────────────────────────
 -- Daily trivial for the group. Each day (Europe/Madrid) is either 'coneixement' (4 timed questions: lèxic, mates,
--- geografia, cultura general) or 'sensorial' (3 rounds of one Perceptle-style game). Days alternate; the games rotate.
+-- geografia, cultura general) or 'sensorial' = Sentits (5 rounds, one of each Perceptle-style game). Days alternate.
 -- The day's winner(s) get a cheese wedge of that category; completing 6 + 6 wins the season.
 -- Winners/seasons are computed in the app (src/modules/formatgets/logic.ts) from tv_history().
--- Mirrors logic.ts: dayKind/dayGame, generators' ranges and score formulas.
+-- Mirrors logic.ts: dayKind, generators' ranges and score formulas.
 create table if not exists tv_lexic (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_general (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_places (iso text primary key, country text not null, capital text not null, country_acc text[] not null, capital_acc text[] not null);
@@ -1271,7 +1271,7 @@ alter table tv_places add column if not exists de text; -- 'de França', 'del Br
 create table if not exists tv_days (
   day date primary key,
   kind text not null check (kind in ('coneixement', 'sensorial')),
-  game text check (game in ('ovelles', 'tempo', 'angle', 'split', 'track')),
+  game text check (game in ('ovelles', 'tempo', 'angle', 'split', 'track')), -- unused (each item has its game)
   created_at timestamptz not null default now()
 );
 create table if not exists tv_items (
@@ -1576,13 +1576,8 @@ create or replace function tv_kind_for(p_day date) returns text
 language sql immutable as $fn$
   select case when (((p_day - date '2026-01-01') % 2) + 2) % 2 = 0 then 'coneixement' else 'sensorial' end
 $fn$;
-create or replace function tv_game_for(p_day date) returns text
-language sql immutable as $fn$
-  select case when tv_kind_for(p_day) = 'sensorial' then
-    (array['ovelles', 'tempo', 'angle', 'split', 'track'])[((floor((p_day - date '2026-01-01') / 2.0)::int % 5) + 5) % 5 + 1] end
-$fn$;
 create or replace function tv_rounds(p_kind text) returns int
-language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 3 end $fn$;
+language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 5 end $fn$;
 create or replace function tv_gauss(p_err float8, p_tol float8) returns int
 language sql immutable as $fn$ select greatest(0, least(100, round(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int $fn$;
 create or replace function tv_rand(lo int, hi int) returns int
@@ -1592,14 +1587,14 @@ language sql volatile as $fn$ select lo + floor(random() * (hi - lo + 1))::int $
 create or replace function tv_ensure_day(p_day date) returns void
 language plpgsql security definer set search_path = public, extensions as $fn$
 declare
-  v_kind text := tv_kind_for(p_day); v_game text := tv_game_for(p_day);
+  v_kind text := tv_kind_for(p_day); v_game text;
   b record; p tv_places; v_opts text[]; v_t int; a int; c int; k int; v_q text; v_ans int; v_frac float8; v_label text; v_from text;
   v_flight float8; v_x0 int; v_land int; v_y0 int; v_vy int; v_g float8; v_params jsonb; i int; cat text;
 begin
   if exists(select 1 from tv_days where day = p_day) then return; end if;
   perform pg_advisory_xact_lock(hashtext('tv_ensure_day'));
   if exists(select 1 from tv_days where day = p_day) then return; end if;
-  insert into tv_days(day, kind, game) values (p_day, v_kind, v_game);
+  insert into tv_days(day, kind) values (p_day, v_kind);
 
   if v_kind = 'coneixement' then
     -- 0 lèxic, 3 cultura general: multiple choice, least recently used question
@@ -1646,7 +1641,9 @@ begin
         else jsonb_build_object('accept', to_jsonb(p.country_acc), 'show', p.country) end,
       'geo:' || p.iso);
   else
-    for i in 0..2 loop
+    -- Sentits: one round of each game, always in this order
+    for i in 0..4 loop
+      v_game := (array['ovelles', 'tempo', 'angle', 'split', 'track'])[i + 1];
       if v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646));
       elsif v_game = 'tempo' then v_params := jsonb_build_object('bpm', tv_rand(80, 130));
       elsif v_game = 'angle' then
@@ -1740,7 +1737,7 @@ language plpgsql security definer set search_path = public, extensions as $fn$
 declare
   v_day date := eq_today_date(); v_me uuid := current_member(); it tv_items; pl tv_plays; d tv_days;
   v_ms int; v_limit int; v_timeout boolean := false; v_correct boolean; v_score float8; v_err float8; v_txt text;
-  pr jsonb; v_exp text; v_a float8; v_I float8; v_mean float8; v_sd float8;
+  pr jsonb; v_exp text; v_a float8; v_I float8; v_mean float8; v_sd float8; v_game text;
 begin
   if v_me is null or not is_member() then raise exception 'no_membre'; end if;
   select * into d from tv_days where day = v_day;
@@ -1765,12 +1762,12 @@ begin
     v_ms := least(v_ms, v_limit);
     v_exp := tv_expected(it.data, it.secret);
   else
-    pr := it.data->'params';
-    if d.game = 'ovelles' then
+    pr := it.data->'params'; v_game := it.data->>'game';
+    if v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
       v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles';
-    elsif d.game = 'angle' then
+    elsif v_game = 'angle' then
       -- > 360°: full accumulated angle (extra/missing turns count, tolerance 14°); otherwise circular difference (8°)
       v_a := greatest(0, coalesce((p_answer #>> '{}')::float8, 0));
       if (pr->>'target')::float8 > 360 then
@@ -1779,13 +1776,13 @@ begin
         v_err := mod(abs(mod(v_a::numeric, 360) - (pr->>'target')::numeric), 360); v_err := least(v_err, 360 - v_err); v_score := tv_gauss(v_err, 8);
       end if;
       v_exp := 'Objectiu ' || (pr->>'target') || '° · has fet ' || round(v_a::numeric) || '°';
-    elsif d.game = 'split' then
+    elsif v_game = 'split' then
       v_a := least(1.2, greatest(-0.2, coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'target')::float8); v_score := tv_gauss(v_err, 0.05);
       v_exp := 'Objectiu ' || (pr->>'label') || case when pr->>'label' like '%\%%' then '' else
         ' = ' || round((case when pr->>'from' = 'left' then (pr->>'target')::numeric else 1 - (pr->>'target')::numeric end) * 100, 1) || '%' end
         || ' · has marcat ' || round((case when pr->>'from' = 'left' then v_a::numeric else 1 - v_a::numeric end) * 100, 1) || '%';
-    elsif d.game = 'track' then
+    elsif v_game = 'track' then
       v_a := coalesce((p_answer #>> '{}')::float8, 0);
       v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);
       v_exp := 'Has fallat per ' || round(v_err::numeric) || ' (d''un camp de 800)';
@@ -1844,7 +1841,7 @@ language sql stable security definer set search_path = public, extensions as $fn
   order by d.day desc limit p_limit
 $fn$;
 
-grant execute on function tv_norm(text), tv_kind_for(date), tv_game_for(date), tv_rounds(text), tv_gauss(float8, float8),
+grant execute on function tv_norm(text), tv_kind_for(date), tv_rounds(text), tv_gauss(float8, float8),
   tv_finished(date, uuid), tv_expected(jsonb, jsonb), tv_state(), tv_start(int), tv_answer(int, jsonb),
   tv_results(date), tv_items_reveal(date), tv_history(int) to authenticated;
 revoke execute on function tv_rand(int, int) from public, anon, authenticated;

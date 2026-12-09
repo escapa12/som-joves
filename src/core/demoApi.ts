@@ -3,7 +3,7 @@ import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
 import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData } from './types';
-import { checkKnow, dayGame, dayKind, dayRounds, genChoice, genGeo, genMath, genSensorial, GAMES, KNOW_CATS, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvGame, type TvKind } from '../modules/formatgets/logic';
+import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, KNOW_CATS, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -21,9 +21,9 @@ interface DemoState extends AppData {
   tdVotes?: { day: string; voter_id: string; target_id: string; tier: Tier }[];
   tdComments?: (TierComment & { day: string })[];
   eqComments?: (TierComment & { day: string })[];
-  tvDays?: { day: string; kind: TvKind; game: TvGame | null; items: { data: TvData; secret: KnowSecret | null }[] }[];
+  tvDays?: { day: string; kind: TvKind; items: { data: TvData; secret: KnowSecret | null }[] }[];
   tvPlays?: { day: string; idx: number; member_id: string; started: number; answered: number | null; answer: unknown; correct: boolean | null; score: number | null; ms: number | null }[];
-  tvForce?: { day: string; kind: TvKind; game: TvGame | null } | null;
+  tvForce?: { day: string; kind: TvKind } | null;
   guesses: { game_id: string; member_id: string; category_index: number; creator_guess_id: string | null; correct_category: boolean; correct_creator: boolean }[];
 }
 
@@ -437,12 +437,12 @@ export class DemoApi implements Api {
   // ── formatgets ──
   private get tvD() { return (this.s.tvDays ??= []); }
   private get tvP() { return (this.s.tvPlays ??= []); }
-  private async tvEnsure(day: string, force?: { kind: TvKind; game: TvGame | null }) {
+  private async tvEnsure(day: string, force?: { kind: TvKind }) {
     let d = this.tvD.find((x) => x.day === day);
     if (d) return d;
     const { LEXIC, GENERAL, PLACES } = await import('../modules/formatgets/bank');
     const r = Math.random;
-    const kind = force?.kind ?? dayKind(day), game = force ? force.game : dayGame(day);
+    const kind = force?.kind ?? dayKind(day);
     const items: { data: TvData; secret: KnowSecret | null }[] = [];
     if (kind === 'coneixement') {
       for (const cat of KNOW_CATS) {
@@ -450,8 +450,8 @@ export class DemoApi implements Api {
           : cat === 'mates' ? genMath(r) : genGeo(r, pick(r, PLACES));
         items.push({ data: g.item, secret: g.secret });
       }
-    } else for (let i = 0; i < dayRounds(kind); i++) items.push({ data: { game: game!, params: genSensorial(game!, r) }, secret: null });
-    d = { day, kind, game, items };
+    } else for (const g of GAMES) items.push({ data: { game: g, params: genSensorial(g, r) }, secret: null });
+    d = { day, kind, items };
     this.tvD.push(d); this.save();
     return d;
   }
@@ -487,7 +487,7 @@ export class DemoApi implements Api {
     const mine = this.tvP.filter((p) => p.day === d.day && p.member_id === this.s.me).sort((a, b) => a.idx - b.idx)
       .map((p) => ({ idx: p.idx, answered: p.answered !== null, score: p.score, ms: p.ms }));
     const players = new Set(this.tvP.filter((p) => p.day === d.day).map((p) => p.member_id));
-    return { day: d.day, kind: d.kind, game: d.game, rounds: d.items.length, mine,
+    return { day: d.day, kind: d.kind, game: null, rounds: d.items.length, mine,
       players: [...players].filter((m) => this.tvFinished(d.day, m)).length, finished: this.tvFinished(d.day) };
   }
   async tvStart(idx: number): Promise<TvItem> {
@@ -513,7 +513,7 @@ export class DemoApi implements Api {
       const c = checkKnow(item, it.secret!, answer);
       correct = !timeout && c.correct; score = correct ? 1 : 0; expected = c.expected; ms = Math.min(ms, lim);
     } else {
-      const res = scoreSensorial(d.game!, (it.data as any).params, answer);
+      const res = scoreSensorial((it.data as any).game, (it.data as any).params, answer);
       score = res.score; expected = res.expected;
     }
     Object.assign(p!, { answered: Date.now(), answer, correct, score, ms }); this.save();
@@ -533,7 +533,7 @@ export class DemoApi implements Api {
     await this.tvSeed(today);
     return this.tvD.filter((d) => d.day < today).sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit).map((d) => {
       const ms = [...new Set(this.tvP.filter((p) => p.day === d.day).map((p) => p.member_id))];
-      return { day: d.day, kind: d.kind, game: d.game, board: ms.map((m) => {
+      return { day: d.day, kind: d.kind, game: null, board: ms.map((m) => {
         const ps = d.items.map((it, idx) => this.tvP.find((p) => p.day === d.day && p.idx === idx && p.member_id === m));
         return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0),
           ms: ps.reduce((a, p, idx) => a + (p?.ms ?? ((d.items[idx].data as any).limit_s ?? 0) * 1000), 0),
@@ -541,10 +541,10 @@ export class DemoApi implements Api {
       }) };
     });
   }
-  /** Demo only: replace today's challenge with another kind/game and wipe my plays of today. */
-  async tvDemoForce(kind: TvKind, game: TvGame | null) {
+  /** Demo only: switch today's challenge (Coneixement / Sentits) and wipe my plays of today. */
+  async tvDemoForce(kind: TvKind) {
     const day = this.madrid();
-    this.s.tvForce = { day, kind, game: kind === 'sensorial' ? game ?? GAMES[0] : null };
+    this.s.tvForce = { day, kind };
     this.s.tvDays = this.tvD.filter((d) => d.day !== day);
     this.s.tvPlays = this.tvP.filter((p) => p.day !== day || p.member_id !== this.s.me);
     await this.tvEnsure(day, this.s.tvForce);
