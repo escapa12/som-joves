@@ -597,9 +597,34 @@ function trainCount() {
   try { localStorage.setItem(TRAIN_KEY, JSON.stringify({ day: madridDay(), n: trainUsed() + 1 })); } catch { /* ignore */ }
 }
 
-function Tryhard() {
+/** Champion of one Rauxa game (best average, min. 3 rounds); if nobody has played it, a random member (stable for the day). */
+function useChampion(game: TvGame): string | null {
+  const { data, meId } = useStore();
+  const [id, setId] = useState<string | null>(null);
+  useEffect(() => {
+    const members = data.members.filter((m) => m.active);
+    if (!members.length) return;
+    Promise.all([api.tvStats(), api.tvHistory(2000)]).then(([rows, days]) => {
+      const a = awards(buildStats(members.map((m) => m.id), rows, days)).find((x) => x.id === 'sensorial:' + game);
+      if (a?.winner) return setId(a.winner);
+      const pool = members.filter((m) => m.id !== meId).length ? members.filter((m) => m.id !== meId) : members;
+      const seed = [...(madridDay() + game)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+      setId(pool[seed % pool.length].id);
+    }).catch(() => setId(members[0].id));
+  }, [game, data.members.length]);
+  return id;
+}
+
+function Tryhard({ game }: { game: TvGame }) {
+  const champ = memberById(useChampion(game));
   return (
-    <Empty emoji="🤓" text="Ei, putu tryhard. Ja has entrenat prou per avui: no et tornaràs bo a última hora. Ves a fer una birra i torna demà.">
+    <Empty emoji="🤓" text={`Ei, putu tryhard. Ja has entrenat prou per avui: no et tornaràs bo a última hora. Ves a fer una birra amb el campió de la secció${champ ? ` (${champ.nickname})` : ''} i torna demà.`}>
+      {champ && (
+        <div class="stack tight center-text tv-champ">
+          <Avatar m={champ} size={88} ring />
+          <span class="small muted">{GAME_INFO[game].emoji} Campió de {GAME_INFO[game].name}</span>
+        </div>
+      )}
       <a class="btn primary" href={href('formatgets')}>D'acord, em rendeixo</a>
     </Empty>
   );
@@ -618,7 +643,7 @@ function Train({ game }: { game?: string }) {
   if (g && (blocked || !params)) return (
     <div class="page">
       <Header title={`${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`} back="formatgets" />
-      <Tryhard />
+      <Tryhard game={g} />
     </div>
   );
   if (!g || !params) return (

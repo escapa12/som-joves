@@ -438,3 +438,4 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-crack { position: relative; display: inline-grid; }
 .tv-crack-badge { position: absolute; right: -5px; bottom: -4px; font-size: .85rem; filter: drop-shadow(0 1px 2px #000a); }
 .tv-pager { justify-content: space-between; align-items: center; }
+.tv-champ { align-items: center; margin: .4rem 0 1rem; }
