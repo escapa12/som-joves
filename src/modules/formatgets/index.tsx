@@ -140,7 +140,13 @@ function Main() {
       {st && (
         <section class="stack">
           <h3 class="section-title">Avui</h3>
-          {!todayBoard ? <p class="muted">Carregant…</p> : (
+          {!st.finished ? (
+            <a class="card stack tight center-text tv-locked" href={href('formatgets/jugar')}>
+              <span class="emoji">🙈</span>
+              <b>La classificació d'avui la veuràs quan hagis jugat</b>
+              <span class="muted small">{st.players === 0 ? 'Encara no ha jugat ningú: estrena-la tu ›' : st.players + (st.players === 1 ? ' persona ja ha jugat' : ' persones ja han jugat') + ' · toca per jugar ›'}</span>
+            </a>
+          ) : !todayBoard ? <p class="muted">Carregant…</p> : (
             <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
               {todayBoard.map((r, i) => (
                 <div class={'row small-gap' + (r.member_id === meId ? ' tv-me' : '')}>
@@ -155,7 +161,7 @@ function Main() {
                   <span class="grow">{m.nickname}</span><span class="small muted">encara no</span>
                 </div>
               ))}
-              <span class="muted small">Provisional fins a mitjanit · {st.finished ? 'toca per veure les respostes ›' : 'les respostes les veuràs quan juguis'}</span>
+              <span class="muted small">Provisional fins a mitjanit · toca per veure les respostes ›</span>
             </a>
           )}
         </section>

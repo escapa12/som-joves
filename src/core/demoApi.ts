@@ -617,7 +617,7 @@ export class DemoApi implements Api {
   }
   async tvBoard(day: string): Promise<TvDay['board']> {
     const d = this.tvD.find((x) => x.day === day);
-    if (!d) return [];
+    if (!d || !(day < this.madrid() || this.tvFinished(day))) return [];
     const ms = [...new Set(this.tvP.filter((p) => p.day === day).map((p) => p.member_id))];
     return ms.map((m) => {
       const ps = d.items.map((_, idx) => this.tvP.find((p) => p.day === day && p.idx === idx && p.member_id === m && p.answered !== null));

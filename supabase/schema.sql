@@ -1889,7 +1889,7 @@ grant execute on function tv_stats() to authenticated;
 -- Board of one day (totals only, no answers), any day up to today: lets everyone see today's table before playing.
 create or replace function tv_board(p_day date) returns jsonb
 language sql stable security definer set search_path = public, extensions as $fn$
-  select coalesce((
+  select coalesce((select coalesce((
     select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered))
     from (
       select m.member_id, coalesce(sum(p.score), 0) score,
@@ -1901,6 +1901,6 @@ language sql stable security definer set search_path = public, extensions as $fn
       where i.day = p_day
       group by m.member_id
     ) b), '[]'::jsonb)
-  where is_member() and p_day <= eq_today_date()
+  where is_member() and (p_day < eq_today_date() or tv_finished(p_day, current_member()))), '[]'::jsonb) -- today's table only once you've played
 $fn$;
 grant execute on function tv_board(date) to authenticated;
