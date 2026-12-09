@@ -168,3 +168,4 @@ export interface TvAnswer { score: number; correct: boolean | null; ms: number; 
 export interface TvPlay { member_id: string; idx: number; answered: boolean; score: number | null; ms: number | null; correct: boolean | null; answer: unknown }
 export interface TvReveal { idx: number; data: TvData; expected: string | null }
 export type TvDay = DayRow;
+export interface TvStatRow { member_id: string; kind: TvKind; cat: string; n: number; score: number; correct: number; ms_correct: number; best: number | null }

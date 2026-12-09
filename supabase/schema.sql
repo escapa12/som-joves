@@ -1868,3 +1868,20 @@ grant execute on function tv_norm(text), tv_kind_for(date), tv_rounds(text), tv_
   tv_finished(date, uuid), tv_expected(jsonb, jsonb), tv_state(), tv_start(int), tv_answer(int, jsonb),
   tv_results(date), tv_items_reveal(date), tv_history(int) to authenticated;
 revoke execute on function tv_rand(int, int) from public, anon, authenticated;
+
+-- Stats page: per member × category (lexic/mates/geo/general) or game, closed days only (no spoilers of today).
+-- n = rounds played (lost ones count), score = points (1/0 in Seny, 0–100 in Rauxa), correct = Seny hits,
+-- ms_correct = total time of the hits, best = best round (Esquiva: seconds survived).
+create or replace function tv_stats()
+returns table(member_id uuid, kind text, cat text, n int, score numeric, correct int, ms_correct bigint, best numeric)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select p.member_id, d.kind, coalesce(i.data->>'cat', i.data->>'game'), count(*)::int, sum(coalesce(p.score, 0)),
+         (count(*) filter (where p.correct))::int, coalesce(sum(p.ms) filter (where p.correct), 0)::bigint,
+         max(case when i.data->>'game' = 'esquiva' then (p.answer #>> '{}')::numeric / 1000 else p.score end)
+  from tv_plays p
+  join tv_days d on d.day = p.day
+  join tv_items i on i.day = p.day and i.idx = p.idx
+  where p.day < eq_today_date() and p.answered_at is not null and is_member()
+  group by p.member_id, d.kind, coalesce(i.data->>'cat', i.data->>'game')
+$fn$;
+grant execute on function tv_stats() to authenticated;

@@ -408,3 +408,21 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-esq-hint.dead b { font-size: 2.2rem; color: var(--accent); }
 .tv-esq-time { position: absolute; top: .6rem; right: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tv-lost { color: var(--red); font-weight: 600; }
+
+/* Seny i Rauxa: stats */
+.tv-st-wrap { overflow-x: auto; border-radius: var(--radius); background: var(--card); -webkit-overflow-scrolling: touch; }
+.tv-st { border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 100%; }
+.tv-st th, .tv-st td { padding: .5rem .45rem; text-align: right; border-bottom: 1px solid var(--line); }
+.tv-st th { color: var(--muted); font-weight: 700; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--card2); }
+.tv-st th.on { color: var(--accent); }
+.tv-st .sticky { position: sticky; left: 0; text-align: left; background: var(--card); z-index: 1; }
+.tv-st th.sticky { background: var(--card2); z-index: 2; }
+.tv-st tr.me td { background: #ffcc3314; }
+.tv-st tr.me td.sticky { background: #2b2538; }
+.tv-st td.lead { color: var(--accent); font-weight: 800; }
+.tv-st-name { max-width: 6.5rem; overflow: hidden; text-overflow: ellipsis; }
+.tv-aw { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; }
+.tv-aw-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .25rem; position: relative; padding: 1rem .6rem; background: linear-gradient(160deg, #2c2642, #1d1830); border: 1px solid var(--line); }
+.tv-aw-emoji { position: absolute; top: .45rem; right: .55rem; font-size: 1.3rem; }
+.tv-aw-title { font-size: 1rem; margin-top: .2rem; }
+.tv-aw-val { color: var(--accent); font-weight: 700; }

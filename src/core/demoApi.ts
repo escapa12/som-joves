@@ -2,7 +2,7 @@
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
-import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData } from './types';
+import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow } from './types';
 import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, KNOW_CATS, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
@@ -614,6 +614,24 @@ export class DemoApi implements Api {
           answered: ps.filter((p) => p?.answered).length };
       }) };
     });
+  }
+  async tvStats(): Promise<TvStatRow[]> {
+    const today = this.madrid();
+    await this.tvSeed(today);
+    const acc = new Map<string, TvStatRow>();
+    for (const p of this.tvP) {
+      if (p.day >= today || p.answered === null) continue;
+      const d = this.tvD.find((x) => x.day === p.day), data = d?.items[p.idx]?.data as any;
+      if (!d || !data) continue;
+      const cat = data.cat ?? data.game, key = p.member_id + '|' + d.kind + '|' + cat;
+      const r = acc.get(key) ?? { member_id: p.member_id, kind: d.kind, cat, n: 0, score: 0, correct: 0, ms_correct: 0, best: null };
+      const val = data.game === 'esquiva' ? (p.answer === null ? null : Number(p.answer) / 1000) : (p.score ?? 0);
+      r.n++; r.score += p.score ?? 0;
+      if (p.correct) { r.correct++; r.ms_correct += p.ms ?? 0; }
+      if (val !== null && (r.best === null || val > r.best)) r.best = val;
+      acc.set(key, r);
+    }
+    return [...acc.values()];
   }
   /** Demo only: switch today's challenge (Seny / Rauxa) and wipe my plays of today. */
   async tvDemoForce(kind: TvKind) {

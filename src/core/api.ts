@@ -2,7 +2,7 @@ import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
   Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
   FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued,
-  TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay,
+  TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvStatRow,
 } from './types';
 
 export type MeetupDraft = Omit<Meetup, 'id' | 'created_at' | 'created_by' | 'deleted_at' | 'attendance'> & { id?: string };
@@ -94,6 +94,8 @@ export interface Api {
   tvItems(day: string): Promise<TvReveal[]>;
   /** Past days (not today) with their board, newest first. */
   tvHistory(limit: number): Promise<TvDay[]>;
+  /** Per member × category/game totals over closed days (stats page). */
+  tvStats(): Promise<TvStatRow[]>;
 
   // push notifications (this device)
   pushSubscribe(sub: PushSub): Promise<void>;

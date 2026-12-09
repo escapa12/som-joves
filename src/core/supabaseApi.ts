@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Api, MeetupDraft } from './api';
-import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay } from './types';
+import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvStatRow } from './types';
 
 function ok<T>(r: { data: T; error: any }): T {
   if (r.error) throw r.error;
@@ -315,5 +315,10 @@ export class SupabaseApi implements Api {
     return (ok(await this.sb.rpc('tv_history', { p_limit: limit })) as any[]).map((d) => ({
       ...d, board: (d.board ?? []).map((b: any) => ({ ...b, score: Number(b.score) })),
     })) as TvDay[];
+  }
+  async tvStats() {
+    return (ok(await this.sb.rpc('tv_stats')) as any[]).map((r) => ({
+      ...r, score: Number(r.score), ms_correct: Number(r.ms_correct), best: r.best === null ? null : Number(r.best),
+    })) as TvStatRow[];
   }
 }

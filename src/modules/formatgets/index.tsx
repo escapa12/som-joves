@@ -11,6 +11,7 @@ import {
 } from './logic';
 import { Game } from './games';
 import { Quiz } from './Quiz';
+import { Stats } from './Stats';
 
 // Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
 // that category's cheese. First to complete both cheeses (6 + 6) wins the season.
@@ -119,6 +120,11 @@ function Main() {
     <div class="page">
       <Header title="Seny i Rauxa" back="" />
       <TodayCard st={st} />
+      <a class="card row small-gap tv-stats-link" href={href('formatgets/stats')}>
+        <span class="emoji">📊</span>
+        <div class="grow"><strong>Estadístiques</strong><div class="small muted">Taules a l'estil NBA i els cracs de cada categoria</div></div>
+        <span class="chev">›</span>
+      </a>
       {api.demo && <DemoTools />}
 
       <section class="card stack">
@@ -584,6 +590,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'd' && id) return <Day day={id} key={id} />;
   if (p === 'p' && id) return <Person id={id} key={id} />;
   if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
+  if (p === 'stats') return <Stats />;
   return <Main />;
 }
 
