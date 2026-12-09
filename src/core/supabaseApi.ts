@@ -321,4 +321,7 @@ export class SupabaseApi implements Api {
       ...r, score: Number(r.score), ms_correct: Number(r.ms_correct), best: r.best === null ? null : Number(r.best),
     })) as TvStatRow[];
   }
+  async tvBoard(day: string) {
+    return ((ok(await this.sb.rpc('tv_board', { p_day: day })) as any[]) ?? []).map((b) => ({ ...b, score: Number(b.score) })) as TvDay['board'];
+  }
 }

@@ -1779,7 +1779,7 @@ begin
     elsif v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
-      v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles · has dit ' || v_a::int;
+      v_exp := 'Hi havia ' || (pr->>'n') || ' polles · has dit ' || v_a::int;
     elsif v_game = 'angle' then
       -- > 360°: full accumulated angle (extra/missing turns count, tolerance 14°); otherwise circular difference (8°)
       v_a := greatest(0, coalesce((p_answer #>> '{}')::float8, 0));
@@ -1885,3 +1885,22 @@ language sql stable security definer set search_path = public, extensions as $fn
   group by p.member_id, d.kind, coalesce(i.data->>'cat', i.data->>'game')
 $fn$;
 grant execute on function tv_stats() to authenticated;
+
+-- Board of one day (totals only, no answers), any day up to today: lets everyone see today's table before playing.
+create or replace function tv_board(p_day date) returns jsonb
+language sql stable security definer set search_path = public, extensions as $fn$
+  select coalesce((
+    select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered))
+    from (
+      select m.member_id, coalesce(sum(p.score), 0) score,
+             sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0)))::int ms,
+             count(p.answered_at)::int answered
+      from (select distinct member_id from tv_plays where day = p_day) m
+      cross join tv_items i
+      left join tv_plays p on p.day = p_day and p.idx = i.idx and p.member_id = m.member_id and p.answered_at is not null
+      where i.day = p_day
+      group by m.member_id
+    ) b), '[]'::jsonb)
+  where is_member() and p_day <= eq_today_date()
+$fn$;
+grant execute on function tv_board(date) to authenticated;

@@ -27,7 +27,24 @@ function Countdown({ onDone }: { onDone: () => void }) {
   return <div class="tv-count">{n || '!'}</div>;
 }
 
-// ───────────────────────── Contar ovelles ─────────────────────────
+// ───────────────────────── Contar polles (id 'ovelles') ─────────────────────────
+/** Cartoon doodle (graffiti style): shaft + two balls + a little smile, pointing along its movement. */
+function drawDoodle(g: CanvasRenderingContext2D, s: number) {
+  g.lineWidth = Math.max(1.2, s * 0.07); g.strokeStyle = '#5a2b1c'; g.fillStyle = '#f2b28f';
+  // balls
+  for (const dy of [-0.22, 0.22]) { g.beginPath(); g.arc(-0.42 * s, dy * s, 0.24 * s, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  // shaft with rounded tip
+  const r = 0.2 * s;
+  g.beginPath();
+  g.moveTo(-0.35 * s, -r); g.lineTo(0.3 * s, -r); g.arc(0.3 * s, 0, r, -Math.PI / 2, Math.PI / 2); g.lineTo(-0.35 * s, r); g.closePath();
+  g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(0.38 * s, -0.08 * s); g.lineTo(0.38 * s, 0.08 * s); g.stroke(); // tip line
+  // face
+  g.fillStyle = '#3a1a10';
+  g.beginPath(); g.arc(0.12 * s, -0.07 * s, 0.035 * s, 0, Math.PI * 2); g.arc(0.24 * s, -0.07 * s, 0.035 * s, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.lineWidth = Math.max(1, s * 0.045); g.arc(0.18 * s, 0.02 * s, 0.07 * s, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+}
+
 export const SHOW_MS = 3350; // 33% less than Perceptle-ish 5 s
 export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<OvellesP>) {
   const [phase, setPhase] = useState<'count' | 'show' | 'input'>(resumed || result ? 'input' : 'count');
@@ -39,9 +56,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
     const css = c.clientWidth, dpr = window.devicePixelRatio || 1;
     c.width = css * dpr; c.height = css * dpr; ctx.scale(dpr, dpr);
     const pts = sheepLayout(params).map((p) => ({ ...p }));
-    const fs = Math.max(13, css * 0.05);
-    ctx.font = `${fs}px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const fs = Math.max(16, css * 0.065);
     const t0 = performance.now();
     let last = t0, raf = 0;
     const draw = (now: number) => {
@@ -51,7 +66,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.x < 0.03 || p.x > 0.97) p.vx *= -1;
         if (p.y < 0.04 || p.y > 0.96) p.vy *= -1;
-        ctx.save(); ctx.translate(p.x * css, p.y * css); if (p.vx > 0) ctx.scale(-1, 1); ctx.fillText('🐑', 0, 0); ctx.restore();
+        ctx.save(); ctx.translate(p.x * css, p.y * css); ctx.rotate(Math.atan2(p.vy, p.vx)); drawDoodle(ctx, fs); ctx.restore();
       }
       if (now - t0 < SHOW_MS) raf = requestAnimationFrame(draw); else setPhase('input');
     };
@@ -65,8 +80,8 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
       {phase === 'show' && <><div class="tv-field square"><canvas ref={cv} class="tv-canvas" /></div><Bar ms={SHOW_MS} /></>}
       {phase === 'input' && (
         <form class="card stack" onSubmit={send}>
-          {resumed && !result && <p class="muted small" style={{ margin: 0 }}>Ja havies vist les ovelles: digues quantes n'hi havia.</p>}
-          <label>Quantes ovelles hi havia?</label>
+          {resumed && !result && <p class="muted small" style={{ margin: 0 }}>Ja les havies vist: digues quantes n'hi havia.</p>}
+          <label>Quantes polles hi havia?</label>
           <input type="number" inputMode="numeric" min={0} value={result ? String(result.answer) : guess} disabled={!!result} autoFocus onInput={(e) => setGuess(e.currentTarget.value)} placeholder="Ex: 73" />
           {!result && <button class="btn primary block" disabled={busy || !guess.trim()}>{busy ? '…' : 'Enviar'}</button>}
         </form>

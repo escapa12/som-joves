@@ -49,7 +49,7 @@ describe('exact results', () => {
     expect(exactLabel('track', { land: 500 } as TrackP, 470)).toBe("30 a l'esquerra");
     expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('cada 600 ms (±0) · ±0 entre tocs · desfasat 60 ms');
     expect(exactLabel('esquiva', { seed: 1 }, 7400)).toBe('ha aguantat 7,4 s');
-    expect(scoreSensorial('ovelles', { n: 87, seed: 1 }, 80).expected).toBe('Hi havia 87 ovelles · has dit 80');
+    expect(scoreSensorial('ovelles', { n: 87, seed: 1 }, 80).expected).toBe('Hi havia 87 polles · has dit 80');
   });
 });
 

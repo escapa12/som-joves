@@ -96,6 +96,8 @@ export interface Api {
   tvHistory(limit: number): Promise<TvDay[]>;
   /** Per member × category/game totals over closed days (stats page). */
   tvStats(): Promise<TvStatRow[]>;
+  /** Totals of one day (no answers): today's table is visible before playing. */
+  tvBoard(day: string): Promise<TvDay['board']>;
 
   // push notifications (this device)
   pushSubscribe(sub: PushSub): Promise<void>;

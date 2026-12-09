@@ -3,8 +3,8 @@ import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
 import { go, href } from '../../core/router';
-import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState } from '../../core/types';
-import { Avatar, Empty, Header, fmtDate } from '../../ui/components';
+import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } from '../../core/types';
+import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
   CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
@@ -12,6 +12,7 @@ import {
 import { Game } from './games';
 import { Quiz } from './Quiz';
 import { Stats } from './Stats';
+import { awards, buildStats } from './stats';
 
 // Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
 // that category's cheese. First to complete both cheeses (6 + 6) wins the season.
@@ -103,28 +104,27 @@ function Main() {
   const days = useHistory();
   const { data, meId } = useStore();
   const season = useMemo(() => (days ? seasons(days) : null), [days]);
-  const [today, setToday] = useState<{ items: TvReveal[]; plays: TvPlay[] } | null>(null);
+  const [today, setToday] = useState<BoardRow[] | null>(null);
   useEffect(() => {
-    if (!st?.finished) { setToday(null); return; }
-    Promise.all([api.tvItems(st.day), api.tvResults(st.day)]).then(([items, plays]) => setToday({ items, plays })).catch(() => {});
-  }, [st?.day, st?.finished]);
+    if (!st) return;
+    api.tvBoard(st.day).then(setToday).catch(() => setToday([]));
+  }, [st?.day, st?.finished, st?.players]);
+  const [statRows, setStatRows] = useState<TvStatRow[] | null>(null);
+  useEffect(() => { api.tvStats().then(setStatRows).catch(() => setStatRows([])); }, []);
 
   const members = data.members.filter((m) => m.active);
   const standings = season ? members.map((m) => ({ m, c: season.cheeses[m.id] ?? { coneixement: 0, sensorial: 0 }, w: season.wins[m.id] ?? 0 }))
     .sort((a, b) => (b.c.coneixement + b.c.sensorial) - (a.c.coneixement + a.c.sensorial) || b.w - a.w || a.m.sort_order - b.m.sort_order) : [];
   const mine = season?.cheeses[meId ?? ''] ?? { coneixement: 0, sensorial: 0 };
-  const todayBoard = today ? rankBoard(st!.kind, boardFromPlays(today.items, today.plays)) : null;
-  const leaders = today && st ? winners(st.kind, todayBoard!) : [];
+  const todayBoard = today && st ? rankBoard(st.kind, today) : null;
+  const leaders = todayBoard && st ? winners(st.kind, todayBoard) : [];
+  const notYet = todayBoard ? members.filter((m) => !todayBoard.some((r) => r.member_id === m.id)) : [];
+  const cracks = useMemo(() => (statRows && days ? awards(buildStats(members.map((m) => m.id), statRows, days)) : null), [statRows, days, members.length]);
 
   return (
     <div class="page">
-      <Header title="Seny i Rauxa" back="" />
+      <Header title="Seny i Rauxa" back="" right={<HelpButton />} />
       <TodayCard st={st} />
-      <a class="card row small-gap tv-stats-link" href={href('formatgets/stats')}>
-        <span class="emoji">📊</span>
-        <div class="grow"><strong>Estadístiques</strong><div class="small muted">Taules a l'estil NBA i els cracs de cada categoria</div></div>
-        <span class="chev">›</span>
-      </a>
       {api.demo && <DemoTools />}
 
       <section class="card stack">
@@ -139,9 +139,7 @@ function Main() {
       {st && (
         <section class="stack">
           <h3 class="section-title">Avui</h3>
-          {!st.finished ? (
-            <div class="card small muted">{st.players === 0 ? 'Encara no ha jugat ningú. Sigues el primer!' : `${st.players} ja ${st.players === 1 ? 'ha' : 'han'} jugat. Juga per veure què han fet 👀`}</div>
-          ) : !todayBoard ? <p class="muted">Carregant…</p> : (
+          {!todayBoard ? <p class="muted">Carregant…</p> : (
             <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
               {todayBoard.map((r, i) => (
                 <div class={'row small-gap' + (r.member_id === meId ? ' tv-me' : '')}>
@@ -150,7 +148,13 @@ function Main() {
                   <span class="small">{r.answered < st.rounds ? <span class="muted">({r.answered}/{st.rounds}) </span> : null}{fmtScore(st.kind, r, st.rounds)}</span>
                 </div>
               ))}
-              <span class="muted small">Provisional fins a mitjanit · toca per veure-ho tot ›</span>
+              {notYet.map((m) => (
+                <div class={'row small-gap tv-notyet' + (m.id === meId ? ' tv-me' : '')}>
+                  <span class="tv-pos">–</span><Avatar m={m} size={30} dim />
+                  <span class="grow">{m.nickname}</span><span class="small muted">encara no</span>
+                </div>
+              ))}
+              <span class="muted small">Provisional fins a mitjanit · {st.finished ? 'toca per veure les respostes ›' : 'les respostes les veuràs quan juguis'}</span>
             </a>
           )}
         </section>
@@ -189,30 +193,45 @@ function Main() {
 
       <section class="stack">
         <h3 class="section-title">Dies anteriors</h3>
-        {!days ? <p class="muted">Carregant…</p> : days.length === 0 ? <p class="muted small">Demà aquí veuràs el resultat d'avui.</p> : days.slice(0, 21).map((d) => {
-          const w = season?.dayWinners[d.day] ?? [];
-          return (
-            <a class="card row small-gap" href={href('formatgets/d/' + d.day)}>
-              <span class="emoji">{KIND_INFO[d.kind].emoji}</span>
-              <div class="grow stack tight" style={{ gap: 0 }}>
-                <strong class="small">{KIND_INFO[d.kind].name}</strong>
-                <span class="muted small">{fmtDate(d.day)} · {d.board.length} {d.board.length === 1 ? 'jugador' : 'jugadors'}</span>
-              </div>
-              {w.length === 0 ? <span class="muted small">Ningú 🦗</span> : <span class="row small-gap">{w.map((id) => <Avatar m={memberById(id)} size={30} />)}<span>🧀</span></span>}
-            </a>
-          );
-        })}
+        {!days ? <p class="muted">Carregant…</p> : days.length === 0 ? <p class="muted small">Demà aquí veuràs el resultat d'avui.</p> : days.slice(0, 4).map((d) => <DayRowCard d={d} w={season?.dayWinners[d.day] ?? []} />)}
+        {days && days.length > 4 && <a class="btn ghost block" href={href('formatgets/dies')}>Toca per veure-ho tot ({days.length} dies) ›</a>}
+      </section>
+
+      <section class="stack">
+        <h3 class="section-title">Estadístiques</h3>
+        <a class="card stack tv-cracks" href={href('formatgets/stats')}>
+          {!cracks ? <span class="muted small">Carregant…</span> : (['coneixement', 'sensorial'] as TvKind[]).map((k) => (
+            <div class="tv-cracks-row">
+              {cracks.filter((a) => a.kind === k).map((a) => (
+                <span class="tv-crack" title={`${a.title}: ${memberById(a.winner)?.nickname ?? 'ningú'} (${a.value})`}>
+                  {a.winner ? <Avatar m={memberById(a.winner)} size={34} /> : <span class="avatar" style={{ width: '34px', height: '34px' }} />}
+                  <span class="tv-crack-badge">{a.emoji}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+          <span class="small muted">Els cracs de cada categoria · toca per veure les taules ›</span>
+        </a>
       </section>
 
       <section class="stack">
         <h3 class="section-title">Entrena (no puntua)</h3>
-        <div class="tv-train">
-          {GAMES.map((g) => <a class="card center-text" href={href('formatgets/entrena/' + g)}><span class="emoji">{GAME_INFO[g].emoji}</span><span class="small">{GAME_INFO[g].name}</span></a>)}
+        <div class="tv-train six">
+          {GAMES.map((g) => <a class="card center-text" href={href('formatgets/entrena/' + g)} title={GAME_INFO[g].name}><span class="emoji">{GAME_INFO[g].emoji}</span><span>{GAME_INFO[g].name.replace(/^Contar (\w)/, (_, c: string) => c.toUpperCase())}</span></a>)}
         </div>
       </section>
 
-      <details class="card">
-        <summary><b>Com funciona</b></summary>
+    </div>
+  );
+}
+
+/** (?) button on the Seny i Rauxa screens: the rules in a sheet. */
+function HelpButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button class="iconbtn tv-help" aria-label="Com funciona" onClick={() => setOpen(true)}>?</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Com funciona">
         <ul class="small tv-rules">
           <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Seny</b> (coneixement) i {KIND_INFO.sensorial.emoji} <b>Rauxa</b> (sentits i reflexos).</li>
           <li><b>Seny</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
@@ -222,8 +241,8 @@ function Main() {
           <li>Màxim 10 segons per pregunta. Si no la saps, «No ho sé» (compta com a fallada amb el temps sencer).</li>
           <li>Si surts a mitja pregunta o prova (enrere, una altra pantalla, tancar l'app), la perds: 0 punts. Les respostes dels altres les veus quan acabes.</li>
         </ul>
-      </details>
-    </div>
+      </Sheet>
+    </>
   );
 }
 
@@ -336,7 +355,7 @@ function Play() {
   const nextGame = st.kind === 'sensorial' ? GAMES[idx] : null; // Rauxa rounds always follow GAMES order
   return (
     <div class="page">
-      <Header title={`${info.emoji} ${info.name}`} back="formatgets" />
+      <Header title={`${info.emoji} ${info.name}`} back="formatgets" right={<HelpButton />} />
       <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i < done ? 'on' : i === idx ? 'cur' : ''} />)}</div>
 
       {!cur && st.finished && (
@@ -467,13 +486,53 @@ function Day({ day }: { day: string }) {
 }
 
 function roundLabel(game: TvGame, p: any): string {
-  if (game === 'ovelles') return ` · ${p.n} ovelles`;
+  if (game === 'ovelles') return ` · ${p.n} polles`;
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;
   if (game === 'track') return ` · error on cau la pilota (camp de 800)${p.x0 + p.vx * p.T > 800 ? ' · rebota a la paret' : ''}`;
   if (game === 'esquiva') return ' · qui aguanta més';
   return '';
+}
+
+// ───────────────────────── All past days (paged) ─────────────────────────
+const PAGE = 20;
+function DayRowCard({ d, w }: { d: TvDay; w: string[] }) {
+  return (
+    <a class="card row small-gap" href={href('formatgets/d/' + d.day)}>
+      <span class="emoji">{KIND_INFO[d.kind].emoji}</span>
+      <div class="grow stack tight" style={{ gap: 0 }}>
+        <strong class="small">{KIND_INFO[d.kind].name}</strong>
+        <span class="muted small">{fmtDate(d.day)} · {d.board.length} {d.board.length === 1 ? 'jugador' : 'jugadors'}</span>
+      </div>
+      {w.length === 0 ? <span class="muted small">Ningú 🦗</span> : <span class="row small-gap">{w.map((id) => <Avatar m={memberById(id)} size={30} />)}<span>🧀</span></span>}
+    </a>
+  );
+}
+
+function AllDays({ page }: { page: number }) {
+  const days = useHistory();
+  const season = useMemo(() => (days ? seasons(days) : null), [days]);
+  const pages = days ? Math.max(1, Math.ceil(days.length / PAGE)) : 1;
+  const p = Math.min(page, pages);
+  return (
+    <div class="page">
+      <Header title="Dies anteriors" back="formatgets" right={<HelpButton />} />
+      {!days ? <p class="muted">Carregant…</p> : days.length === 0 ? <Empty emoji="🦗" text="Encara no hi ha cap dia tancat." /> : (
+        <>
+          <p class="muted small" style={{ margin: 0 }}>{days.length} dies · pàgina {p} de {pages}</p>
+          {days.slice((p - 1) * PAGE, p * PAGE).map((d) => <DayRowCard d={d} w={season?.dayWinners[d.day] ?? []} />)}
+          {pages > 1 && (
+            <div class="row tv-pager">
+              {p > 1 ? <a class="btn ghost" href={href('formatgets/dies/' + (p - 1))}>‹ Més nous</a> : <span />}
+              <span class="small muted">{p} / {pages}</span>
+              {p < pages ? <a class="btn ghost" href={href('formatgets/dies/' + (p + 1))}>Més antics ›</a> : <span />}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 // ───────────────────────── Person ─────────────────────────
@@ -591,6 +650,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'p' && id) return <Person id={id} key={id} />;
   if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
   if (p === 'stats') return <Stats />;
+  if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;
   return <Main />;
 }
 

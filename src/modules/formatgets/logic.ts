@@ -17,7 +17,7 @@ export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: str
   sensorial: { name: 'Rauxa', emoji: '🔥', color: '#ff8a5b' },     // sentits / percepció
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
-  ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant poc més de 3 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },
+  ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles passejant. Després, endevina quantes n\'hi havia.' },
   tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci. Compta sobretot mantenir el temps entre tocs (65 %) i també anar a sobre del cop (35 %).' },
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números!' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat.' },
@@ -155,7 +155,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     case 'ovelles': {
       const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0));
       const err = Math.abs(g - n) / n;
-      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} ovelles · has dit ${g}` };
+      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} polles · has dit ${g}` };
     }
     case 'tempo': {
       const { bpm } = p as TempoP;
