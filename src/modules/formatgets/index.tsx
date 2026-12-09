@@ -6,7 +6,7 @@ import { go, href } from '../../core/router';
 import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState } from '../../core/types';
 import { Avatar, Empty, Header, fmtDate } from '../../ui/components';
 import {
-  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
+  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game } from './games';
@@ -432,7 +432,7 @@ function Day({ day }: { day: string }) {
                   return (
                     <div class="row small-gap">
                       <Avatar m={memberById(m)} size={22} />
-                      <span class="grow small">{kind === 'coneixement' ? <>{p?.correct ? '✅' : '❌'} {ans}</> : memberById(m)?.nickname}</span>
+                      <span class="grow small">{kind === 'coneixement' ? <>{p?.correct ? '✅' : '❌'} {ans}</> : <>{memberById(m)?.nickname}{p?.answered && <span class="muted"> · {exactLabel(d.game, d.params, p.answer)}</span>}</>}</span>
                       <span class="small muted">{kind === 'coneixement' ? (p?.ms != null ? fmtMs(p.ms) : '') : <b class="tv-pts">{ans}</b>}</span>
                     </div>
                   );

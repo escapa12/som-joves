@@ -137,7 +137,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     case 'ovelles': {
       const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0));
       const err = Math.abs(g - n) / n;
-      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} ovelles` };
+      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} ovelles · has dit ${g}` };
     }
     case 'tempo': {
       const { bpm } = p as TempoP, I = 60000 / bpm;
@@ -173,7 +173,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     case 'track': {
       const { land } = p as TrackP, x = Number(answer) || 0;
       const err = Math.abs(x - land);
-      return { score: gauss(err, TOL.track), err, expected: `Has fallat per ${Math.round(err)} (d'un camp de ${TRACK_W})` };
+      return { score: gauss(err, TOL.track), err, expected: `Has fallat per ${Math.round(err)} ${x < land ? 'curt' : 'llarg'} (d'un camp de ${TRACK_W})` };
     }
   }
 }
@@ -211,6 +211,28 @@ export function esquivaBalls(p: EsquivaP): EsqBall[] {
     t += Math.max(0.08, 0.62 * Math.exp(-t / 5)) * (0.7 + r() * 0.6);
   }
   return out;
+}
+
+/** Short "what did they actually do" text for a sensorial answer (results tables). */
+export function exactLabel(game: TvGame, p: SensParams, answer: unknown): string {
+  const sign = (v: number, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d).replace('.', ',');
+  if (answer === null || answer === undefined) return '';
+  switch (game) {
+    case 'ovelles': { const g = Math.round(Number(answer) || 0), n = (p as OvellesP).n; return `${g} (${sign(g - n)})`; }
+    case 'tempo': {
+      const I = 60000 / (p as TempoP).bpm, t = Array.isArray(answer) ? answer.map(Number) : [];
+      if (t.length < TEMPO_TAPS) return `${t.length}/${TEMPO_TAPS} tocs`;
+      const mean = t.slice(0, TEMPO_TAPS).reduce((a, v, k) => a + v - (k + 1) * I, 0) / TEMPO_TAPS;
+      return `${sign(Math.round(mean))} ms ${mean >= 0 ? 'tard' : 'avançat'}`;
+    }
+    case 'angle': { const a = Math.max(0, Number(answer) || 0), t = (p as AngleP).target; return `${Math.round(a)}° (${sign(Math.round(t > 360 ? a - t : ((((a % 360) - t + 540) % 360) - 180)))}°)`; }
+    case 'split': {
+      const s = p as SplitP, x = Number(answer) || 0, yours = (s.from === 'left' ? x : 1 - x) * 100, goal = (s.from === 'left' ? s.target : 1 - s.target) * 100;
+      return `${yours.toFixed(1).replace('.', ',')}% (${sign(yours - goal, 1)})`;
+    }
+    case 'track': { const x = Number(answer) || 0, l = (p as TrackP).land; return `${Math.round(Math.abs(x - l))} ${x < l ? 'curt' : 'llarg'}`; }
+    case 'esquiva': return `${(Math.min(ESQ_MAX_MS, Math.max(0, Number(answer) || 0)) / 1000).toFixed(1).replace('.', ',')} s`;
+  }
 }
 
 // ───────────── knowledge ─────────────

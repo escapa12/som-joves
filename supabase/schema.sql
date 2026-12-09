@@ -1579,7 +1579,10 @@ $fn$;
 create or replace function tv_rounds(p_kind text) returns int
 language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 6 end $fn$;
 create or replace function tv_gauss(p_err float8, p_tol float8) returns int
-language sql immutable as $fn$ select greatest(0, least(100, round(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int $fn$;
+language sql immutable as $fn$
+  -- beyond 10 tolerances the score is 0 anyway (and exp() would underflow → error)
+  select case when p_err is null or abs(p_err / p_tol) > 10 then 0 else greatest(0, least(100, round(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int end
+$fn$;
 create or replace function tv_rand(lo int, hi int) returns int
 language sql volatile as $fn$ select lo + floor(random() * (hi - lo + 1))::int $fn$;
 
@@ -1767,7 +1770,7 @@ begin
     if v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
-      v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles';
+      v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles · has dit ' || v_a::int;
     elsif v_game = 'angle' then
       -- > 360°: full accumulated angle (extra/missing turns count, tolerance 14°); otherwise circular difference (8°)
       v_a := greatest(0, coalesce((p_answer #>> '{}')::float8, 0));
@@ -1790,7 +1793,7 @@ begin
     elsif v_game = 'track' then
       v_a := coalesce((p_answer #>> '{}')::float8, 0);
       v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);
-      v_exp := 'Has fallat per ' || round(v_err::numeric) || ' (d''un camp de 800)';
+      v_exp := 'Has fallat per ' || round(v_err::numeric) || case when v_a < (pr->>'land')::float8 then ' curt' else ' llarg' end || ' (d''un camp de 800)';
     else -- tempo: 8 tap times (ms after the last reference beat)
       v_I := 60000.0 / (pr->>'bpm')::float8;
       if jsonb_typeof(p_answer) <> 'array' or jsonb_array_length(p_answer) < 8 then v_score := 0; v_err := null;

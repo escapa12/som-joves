@@ -80,6 +80,17 @@ function fakeAnswer(it: { data: TvData; secret: KnowSecret | null }, ok: boolean
   return ok ? sec.show : pick(Math.random, ['Bèlgica', 'Viena', 'Xile', 'Oslo']);
 }
 
+/** Demo rivals: a plausible answer for a sensorial round (near the target, with noise). */
+function fakeSens(it: { data: TvData }): unknown {
+  const { game, params: p } = it.data as any, n = () => (Math.random() * 2 - 1);
+  if (game === 'ovelles') return Math.round(p.n * (1 + n() * 0.3));
+  if (game === 'tempo') { const I = 60000 / p.bpm, drift = n() * 80; return Array.from({ length: 8 }, (_, k) => Math.round((k + 1) * I + drift + n() * 50)); }
+  if (game === 'angle') return Math.max(0, Math.round(p.target + n() * 20));
+  if (game === 'split') return Math.round((p.target + n() * 0.09) * 1000) / 1000;
+  if (game === 'track') return Math.round(p.land + n() * 110);
+  return Math.round(2000 + Math.random() * 11000);
+}
+
 export class DemoApi implements Api {
   readonly demo = true;
   private s: DemoState;
@@ -517,8 +528,9 @@ export class DemoApi implements Api {
       for (const m of who) d.items.forEach((it, idx) => {
         const know = d.kind === 'coneixement';
         const ok = Math.random() < 0.62, ms = Math.round(2500 + Math.random() * 11000);
-        this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : null,
-          correct: know ? ok : null, score: know ? (ok ? 1 : 0) : Math.round(25 + Math.random() * 75), ms });
+        const ans = know ? fakeAnswer(it, ok) : fakeSens(it);
+        this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: ans,
+          correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, ans).score, ms });
       });
     }
     this.save();
@@ -600,7 +612,9 @@ export class DemoApi implements Api {
     this.s.tvPlays = this.tvP.filter((p) => p.day !== day);
     for (const m of rivals) d.items.forEach((it, idx) => {
       const ok = Math.random() < 0.6, ms = Math.round(2500 + Math.random() * 11000), know = kind === 'coneixement';
-      this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : null, correct: know ? ok : null, score: know ? (ok ? 1 : 0) : Math.round(25 + Math.random() * 75), ms });
+      this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : fakeSens(it), correct: know ? ok : null, score: 0, ms });
+      const last = this.tvP[this.tvP.length - 1];
+      last.score = know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, last.answer).score;
     });
     this.save();
   }
