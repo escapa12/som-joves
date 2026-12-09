@@ -12,7 +12,7 @@ import {
 import { Game } from './games';
 import { Quiz } from './Quiz';
 
-// Formatgets: a daily trivial. Coneixement and capacitat sensorial days alternate; the day's winner gets a wedge of
+// Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
 // that category's cheese. First to complete both cheeses (6 + 6) wins the season.
 
 // ── shared caches (home badge + pages) ──
@@ -117,7 +117,7 @@ function Main() {
 
   return (
     <div class="page">
-      <Header title="Formatgets" back="" />
+      <Header title="Seny i Rauxa" back="" />
       <TodayCard st={st} />
       {api.demo && <DemoTools />}
 
@@ -208,9 +208,9 @@ function Main() {
       <details class="card">
         <summary><b>Com funciona</b></summary>
         <ul class="small tv-rules">
-          <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Coneixement</b> i {KIND_INFO.sensorial.emoji} <b>Sentits</b>.</li>
-          <li><b>Coneixement</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
-          <li><b>Sentits</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
+          <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Seny</b> (coneixement) i {KIND_INFO.sensorial.emoji} <b>Rauxa</b> (sentits i reflexos).</li>
+          <li><b>Seny</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
+          <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Un cop comences una pregunta, el temps corre encara que tanquis l'app. Les respostes dels altres les veus quan acabes.</li>
@@ -289,7 +289,7 @@ function Play() {
   const [cur, setCur] = useState<TvItem | null>(null);
   const [res, setRes] = useState<{ answer: unknown; r: TvAnswer } | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!st) return <div class="page"><Header title="Formatgets" back="formatgets" /><p class="muted">Carregant…</p></div>;
+  if (!st) return <div class="page"><Header title="Seny i Rauxa" back="formatgets" /><p class="muted">Carregant…</p></div>;
   const done = st.mine.filter((m) => m.answered).length;
   const idx = cur ? cur.idx : done;
   const info = KIND_INFO[st.kind];
@@ -313,7 +313,7 @@ function Play() {
     if (last) { loadHistory(); go('formatgets/d/' + st.day); }
   };
 
-  const nextGame = st.kind === 'sensorial' ? GAMES[idx] : null; // Sentits rounds always follow GAMES order
+  const nextGame = st.kind === 'sensorial' ? GAMES[idx] : null; // Rauxa rounds always follow GAMES order
   return (
     <div class="page">
       <Header title={`${info.emoji} ${info.name}`} back="formatgets" />
@@ -460,7 +460,7 @@ function Person({ id }: { id: string }) {
   const days = useHistory();
   const m = memberById(id);
   const season = useMemo(() => (days ? seasons(days) : null), [days]);
-  if (!m) return <div class="page"><Header title="Formatgets" back="formatgets" /><p class="muted">Aquest membre no existeix.</p></div>;
+  if (!m) return <div class="page"><Header title="Seny i Rauxa" back="formatgets" /><p class="muted">Aquest membre no existeix.</p></div>;
   const mine = (days ?? []).map((d) => {
     const b = rankBoard(d.kind, d.board);
     const i = b.findIndex((r) => r.member_id === id);
@@ -574,9 +574,9 @@ function Page({ path }: { path: string[] }) {
 
 export const formatgets: ModuleDef = {
   id: 'formatgets',
-  title: 'Formatgets',
+  title: 'Seny i Rauxa',
   emoji: '🧀',
-  description: 'Repte diari de coneixement i de sentits. Qui completarà els dos formatges?',
+  description: 'Un dia seny 🧠, l\'altre rauxa 🔥. Qui completarà els dos formatges?',
   Page,
   useBadge: () => {
     const st = useTvState();

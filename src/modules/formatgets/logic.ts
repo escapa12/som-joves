@@ -1,4 +1,4 @@
-// Formatgets: pure logic shared by the UI, the demo backend and the tests.
+// Seny i Rauxa (module id `formatgets`): pure logic shared by the UI, the demo backend and the tests.
 // The Supabase backend (supabase/schema.sql, section tv_) mirrors: dayKind, the round order, the sensorial generators'
 // ranges and every score formula. Keep both in sync.
 
@@ -9,12 +9,12 @@ export type TvCat = 'lexic' | 'mates' | 'geo' | 'general';
 export const CHEESE = 6;                 // wedges per category
 export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general'];
 export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'];
-export const SENS_ROUNDS = GAMES.length;  // Sentits day: one round of each game (GAMES order)
+export const SENS_ROUNDS = GAMES.length;  // Rauxa day: one round of each game (GAMES order)
 const EPOCH = Date.UTC(2026, 0, 1);
 
 export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: string }> = {
-  coneixement: { name: 'Coneixement', emoji: '🧠', color: '#5bc0ff' },
-  sensorial: { name: 'Sentits', emoji: '👁️', color: '#ff8a5b' },
+  coneixement: { name: 'Seny', emoji: '🧠', color: '#5bc0ff' },   // coneixement
+  sensorial: { name: 'Rauxa', emoji: '🔥', color: '#ff8a5b' },     // sentits / percepció
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
   ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant poc més de 3 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },

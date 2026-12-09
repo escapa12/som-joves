@@ -587,7 +587,7 @@ export class DemoApi implements Api {
       }) };
     });
   }
-  /** Demo only: switch today's challenge (Coneixement / Sentits) and wipe my plays of today. */
+  /** Demo only: switch today's challenge (Seny / Rauxa) and wipe my plays of today. */
   async tvDemoForce(kind: TvKind) {
     const day = this.madrid();
     this.s.tvForce = { day, kind };

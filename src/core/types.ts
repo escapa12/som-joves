@@ -158,7 +158,7 @@ export interface TdResult { target_id: string; tier: Tier; n: number }
 export interface TdDay { day: string; category: string; author_id: string | null; voters: number; voted: boolean }
 export interface TdQueued { id: string; author_id: string; category: string; created_at: string; queue_pos: number }
 
-// Formatgets (tv_)
+// Seny i Rauxa (module formatgets, tv_)
 export interface TvMine { idx: number; answered: boolean; score: number | null; ms: number | null }
 export interface TvState { day: string; kind: TvKind; game: TvGame | null; rounds: number; mine: TvMine[]; players: number; finished: boolean }
 export type TvData = KnowItem | { game: TvGame; params: SensParams };
