@@ -32,7 +32,7 @@ interface DemoState extends AppData {
 
 const KEY = 'somjoves-demo-v1';
 /** Bump when the shape of the demo's Seny i Rauxa data changes: old data is discarded on load. */
-const TV_DEMO_VERSION = 2;
+const TV_DEMO_VERSION = 3;
 const uid = () => (crypto as any).randomUUID?.() ?? Math.random().toString(36).slice(2);
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 
@@ -538,7 +538,7 @@ export class DemoApi implements Api {
       const who = others.filter(() => Math.random() < (k === 0 ? 0.35 : 0.7)).filter((id) => k > 0 || id !== this.s.me);
       for (const m of who) d.items.forEach((it, idx) => {
         const know = d.kind === 'coneixement';
-        const ok = Math.random() < 0.62, ms = Math.round(2500 + Math.random() * 11000);
+        const ok = Math.random() < 0.62, ms = Math.round(1500 + Math.random() * 8300);
         const ans = know ? fakeAnswer(it, ok) : fakeSens(it);
         this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: ans,
           correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, ans).score, ms });
@@ -655,7 +655,7 @@ export class DemoApi implements Api {
     const rivals = [...new Set(this.tvP.filter((p) => p.day === day).map((p) => p.member_id))];
     this.s.tvPlays = this.tvP.filter((p) => p.day !== day);
     for (const m of rivals) d.items.forEach((it, idx) => {
-      const ok = Math.random() < 0.6, ms = Math.round(2500 + Math.random() * 11000), know = kind === 'coneixement';
+      const ok = Math.random() < 0.6, ms = Math.round(1500 + Math.random() * 8300), know = kind === 'coneixement';
       this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : fakeSens(it), correct: know ? ok : null, score: 0, ms });
       const last = this.tvP[this.tvP.length - 1];
       last.score = know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, last.answer).score;

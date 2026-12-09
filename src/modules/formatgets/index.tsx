@@ -12,6 +12,7 @@ import {
 import { Game } from './games';
 import { Quiz } from './Quiz';
 import { Stats } from './Stats';
+import { Flag } from './Flag';
 import { awards, buildStats } from './stats';
 
 // Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
@@ -458,7 +459,7 @@ function Day({ day }: { day: string }) {
                 <>
                   <span class="tag" style={{ alignSelf: 'flex-start' }}>{CAT_INFO[d.cat as keyof typeof CAT_INFO].emoji} {CAT_INFO[d.cat as keyof typeof CAT_INFO].name}</span>
                   <b>{d.q}</b>
-                  {d.flag && <img class="tv-flag small" src={`https://flagcdn.com/w160/${d.flag}.png`} alt="Bandera" />}
+                  {d.flag && <Flag iso={d.flag} small />}
                   <span class="small">Resposta: <b class="tv-ok">{it.expected}</b></span>
                 </>
               ) : <b class="small">{GAME_INFO[d.game as TvGame].emoji} {GAME_INFO[d.game as TvGame].name}{roundLabel(d.game, d.params)}</b>}
