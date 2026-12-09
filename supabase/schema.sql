@@ -1613,7 +1613,7 @@ begin
       end if;
       v_opts := array(select o from unnest(array[b.a] || b.w) o order by random());
       insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, case when cat = 'lexic' then 0 else 3 end,
-        jsonb_build_object('cat', cat, 'input', 'choice', 'q', b.q, 'options', to_jsonb(v_opts), 'limit_s', 15),
+        jsonb_build_object('cat', cat, 'input', 'choice', 'q', b.q, 'options', to_jsonb(v_opts), 'limit_s', 10),
         jsonb_build_object('answer', array_position(v_opts, b.a) - 1), cat || ':' || b.id);
     end loop;
 
@@ -1627,7 +1627,7 @@ begin
     else c := tv_rand(3, 9); k := tv_rand(6, 15); v_q := (c * k) || ' ÷ ' || c; v_ans := k;
     end if;
     insert into tv_items(day, idx, data, secret) values (p_day, 1,
-      jsonb_build_object('cat', 'mates', 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 12),
+      jsonb_build_object('cat', 'mates', 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 10),
       jsonb_build_object('answer', v_ans, 'num', true));
 
     -- 2 geografia: least recently used country
@@ -1637,9 +1637,9 @@ begin
     v_t := case when tv_norm(p.capital) = tv_norm(p.country) then 1 else tv_rand(0, 2) end;
     insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, 2,
       case v_t
-        when 0 then jsonb_build_object('cat', 'geo', 'input', 'capital', 'q', 'Quina és la capital ' || coalesce(p.de, 'de ' || p.country) || '?', 'limit_s', 20)
-        when 1 then jsonb_build_object('cat', 'geo', 'input', 'country', 'q', 'De quin país és aquesta bandera?', 'flag', lower(p.iso), 'limit_s', 20)
-        else jsonb_build_object('cat', 'geo', 'input', 'country', 'q', 'De quin país és capital ' || p.capital || '?', 'limit_s', 20) end,
+        when 0 then jsonb_build_object('cat', 'geo', 'input', 'capital', 'q', 'Quina és la capital ' || coalesce(p.de, 'de ' || p.country) || '?', 'limit_s', 10)
+        when 1 then jsonb_build_object('cat', 'geo', 'input', 'country', 'q', 'De quin país és aquesta bandera?', 'flag', lower(p.iso), 'limit_s', 10)
+        else jsonb_build_object('cat', 'geo', 'input', 'country', 'q', 'De quin país és capital ' || p.capital || '?', 'limit_s', 10) end,
       case when v_t = 0 then jsonb_build_object('accept', to_jsonb(p.capital_acc), 'show', p.capital)
         else jsonb_build_object('accept', to_jsonb(p.country_acc), 'show', p.country) end,
       'geo:' || p.iso);
@@ -1713,7 +1713,9 @@ begin
     'finished', tv_finished(v_day, v_me));
 end $fn$;
 
--- Start (or resume) round p_idx of today. Rounds go in order; the clock starts on the first call.
+-- Start round p_idx of today. Rounds go in order; the clock starts on the first call.
+-- A round that was started and never answered (went back, reloaded, closed the app) is LOST: it is closed with
+-- 0 points (and the full time limit) and {lost: true} is returned, so nobody can leave to look the answer up.
 create or replace function tv_start(p_idx int) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $fn$
 declare v_day date := eq_today_date(); v_me uuid := current_member(); it tv_items; pl tv_plays; d tv_days; v_resumed boolean := true;
@@ -1728,6 +1730,13 @@ begin
   end if;
   select * into pl from tv_plays where day = v_day and idx = p_idx and member_id = v_me;
   if found and pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
+  if found then
+    update tv_plays set answered_at = clock_timestamp(), answer = null, score = 0,
+      correct = case when d.kind = 'coneixement' then false end,
+      ms = coalesce((it.data->>'limit_s')::int * 1000, round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int)
+      where day = v_day and idx = p_idx and member_id = v_me;
+    return jsonb_build_object('idx', p_idx, 'kind', d.kind, 'lost', true);
+  end if;
   if not found then
     insert into tv_plays(day, idx, member_id) values (v_day, p_idx, v_me) returning * into pl;
     v_resumed := false;
@@ -1755,7 +1764,7 @@ begin
     v_limit := (it.data->>'limit_s')::int * 1000;
     v_timeout := v_ms > v_limit + 2500;
     v_txt := p_answer #>> '{}';
-    if v_timeout or v_txt is null then v_correct := false;
+    if v_timeout or v_txt is null then v_correct := false; v_ms := v_limit; -- "No ho sé" / no answer counts the full time
     elsif it.data->>'input' = 'choice' then v_correct := v_txt ~ '^[0-9]+$' and v_txt::int = (it.secret->>'answer')::int;
     elsif it.data->>'input' = 'number' then
       v_txt := replace(replace(btrim(v_txt), '.', ''), ',', '.');
@@ -1767,7 +1776,9 @@ begin
     v_exp := tv_expected(it.data, it.secret);
   else
     pr := it.data->'params'; v_game := it.data->>'game';
-    if v_game = 'ovelles' then
+    if p_answer is null or jsonb_typeof(p_answer) = 'null' then
+      v_score := 0; v_exp := 'Sense resposta';
+    elsif v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
       v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles · has dit ' || v_a::int;

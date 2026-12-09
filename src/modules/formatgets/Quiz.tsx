@@ -71,6 +71,7 @@ export function Quiz({ item, elapsedMs, onSubmit, result, busy }: {
           {!result && <button class="btn primary block" disabled={busy || !text.trim()}>{busy ? '…' : 'Enviar'}</button>}
         </form>
       )}
+      {!result && <button type="button" class="btn ghost block" disabled={busy} onClick={() => send(null)}>🤷 No ho sé</button>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
@@ -213,7 +213,8 @@ function Main() {
           <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
-          <li>Un cop comences una pregunta, el temps corre encara que tanquis l'app. Les respostes dels altres les veus quan acabes.</li>
+          <li>Màxim 10 segons per pregunta. Si no la saps, «No ho sé» (compta com a fallada amb el temps sencer).</li>
+          <li>Si surts a mitja pregunta o prova (enrere, una altra pantalla, tancar l'app), la perds: 0 punts. Les respostes dels altres les veus quan acabes.</li>
         </ul>
       </details>
     </div>
@@ -262,14 +263,14 @@ function DemoTools() {
 }
 
 // ───────────────────────── Play ─────────────────────────
-function ResultCard({ kind, r, onNext, last }: { kind: TvKind; r: TvAnswer; onNext: () => void; last: boolean }) {
+function ResultCard({ kind, r, onNext, last, skipped }: { kind: TvKind; r: TvAnswer; onNext: () => void; last: boolean; skipped?: boolean }) {
   return (
     <div class={'card stack tv-result ' + (kind === 'coneixement' ? (r.correct ? 'good' : 'bad') : r.score >= 80 ? 'good' : r.score >= 40 ? 'meh' : 'bad')}>
       {kind === 'coneixement' ? (
         <div class="row small-gap">
-          <span class="big">{r.correct ? '✅' : r.timeout ? '⏰' : '❌'}</span>
+          <span class="big">{r.correct ? '✅' : r.timeout ? '⏰' : skipped ? '🤷' : '❌'}</span>
           <div class="grow">
-            <b>{r.correct ? 'Correcte!' : r.timeout ? 'Temps esgotat' : 'Malament'}</b>
+            <b>{r.correct ? 'Correcte!' : r.timeout ? 'Temps esgotat' : skipped ? 'No ho sabies' : 'Malament'}</b>
             <div class="small">{r.correct ? `En ${fmtMs(r.ms)}` : <>Era: <b>{r.expected}</b></>}</div>
           </div>
         </div>
@@ -289,6 +290,15 @@ function Play() {
   const [cur, setCur] = useState<TvItem | null>(null);
   const [res, setRes] = useState<{ answer: unknown; r: TvAnswer } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Leaving in the middle of a round (back, another screen, closing the app) loses it: we close it with no answer.
+  // If this request never arrives (app killed), the server closes it as lost on the next tv_start anyway.
+  const open = useRef<number | null>(null);
+  open.current = cur && !res && !cur.lost ? cur.idx : null;
+  useEffect(() => {
+    const abandon = () => { if (open.current !== null) { const i = open.current; open.current = null; api.tvAnswer(i, null).catch(() => {}).then(() => loadState()); } };
+    window.addEventListener('pagehide', abandon);
+    return () => { window.removeEventListener('pagehide', abandon); abandon(); };
+  }, []);
   if (!st) return <div class="page"><Header title="Seny i Rauxa" back="formatgets" /><p class="muted">Carregant…</p></div>;
   const done = st.mine.filter((m) => m.answered).length;
   const idx = cur ? cur.idx : done;
@@ -297,7 +307,11 @@ function Play() {
 
   const start = async () => {
     setBusy(true);
-    try { setCur(await api.tvStart(idx)); setRes(null); } catch (e) { toast(humanError(e), 'err'); await loadState(); }
+    try {
+      const it = await api.tvStart(idx);
+      if (it.lost) { toast(`${st.kind === 'coneixement' ? 'Pregunta perduda' : 'Prova perduda'} per sortir a mitges 💀`, 'err'); await loadState(); }
+      else { setCur(it); setRes(null); }
+    } catch (e) { toast(humanError(e), 'err'); await loadState(); }
     setBusy(false);
   };
   const submit = async (answer: unknown) => {
@@ -341,8 +355,8 @@ function Play() {
               <p style={{ margin: 0 }}>Quan toquis el botó sortirà la pregunta i començarà el compte enrere. Respon ràpid: si hi ha empat d'encerts, guanya qui trigui menys.</p>
             </>
           )}
-          {started && <p class="small muted" style={{ margin: 0 }}>⚠️ Aquesta ronda ja l'havies començada: el temps ha seguit corrent.</p>}
-          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'Continuar' : 'Comença'}</button>
+          {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {st.kind === 'coneixement' ? 'pregunta' : 'prova'}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
+          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : 'Comença'}</button>
         </div>
       )}
 
@@ -353,7 +367,7 @@ function Play() {
         <Game key={cur.idx} game={(cur.data as any).game} params={(cur.data as any).params} resumed={cur.resumed}
           onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
       ))}
-      {cur && res && <ResultCard kind={cur.kind} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} />}
+      {cur && res && <ResultCard kind={cur.kind} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
     </div>
   );
 }

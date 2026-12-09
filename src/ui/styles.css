@@ -405,3 +405,4 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-esq-hint.dead { inset: 40% 0 auto; font-size: 1.2rem; }
 .tv-esq-hint.dead b { font-size: 2.2rem; color: var(--accent); }
 .tv-esq-time { position: absolute; top: .6rem; right: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tv-lost { color: var(--red); font-weight: 600; }

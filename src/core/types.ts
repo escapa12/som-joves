@@ -162,7 +162,8 @@ export interface TdQueued { id: string; author_id: string; category: string; cre
 export interface TvMine { idx: number; answered: boolean; score: number | null; ms: number | null }
 export interface TvState { day: string; kind: TvKind; game: TvGame | null; rounds: number; mine: TvMine[]; players: number; finished: boolean }
 export type TvData = KnowItem | { game: TvGame; params: SensParams };
-export interface TvItem { idx: number; kind: TvKind; resumed: boolean; elapsed_ms: number; data: TvData }
+/** lost = the round had been started and left unanswered: it's now closed with 0 (no data is sent). */
+export interface TvItem { idx: number; kind: TvKind; resumed: boolean; elapsed_ms: number; data: TvData; lost?: boolean }
 export interface TvAnswer { score: number; correct: boolean | null; ms: number; timeout: boolean; expected: string }
 export interface TvPlay { member_id: string; idx: number; answered: boolean; score: number | null; ms: number | null; correct: boolean | null; answer: unknown }
 export interface TvReveal { idx: number; data: TvData; expected: string | null }

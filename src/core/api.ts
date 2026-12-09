@@ -86,7 +86,7 @@ export interface Api {
 
   // formatgets
   tvState(): Promise<TvState>;
-  /** Starts (or resumes) round idx of today: the clock starts on the first call. */
+  /** Starts round idx of today (the clock starts now). If it had been started before and left unanswered, it's lost: returns { lost: true }. */
   tvStart(idx: number): Promise<TvItem>;
   tvAnswer(idx: number, answer: unknown): Promise<TvAnswer>;
   /** Everyone's plays (once I've finished that day, or for past days). */

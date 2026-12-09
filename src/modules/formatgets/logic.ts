@@ -133,6 +133,7 @@ export interface SensResult { score: number; err: number; expected: string }
  * angle: degrees 0..360 (counterclockwise from →) · split: position from the left 0..1 · track: x in 0..TRACK_W.
  */
 export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): SensResult {
+  if (answer === null || answer === undefined) return { score: 0, err: Infinity, expected: 'Sense resposta' };
   switch (game) {
     case 'ovelles': {
       const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0));
@@ -245,7 +246,7 @@ export type KnowItem =
   | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
   | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number };
 export type KnowSecret = { answer: number } | { answer: number; num: true } | { accept: string[]; show: string };
-export const LIMIT = { choice: 15, number: 12, text: 20 } as const;
+export const LIMIT = { choice: 10, number: 10, text: 10 } as const; // max 10 s: no time to google it
 /** Grace for network latency on top of the visible limit. */
 export const GRACE_MS = 2500;
 

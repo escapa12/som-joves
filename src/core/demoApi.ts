@@ -566,9 +566,14 @@ export class DemoApi implements Api {
     this.need(idx === 0 || this.tvP.some((p) => p.day === d.day && p.idx === idx - 1 && p.member_id === this.s.me && p.answered !== null), 'ordre_incorrecte');
     let p = this.tvP.find((x) => x.day === d.day && x.idx === idx && x.member_id === this.s.me);
     this.need(!p || p.answered === null, 'ronda_jugada');
-    const resumed = !!p;
-    if (!p) { p = { day: d.day, idx, member_id: this.s.me!, started: Date.now(), answered: null, answer: null, correct: null, score: null, ms: null }; this.tvP.push(p); this.save(); }
-    return { idx, kind: d.kind, resumed, elapsed_ms: Date.now() - p.started, data: d.items[idx].data };
+    if (p) { // started and never answered: the round is lost (same rule as tv_start)
+      const lim = (d.items[idx].data as any).limit_s;
+      Object.assign(p, { answered: Date.now(), answer: null, score: 0, correct: d.kind === 'coneixement' ? false : null, ms: lim ? lim * 1000 : Date.now() - p.started });
+      this.save();
+      return { idx, kind: d.kind, resumed: false, elapsed_ms: 0, lost: true } as TvItem;
+    }
+    p = { day: d.day, idx, member_id: this.s.me!, started: Date.now(), answered: null, answer: null, correct: null, score: null, ms: null }; this.tvP.push(p); this.save();
+    return { idx, kind: d.kind, resumed: false, elapsed_ms: 0, data: d.items[idx].data };
   }
   async tvAnswer(idx: number, answer: unknown): Promise<TvAnswer> {
     const d = await this.tvToday();
@@ -580,7 +585,7 @@ export class DemoApi implements Api {
       const item = it.data as KnowItem, lim = item.limit_s * 1000;
       timeout = ms > lim + GRACE_MS;
       const c = checkKnow(item, it.secret!, answer);
-      correct = !timeout && c.correct; score = correct ? 1 : 0; expected = c.expected; ms = Math.min(ms, lim);
+      correct = !timeout && c.correct; score = correct ? 1 : 0; expected = c.expected; ms = timeout || answer === null || answer === undefined ? lim : Math.min(ms, lim);
     } else {
       const res = scoreSensorial((it.data as any).game, (it.data as any).params, answer);
       score = res.score; expected = res.expected;
