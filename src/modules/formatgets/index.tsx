@@ -76,7 +76,7 @@ function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
 }
 
 const fmtScore = (kind: TvKind, r: BoardRow, rounds: number) =>
-  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : `${Math.round(r.score)} pts`;
+  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : `${Math.round(r.score)}/${rounds * 100}`;
 
 // ───────────────────────── Cheese ─────────────────────────
 export function Cheese({ n, kind, size = 64 }: { n: number; kind: TvKind; size?: number }) {
@@ -210,7 +210,7 @@ function Main() {
         <ul class="small tv-rules">
           <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Coneixement</b> i {KIND_INFO.sensorial.emoji} <b>Capacitat sensorial</b>.</li>
           <li><b>Coneixement</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
-          <li><b>Capacitat sensorial</b>: 3 rondes d'un minijoc ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada ronda puntua de 0 a 100 segons com t'hi has acostat. Guanya qui sumi més punts.</li>
+          <li><b>Capacitat sensorial</b>: 3 rondes d'un minijoc ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada ronda té una nota sobre 100 segons com t'hi has acostat (el dia és sobre 300). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Un cop comences una pregunta, el temps corre encara que tanquis l'app. Les respostes dels altres les veus quan acabes.</li>
@@ -236,7 +236,7 @@ function TodayCard({ st }: { st: TvState | null }) {
         </div>
       </div>
       {st.finished ? (
-        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : `${Math.round(score)} punts`} · veure resultats ›</span>
+        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
       ) : (
         <span class="btn primary block">{done > 0 || st.mine.length > 0 ? `Continuar (${done}/${st.rounds})` : 'Jugar'}</span>
       )}
@@ -275,7 +275,7 @@ function ResultCard({ kind, r, onNext, last }: { kind: TvKind; r: TvAnswer; onNe
         </div>
       ) : (
         <div class="row small-gap">
-          <span class="tv-score">{Math.round(r.score)}</span>
+          <span class="tv-score">{Math.round(r.score)}<small>/100</small></span>
           <div class="grow"><b>{r.score >= 95 ? 'Perfecte! 🎯' : r.score >= 80 ? 'Molt bé!' : r.score >= 50 ? 'No està malament' : r.score >= 20 ? 'Uf…' : 'Desastre 💀'}</b><div class="small">{r.expected}</div></div>
         </div>
       )}
@@ -332,6 +332,7 @@ function Play() {
             <>
               <span class="big">{GAME_INFO[st.game].emoji}</span>
               <p style={{ margin: 0 }}>{GAME_INFO[st.game].how}</p>
+              <p class="small muted" style={{ margin: 0 }}>Cada ronda té una nota sobre 100 (com més a prop, més nota). El total del dia és sobre {st.rounds * 100}.</p>
             </>
           ) : (
             <>
@@ -427,7 +428,7 @@ function Day({ day }: { day: string }) {
                   const p = playOf(m, it.idx);
                   const ans = !p?.answered ? '—' : kind === 'coneixement'
                     ? (d.input === 'choice' ? (p.answer === null ? '⏰' : d.options[Number(p.answer)] ?? '?') : String(p.answer ?? '⏰'))
-                    : `${Math.round(p.score ?? 0)}`;
+                    : `${Math.round(p.score ?? 0)}/100`;
                   return (
                     <div class="row small-gap">
                       <Avatar m={memberById(m)} size={22} />
@@ -485,7 +486,7 @@ function Person({ id }: { id: string }) {
         <div><b>{season?.wins[id] ?? 0}</b><span>dies guanyats</span></div>
         <div><b>{titles}</b><span>temporades 🏆</span></div>
         <div><b>{pct === null ? '—' : pct + '%'}</b><span>{KIND_INFO.coneixement.emoji} encerts</span></div>
-        <div><b>{avg === null ? '—' : avg}</b><span>{KIND_INFO.sensorial.emoji} punts/ronda</span></div>
+        <div><b>{avg === null ? '—' : avg + '/100'}</b><span>{KIND_INFO.sensorial.emoji} punts/ronda</span></div>
       </div>
       <h3 class="section-title">Historial</h3>
       {!days ? <p class="muted">Carregant…</p> : mine.length === 0 ? <Empty emoji="🧀" text="Encara no ha jugat cap dia tancat." /> : mine.slice(0, 60).map((x) => (
@@ -517,12 +518,12 @@ function Train({ game }: { game?: string }) {
   return (
     <div class="page">
       <Header title={`${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`} back="formatgets" />
-      <p class="muted small" style={{ margin: 0 }}>{GAME_INFO[g].how} <b>Entrenament: no puntua.</b></p>
+      <p class="muted small" style={{ margin: 0 }}>{GAME_INFO[g].how} Nota sobre 100. <b>Entrenament: no compta.</b></p>
       <Game key={n} game={g} params={params} resumed={false} busy={false} result={res}
         onSubmit={(a) => { const r = scoreSensorial(g, params, a); setRes({ answer: a, score: r.score, expected: r.expected }); }} />
       {res && (
         <div class={'card stack tv-result ' + (res.score >= 80 ? 'good' : res.score >= 40 ? 'meh' : 'bad')}>
-          <div class="row small-gap"><span class="tv-score">{res.score}</span><div class="grow small">{res.expected}</div></div>
+          <div class="row small-gap"><span class="tv-score">{res.score}<small>/100</small></span><div class="grow small">{res.expected}</div></div>
           <button class="btn primary block" onClick={() => { setRes(null); setN(n + 1); }}>Una altra</button>
         </div>
       )}

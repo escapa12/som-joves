@@ -27,7 +27,7 @@ function Countdown({ onDone }: { onDone: () => void }) {
 }
 
 // ───────────────────────── Contar ovelles ─────────────────────────
-const SHOW_MS = 5000;
+export const SHOW_MS = 3350; // 33% less than Perceptle-ish 5 s
 export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<OvellesP>) {
   const [phase, setPhase] = useState<'count' | 'show' | 'input'>(resumed || result ? 'input' : 'count');
   const [guess, setGuess] = useState('');
@@ -177,15 +177,31 @@ function svgPoint(svg: SVGSVGElement, e: PointerEvent, w: number, h: number) {
 }
 
 export function Angle({ params, onSubmit, result, busy }: GameProps<AngleP>) {
-  const [a, setA] = useState<number>(result ? Number(result.answer) : 0);
+  // acc = accumulated counterclockwise angle (can go past 360°); unwrapped from the pointer's raw angle
+  const [acc, setAcc] = useState<number>(result ? Number(result.answer) : 0);
   const [moved, setMoved] = useState(!!result);
   const drag = useRef(false);
+  const last = useRef(0);
   const svg = useRef<SVGSVGElement>(null);
+  const rawAt = (e: PointerEvent) => {
+    const [x, y] = svgPoint(svg.current!, e, S, S);
+    return (((Math.atan2(C - y, x - C) * 180) / Math.PI) + 360) % 360;
+  };
+  const down = (e: PointerEvent) => {
+    if (result) return;
+    drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId);
+    last.current = ((acc % 360) + 360) % 360; // continue from where the hand is
+    move(e);
+  };
   const move = (e: PointerEvent) => {
     if (!drag.current || result) return;
-    const [x, y] = svgPoint(svg.current!, e, S, S);
-    setA((((Math.atan2(C - y, x - C) * 180) / Math.PI) + 360) % 360); setMoved(true);
+    const raw = rawAt(e);
+    let d = raw - last.current;
+    if (d > 180) d -= 360; else if (d < -180) d += 360;
+    last.current = raw;
+    setAcc((v) => Math.max(0, v + d)); setMoved(true);
   };
+  const a = ((acc % 360) + 360) % 360, turns = Math.floor(acc / 360);
   const arc = (deg: number, r: number) => {
     const [x, y] = pt(deg, r);
     return `M ${C} ${C} L ${C + r} ${C} A ${r} ${r} 0 ${deg > 180 ? 1 : 0} 0 ${x} ${y} Z`;
@@ -196,23 +212,24 @@ export function Angle({ params, onSubmit, result, busy }: GameProps<AngleP>) {
     <div class="stack">
       <p class="tv-ask">Fes un angle de <b>{params.target}°</b></p>
       <svg ref={svg} viewBox={`0 0 ${S} ${S}`} class="tv-svg tv-angle"
-        onPointerDown={(e) => { drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId); move(e); }}
-        onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
+        onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
         <circle cx={C} cy={C} r={R} class="tv-ring" />
+        {turns > 0 && <circle cx={C} cy={C} r={R * 0.62} class="tv-turns" />}
         {moved && a > 0.5 && <path d={arc(a, R * 0.45)} class="tv-wedge" />}
+        <text x={C} y={C + R * 0.45 + 30} class="tv-label" text-anchor="middle">{turns === 0 ? '' : `${turns} ${turns === 1 ? 'volta' : 'voltes'} ↺`}</text>
         <line x1={C} y1={C} x2={C + R} y2={C} class="tv-base" />
         <line x1={C} y1={C} x2={hx} y2={hy} class="tv-hand" />
         <circle cx={hx} cy={hy} r={15} class="tv-knob" />
         <circle cx={C} cy={C} r={5} class="tv-hub" />
         {result && <><line x1={C} y1={C} x2={tx} y2={ty} class="tv-target" /><circle cx={tx} cy={ty} r={6} class="tv-target-dot" /></>}
       </svg>
-      {!result && <p class="muted small center-text" style={{ margin: 0 }}>Arrossega la bola. 0° és la línia de la dreta i es compta en sentit antihorari ↺</p>}
-      {!result && <button class="btn primary block" disabled={busy || !moved} onClick={() => onSubmit(Math.round(a * 10) / 10)}>{busy ? '…' : 'Enviar'}</button>}
+      {!result && <p class="muted small center-text" style={{ margin: 0 }}>Arrossega la bola. 0° és la línia de la dreta i es compta en sentit antihorari ↺{params.target > 360 ? '. Les voltes senceres compten!' : ''}</p>}
+      {!result && <button class="btn primary block" disabled={busy || !moved} onClick={() => onSubmit(Math.round(acc * 10) / 10)}>{busy ? '…' : 'Enviar'}</button>}
     </div>
   );
 }
 
-// ───────────────────────── Split ─────────────────────────
+// ───────────────────────── Fraccions (id 'split') ─────────────────────────
 const SW = 400, X0 = 24, X1 = 376, LY = 46;
 export function Split({ params, onSubmit, result, busy }: GameProps<SplitP>) {
   const [x, setX] = useState<number | null>(result ? Number(result.answer) : null);
@@ -232,6 +249,7 @@ export function Split({ params, onSubmit, result, busy }: GameProps<SplitP>) {
         onPointerDown={(e) => { drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId); move(e); }}
         onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
         <rect x="0" y="0" width={SW} height="90" fill="transparent" />
+        {x !== null && <rect x={Math.min(toX(x), left ? X0 : X1)} y={LY - 14} width={Math.abs(toX(x) - (left ? X0 : X1))} height={28} rx={6} class="tv-sel" />}
         <line x1={X0} y1={LY} x2={X1} y2={LY} class="tv-line" />
         <line x1={X0} y1={LY - 12} x2={X0} y2={LY + 12} class="tv-line" />
         <line x1={X1} y1={LY - 12} x2={X1} y2={LY + 12} class="tv-line" />
@@ -282,7 +300,7 @@ export function Track({ params, resumed, onSubmit, result, busy }: GameProps<Tra
         <line x1="0" y1={GY} x2={TRACK_W} y2={GY} class="tv-ground" />
         <circle cx={params.x0} cy={GY - params.y0} r={6} class="tv-launch" />
         {phase === 'count' && <foreignObject x="0" y="0" width={TRACK_W} height={GY}><Countdown onDone={() => setPhase('fly')} /></foreignObject>}
-        {ball && <circle cx={ball.x} cy={GY - ball.y} r={13} class="tv-ball" />}
+        {ball && <Basketball x={ball.x} y={GY - ball.y} rot={ball.x * 1.4} />}
         {result && <polyline points={path} class="tv-path" />}
         {result && <circle cx={params.land} cy={GY} r={9} class="tv-target-dot" />}
         {x !== null && <><line x1={x} y1={GY - 40} x2={x} y2={GY + 18} class="tv-mark" /><circle cx={x} cy={GY - 46} r={11} class="tv-knob" /></>}
@@ -290,6 +308,15 @@ export function Track({ params, resumed, onSubmit, result, busy }: GameProps<Tra
       {phase === 'input' && !result && <p class="muted small center-text" style={{ margin: 0 }}>{resumed ? 'Ja havies vist el llançament. ' : ''}Toca o arrossega on caurà la pilota.</p>}
       {phase === 'input' && !result && <button class="btn primary block" disabled={busy || x === null} onClick={() => onSubmit(Math.round(x!))}>{busy ? '…' : 'Enviar'}</button>}
     </div>
+  );
+}
+
+function Basketball({ x, y, rot }: { x: number; y: number; rot: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${rot}) scale(1.5)`} class="tv-ball">
+      <circle r="15" fill="#e8762b" stroke="#2a1306" stroke-width="2" />
+      <path d="M -15 0 H 15 M 0 -15 V 15 M -10.6 -10.6 Q -4 0 -10.6 10.6 M 10.6 -10.6 Q 4 0 10.6 10.6" fill="none" stroke="#2a1306" stroke-width="1.8" stroke-linecap="round" />
+    </g>
   );
 }
 

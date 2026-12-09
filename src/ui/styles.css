@@ -350,7 +350,8 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-canvas { width: 100%; height: 100%; display: block; }
 .tv-svg { width: 100%; max-width: 460px; align-self: center; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tv-ring { fill: var(--card); stroke: var(--line); stroke-width: 2; }
-.tv-wedge { fill: #ffcc3330; }
+.tv-wedge { fill: #ffcc3355; }
+.tv-turns { fill: #ffcc3318; stroke: #ffcc3366; stroke-width: 2; stroke-dasharray: 4 5; }
 .tv-base { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; }
 .tv-hand { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 .tv-knob { fill: var(--accent); stroke: var(--bg); stroke-width: 3; cursor: grab; }
@@ -359,13 +360,14 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-target-dot { fill: var(--green); }
 .tv-line { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
 .tv-start { fill: var(--pink); }
+.tv-sel { fill: #ffcc3340; stroke: var(--accent); stroke-width: 1.5; }
 .tv-label { fill: var(--muted); font-size: 16px; font-weight: 700; }
 .tv-mark { stroke: var(--accent); stroke-width: 4; }
 .tv-track { border-radius: var(--radius); }
 .tv-sky { fill: #1c2a44; }
 .tv-ground { stroke: var(--green); stroke-width: 6; }
 .tv-launch { fill: var(--muted); }
-.tv-ball { fill: #ff8a5b; }
+.tv-score small { font-size: .9rem; font-weight: 600; color: var(--muted); }
 .tv-path { fill: none; stroke: var(--green); stroke-width: 3; stroke-dasharray: 6 8; opacity: .8; }
 .tv-pad { width: min(260px, 70vw); aspect-ratio: 1; border-radius: 50%; align-self: center; border: 0; background: var(--card2); color: var(--text); font-size: 1.6rem; font-weight: 800; cursor: pointer; transition: transform .06s, background .06s; box-shadow: 0 10px 30px #0008; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tv-pad.listen { background: var(--card); }

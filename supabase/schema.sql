@@ -1620,15 +1620,16 @@ begin
     end loop;
 
     -- 1 mates
+    -- mental-arithmetic level, 12 s (too short for a calculator)
     v_t := tv_rand(0, 4);
-    if v_t = 0 then a := tv_rand(12, 49); c := tv_rand(12, 29); v_q := a || ' × ' || c; v_ans := a * c;
-    elsif v_t = 1 then a := (array[5, 15, 20, 25, 30, 35, 40, 45, 60, 65, 75, 85])[tv_rand(1, 12)]; c := 20 * tv_rand(3, 40); v_q := a || '% de ' || c; v_ans := c * a / 100;
-    elsif v_t = 2 then a := tv_rand(13, 35); v_q := a || '²'; v_ans := a * a;
-    elsif v_t = 3 then a := tv_rand(120, 999); c := tv_rand(120, 999); k := tv_rand(100, a + c - 1); v_q := a || ' + ' || c || ' − ' || k; v_ans := a + c - k;
-    else c := tv_rand(6, 19); k := tv_rand(12, 49); v_q := (c * k) || ' ÷ ' || c; v_ans := k;
+    if v_t = 0 then a := tv_rand(3, 9); c := tv_rand(6, 19); v_q := a || ' × ' || c; v_ans := a * c;
+    elsif v_t = 1 then a := (array[10, 20, 25, 50, 75])[tv_rand(1, 5)]; c := 20 * tv_rand(2, 20); v_q := a || '% de ' || c; v_ans := c * a / 100;
+    elsif v_t = 2 then a := tv_rand(11, 15); v_q := a || '²'; v_ans := a * a;
+    elsif v_t = 3 then a := tv_rand(20, 99); c := tv_rand(11, 59); k := tv_rand(10, a + c - 1); v_q := a || ' + ' || c || ' − ' || k; v_ans := a + c - k;
+    else c := tv_rand(3, 9); k := tv_rand(6, 15); v_q := (c * k) || ' ÷ ' || c; v_ans := k;
     end if;
     insert into tv_items(day, idx, data, secret) values (p_day, 1,
-      jsonb_build_object('cat', 'mates', 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 25),
+      jsonb_build_object('cat', 'mates', 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 12),
       jsonb_build_object('answer', v_ans, 'num', true));
 
     -- 2 geografia: least recently used country
@@ -1649,7 +1650,12 @@ begin
       if v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646));
       elsif v_game = 'tempo' then v_params := jsonb_build_object('bpm', tv_rand(80, 130));
       elsif v_game = 'angle' then
-        loop v_t := tv_rand(5, 355); exit when abs(v_t - 90) >= 4 and abs(v_t - 180) >= 4 and abs(v_t - 270) >= 4; end loop;
+        -- half of the rounds need more than one full turn (370°–1040°)
+        if random() < 0.5 then
+          loop v_t := tv_rand(370, 1040); exit when v_t % 90 between 4 and 86; end loop;
+        else
+          loop v_t := tv_rand(5, 355); exit when v_t % 90 between 4 and 86; end loop;
+        end if;
         v_params := jsonb_build_object('target', v_t);
       elsif v_game = 'split' then
         v_from := case when random() < 0.5 then 'left' else 'right' end;
@@ -1765,13 +1771,20 @@ begin
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
       v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles';
     elsif d.game = 'angle' then
-      v_a := mod(mod(coalesce((p_answer #>> '{}')::numeric, 0), 360) + 360, 360);
-      v_err := mod(abs(v_a - (pr->>'target')::float8)::numeric, 360); v_err := least(v_err, 360 - v_err); v_score := tv_gauss(v_err, 8);
+      -- > 360°: full accumulated angle (extra/missing turns count, tolerance 14°); otherwise circular difference (8°)
+      v_a := greatest(0, coalesce((p_answer #>> '{}')::float8, 0));
+      if (pr->>'target')::float8 > 360 then
+        v_err := abs(v_a - (pr->>'target')::float8); v_score := tv_gauss(v_err, 14);
+      else
+        v_err := mod(abs(mod(v_a::numeric, 360) - (pr->>'target')::numeric), 360); v_err := least(v_err, 360 - v_err); v_score := tv_gauss(v_err, 8);
+      end if;
       v_exp := 'Objectiu ' || (pr->>'target') || '° · has fet ' || round(v_a::numeric) || '°';
     elsif d.game = 'split' then
       v_a := least(1.2, greatest(-0.2, coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'target')::float8); v_score := tv_gauss(v_err, 0.05);
-      v_exp := (pr->>'label') || ' = ' || round((case when pr->>'from' = 'left' then (pr->>'target')::numeric else 1 - (pr->>'target')::numeric end) * 100, 1) || '%';
+      v_exp := 'Objectiu ' || (pr->>'label') || case when pr->>'label' like '%\%%' then '' else
+        ' = ' || round((case when pr->>'from' = 'left' then (pr->>'target')::numeric else 1 - (pr->>'target')::numeric end) * 100, 1) || '%' end
+        || ' · has marcat ' || round((case when pr->>'from' = 'left' then v_a::numeric else 1 - v_a::numeric end) * 100, 1) || '%';
     elsif d.game = 'track' then
       v_a := coalesce((p_answer #>> '{}')::float8, 0);
       v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);

@@ -25,6 +25,9 @@ describe('scoring (Perceptle formula)', () => {
   it('count, angle (circular), split, track', () => {
     expect(scoreSensorial('ovelles', { n: 60, seed: 1 }, 66).score).toBe(88);
     expect(scoreSensorial('angle', { target: 2 }, 358).score).toBe(88);
+    expect(scoreSensorial('angle', { target: 450 }, 457).score).toBe(88);   // 7° off, tolerance 14
+    expect(scoreSensorial('angle', { target: 450 }, 90).score).toBe(0);     // a full turn short
+    expect(scoreSensorial('angle', { target: 90 }, 452).score).toBe(97);    // single-turn targets stay circular (2° off)
     expect(scoreSensorial('split', { label: '1/2', from: 'left', target: 0.5 }, 0.55).score).toBe(61);
     expect(scoreSensorial('track', { land: 500 } as TrackP, 440).score).toBe(61);
   });
@@ -49,7 +52,7 @@ describe('generators', () => {
     for (let i = 0; i < 300; i++) for (const g of GAMES) {
       const p: any = genSensorial(g, r);
       if (g === 'ovelles') expect(p.n).toBeGreaterThanOrEqual(40), expect(p.n).toBeLessThanOrEqual(120);
-      if (g === 'angle') expect(p.target % 90 === 0).toBe(false);
+      if (g === 'angle') expect(p.target % 90 >= 4 && p.target % 90 <= 86 && p.target <= 1040).toBe(true);
       if (g === 'split') expect(p.target > 0 && p.target < 1).toBe(true);
       if (g === 'track') {
         const t: TrackP = p;

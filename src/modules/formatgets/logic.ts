@@ -17,10 +17,10 @@ export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: str
   sensorial: { name: 'Capacitat sensorial', emoji: '👁️', color: '#ff8a5b' },
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
-  ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant 5 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },
+  ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant poc més de 3 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },
   tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci.' },
-  angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Sense números!' },
-  split: { name: 'Split', emoji: '📏', how: 'Marca sobre la línia la fracció o el percentatge que et demanem, comptant des de l\'extrem indicat.' },
+  angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números!' },
+  split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció o el percentatge que et demanem, comptant des de l\'extrem indicat.' },
   track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra.' },
 };
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
@@ -42,7 +42,7 @@ export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.l
 // ───────────── scoring ─────────────
 /** Perceptle's shared formula: error 0 → 100, ½ tolerance → 88, 1 tolerance → 61, 2 → 14. */
 export const gauss = (err: number, tol: number) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.5 * (err / tol) ** 2))));
-export const TOL = { ovelles: 0.2, tempo: 60, angle: 8, split: 0.05, track: 60 } as const;
+export const TOL = { ovelles: 0.2, tempo: 60, angle: 8, angleMulti: 14, split: 0.05, track: 60 } as const;
 export const TEMPO_TAPS = 8;
 export const TEMPO_REF = 4;
 export const TRACK_W = 800;
@@ -90,8 +90,10 @@ export function genSensorial(game: TvGame, r: Rand): SensParams {
     case 'ovelles': return { n: randInt(r, 40, 120), seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'tempo': return { bpm: randInt(r, 80, 130) };
     case 'angle': {
+      // half of the rounds need more than one full turn (370°–1040°)
+      const multi = r() < 0.5;
       let t: number;
-      do t = randInt(r, 5, 355); while ([90, 180, 270].some((q) => Math.abs(t - q) < 4));
+      do t = multi ? randInt(r, 370, 1040) : randInt(r, 5, 355); while (t % 90 < 4 || t % 90 > 86);
       return { target: t };
     }
     case 'split': {
@@ -145,15 +147,21 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
       return { score: gauss(err, TOL.tempo), err, expected: `Ritme de ${bpm} bpm · anaves ${mean >= 0 ? 'tard' : 'avançat'} ${Math.abs(Math.round(mean))} ms de mitjana` };
     }
     case 'angle': {
-      const { target } = p as AngleP, a = (((Number(answer) || 0) % 360) + 360) % 360;
-      const d = Math.abs(a - target) % 360, err = Math.min(d, 360 - d);
-      return { score: gauss(err, TOL.angle), err, expected: `Objectiu ${target}° · has fet ${Math.round(a)}°` };
+      // > 360°: full accumulated angle (extra or missing turns count); otherwise shortest circular difference
+      const { target } = p as AngleP, raw = Math.max(0, Number(answer) || 0);
+      if (target > 360) {
+        const err = Math.abs(raw - target);
+        return { score: gauss(err, TOL.angleMulti), err, expected: `Objectiu ${target}° · has fet ${Math.round(raw)}°` };
+      }
+      const a = raw % 360, d = Math.abs(a - target) % 360, err = Math.min(d, 360 - d);
+      return { score: gauss(err, TOL.angle), err, expected: `Objectiu ${target}° · has fet ${Math.round(raw)}°` };
     }
     case 'split': {
       const { target, from, label } = p as SplitP, x = Math.min(1.2, Math.max(-0.2, Number(answer) || 0));
       const err = Math.abs(x - target);
       const yours = Math.round((from === 'left' ? x : 1 - x) * 1000) / 10;
-      return { score: gauss(err, TOL.split), err, expected: `${label} = ${Math.round((from === 'left' ? target : 1 - target) * 1000) / 10}% · has marcat ${yours}%` };
+      const goal = label.endsWith('%') ? label : `${label} = ${Math.round((from === 'left' ? target : 1 - target) * 1000) / 10}%`;
+      return { score: gauss(err, TOL.split), err, expected: `Objectiu ${goal} · has marcat ${yours}%` };
     }
     case 'track': {
       const { land } = p as TrackP, x = Number(answer) || 0;
@@ -187,7 +195,7 @@ export type KnowItem =
   | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
   | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number };
 export type KnowSecret = { answer: number } | { answer: number; num: true } | { accept: string[]; show: string };
-export const LIMIT = { choice: 15, number: 25, text: 20 } as const;
+export const LIMIT = { choice: 15, number: 12, text: 20 } as const;
 /** Grace for network latency on top of the visible limit. */
 export const GRACE_MS = 2500;
 
@@ -199,11 +207,12 @@ export function genChoice(r: Rand, cat: 'lexic' | 'general', b: BankQ): { item: 
 export function genMath(r: Rand): { item: KnowItem; secret: KnowSecret } {
   const t = randInt(r, 0, 4);
   let q: string, ans: number;
-  if (t === 0) { const a = randInt(r, 12, 49), b = randInt(r, 12, 29); q = `${a} × ${b}`; ans = a * b; }
-  else if (t === 1) { const p = pick(r, [5, 15, 20, 25, 30, 35, 40, 45, 60, 65, 75, 85]), n = 20 * randInt(r, 3, 40); q = `${p}% de ${n}`; ans = (n * p) / 100; }
-  else if (t === 2) { const a = randInt(r, 13, 35); q = `${a}²`; ans = a * a; }
-  else if (t === 3) { const a = randInt(r, 120, 999), b = randInt(r, 120, 999), c = randInt(r, 100, a + b - 1); q = `${a} + ${b} − ${c}`; ans = a + b - c; }
-  else { const b = randInt(r, 6, 19), k = randInt(r, 12, 49); q = `${b * k} ÷ ${b}`; ans = k; }
+  // mental-arithmetic level: quick for a person, too short to reach for a calculator (12 s)
+  if (t === 0) { const a = randInt(r, 3, 9), b = randInt(r, 6, 19); q = `${a} × ${b}`; ans = a * b; }
+  else if (t === 1) { const p = pick(r, [10, 20, 25, 50, 75]), n = 20 * randInt(r, 2, 20); q = `${p}% de ${n}`; ans = (n * p) / 100; }
+  else if (t === 2) { const a = randInt(r, 11, 15); q = `${a}²`; ans = a * a; }
+  else if (t === 3) { const a = randInt(r, 20, 99), b = randInt(r, 11, 59), c = randInt(r, 10, a + b - 1); q = `${a} + ${b} − ${c}`; ans = a + b - c; }
+  else { const b = randInt(r, 3, 9), k = randInt(r, 6, 15); q = `${b * k} ÷ ${b}`; ans = k; }
   return { item: { cat: 'mates', input: 'number', q: `Quant fa ${q}?`, limit_s: LIMIT.number }, secret: { answer: ans, num: true } };
 }
 
