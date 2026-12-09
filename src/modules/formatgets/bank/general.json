@@ -1,0 +1,692 @@
+[
+{
+"id": 1,
+"q": "Quin element químic té el símbol «Fe»?",
+"a": "Ferro",
+"w": [
+"Fluor",
+"Fòsfor",
+"Fermi"
+]
+},
+{
+"id": 2,
+"q": "Quants ossos té el cos humà adult?",
+"a": "206",
+"w": [
+"186",
+"256",
+"306"
+]
+},
+{
+"id": 3,
+"q": "Qui va escriure «Tirant lo Blanc»?",
+"a": "Joanot Martorell",
+"w": [
+"Ramon Llull",
+"Ausiàs March",
+"Jacint Verdaguer"
+]
+},
+{
+"id": 4,
+"q": "Qui va escriure «Canigó»?",
+"a": "Jacint Verdaguer",
+"w": [
+"Àngel Guimerà",
+"Joan Maragall",
+"Mercè Rodoreda"
+]
+},
+{
+"id": 5,
+"q": "Qui va escriure «La plaça del Diamant»?",
+"a": "Mercè Rodoreda",
+"w": [
+"Caterina Albert",
+"Montserrat Roig",
+"Maria Aurèlia Capmany"
+]
+},
+{
+"id": 6,
+"q": "En quin any va caure el mur de Berlín?",
+"a": "1989",
+"w": [
+"1987",
+"1991",
+"1985"
+]
+},
+{
+"id": 7,
+"q": "Quin és el planeta més gran del sistema solar?",
+"a": "Júpiter",
+"w": [
+"Saturn",
+"Neptú",
+"Urà"
+]
+},
+{
+"id": 8,
+"q": "Quin és el planeta més proper al Sol?",
+"a": "Mercuri",
+"w": [
+"Venus",
+"Mart",
+"la Terra"
+]
+},
+{
+"id": 9,
+"q": "Quants jugadors té un equip de bàsquet a la pista?",
+"a": "5",
+"w": [
+"6",
+"7",
+"4"
+]
+},
+{
+"id": 10,
+"q": "Quantes Copes d'Europa / Champions té el Barça?",
+"a": "5",
+"w": [
+"4",
+"6",
+"3"
+]
+},
+{
+"id": 11,
+"q": "Qui va pintar el «Guernica»?",
+"a": "Pablo Picasso",
+"w": [
+"Salvador Dalí",
+"Joan Miró",
+"Antoni Tàpies"
+]
+},
+{
+"id": 12,
+"q": "Qui va dissenyar el Park Güell?",
+"a": "Antoni Gaudí",
+"w": [
+"Lluís Domènech i Montaner",
+"Josep Puig i Cadafalch",
+"Ildefons Cerdà"
+]
+},
+{
+"id": 13,
+"q": "Quina és, aproximadament, la velocitat de la llum?",
+"a": "300.000 km/s",
+"w": [
+"30.000 km/s",
+"3.000.000 km/s",
+"150.000 km/s"
+]
+},
+{
+"id": 14,
+"q": "Quin gas absorbeixen les plantes per fer la fotosíntesi?",
+"a": "Diòxid de carboni",
+"w": [
+"Oxigen",
+"Nitrogen",
+"Metà"
+]
+},
+{
+"id": 15,
+"q": "Quin és l'òrgan més gran del cos humà?",
+"a": "La pell",
+"w": [
+"El fetge",
+"El cervell",
+"L'intestí"
+]
+},
+{
+"id": 16,
+"q": "En quin any va arribar Colom a Amèrica?",
+"a": "1492",
+"w": [
+"1500",
+"1488",
+"1512"
+]
+},
+{
+"id": 17,
+"q": "En quin any es van fer els Jocs Olímpics de Barcelona?",
+"a": "1992",
+"w": [
+"1988",
+"1996",
+"1990"
+]
+},
+{
+"id": 18,
+"q": "Qui va formular la teoria de la relativitat?",
+"a": "Albert Einstein",
+"w": [
+"Isaac Newton",
+"Niels Bohr",
+"Max Planck"
+]
+},
+{
+"id": 19,
+"q": "Quantes cordes té una guitarra clàssica?",
+"a": "6",
+"w": [
+"5",
+"7",
+"8"
+]
+},
+{
+"id": 20,
+"q": "Quin és el cim més alt de Catalunya?",
+"a": "Pica d'Estats",
+"w": [
+"Puigmal",
+"Aneto",
+"Turó de l'Home"
+]
+},
+{
+"id": 21,
+"q": "Quin metall és líquid a temperatura ambient?",
+"a": "Mercuri",
+"w": [
+"Plom",
+"Estany",
+"Alumini"
+]
+},
+{
+"id": 22,
+"q": "Quantes potes té una aranya?",
+"a": "8",
+"w": [
+"6",
+"10",
+"12"
+]
+},
+{
+"id": 23,
+"q": "Qui va guanyar el Mundial de futbol del 2010?",
+"a": "Espanya",
+"w": [
+"Països Baixos",
+"Alemanya",
+"Brasil"
+]
+},
+{
+"id": 24,
+"q": "Qui va guanyar el Mundial de futbol del 2022?",
+"a": "Argentina",
+"w": [
+"França",
+"Croàcia",
+"Marroc"
+]
+},
+{
+"id": 25,
+"q": "En quin esport ha destacat Marc Márquez?",
+"a": "Motociclisme",
+"w": [
+"Fórmula 1",
+"Ciclisme",
+"Ral·li"
+]
+},
+{
+"id": 26,
+"q": "Quants minuts té un dia?",
+"a": "1.440",
+"w": [
+"1.240",
+"1.640",
+"1.400"
+]
+},
+{
+"id": 27,
+"q": "Quin és l'animal terrestre més ràpid?",
+"a": "El guepard",
+"w": [
+"El lleó",
+"L'antílop",
+"La llebre"
+]
+},
+{
+"id": 28,
+"q": "Quina llengua té més parlants nadius al món?",
+"a": "Xinès mandarí",
+"w": [
+"Anglès",
+"Castellà",
+"Hindi"
+]
+},
+{
+"id": 29,
+"q": "Quin compositor es va quedar sord en els seus darrers anys?",
+"a": "Beethoven",
+"w": [
+"Mozart",
+"Bach",
+"Chopin"
+]
+},
+{
+"id": 30,
+"q": "Qui va escriure «Cien años de soledad»?",
+"a": "Gabriel García Márquez",
+"w": [
+"Mario Vargas Llosa",
+"Julio Cortázar",
+"Isabel Allende"
+]
+},
+{
+"id": 31,
+"q": "Qui va escriure «1984»?",
+"a": "George Orwell",
+"w": [
+"Aldous Huxley",
+"Ray Bradbury",
+"H. G. Wells"
+]
+},
+{
+"id": 32,
+"q": "On són les piràmides de Gizeh?",
+"a": "Egipte",
+"w": [
+"Mèxic",
+"Sudan",
+"Líbia"
+]
+},
+{
+"id": 33,
+"q": "Quin és el símbol químic de l'or?",
+"a": "Au",
+"w": [
+"Ag",
+"Or",
+"Go"
+]
+},
+{
+"id": 34,
+"q": "Quina vitamina fabrica la pell quan li toca el sol?",
+"a": "Vitamina D",
+"w": [
+"Vitamina A",
+"Vitamina C",
+"Vitamina B12"
+]
+},
+{
+"id": 35,
+"q": "Quantes comarques té Catalunya?",
+"a": "43",
+"w": [
+"41",
+"42",
+"45"
+]
+},
+{
+"id": 36,
+"q": "En quin any es va acabar la Segona Guerra Mundial?",
+"a": "1945",
+"w": [
+"1944",
+"1946",
+"1939"
+]
+},
+{
+"id": 37,
+"q": "Qui va ser el primer home a trepitjar la Lluna?",
+"a": "Neil Armstrong",
+"w": [
+"Buzz Aldrin",
+"Iuri Gagarin",
+"Michael Collins"
+]
+},
+{
+"id": 38,
+"q": "Quin és l'oceà més gran?",
+"a": "Pacífic",
+"w": [
+"Atlàntic",
+"Índic",
+"Àrtic"
+]
+},
+{
+"id": 39,
+"q": "Quantes peces hi ha en total en un tauler d'escacs a l'inici?",
+"a": "32",
+"w": [
+"30",
+"36",
+"28"
+]
+},
+{
+"id": 40,
+"q": "Quants jugadors té un equip de rugbi XV al camp?",
+"a": "15",
+"w": [
+"13",
+"11",
+"12"
+]
+},
+{
+"id": 41,
+"q": "Quants Tours de França va guanyar Miguel Induráin?",
+"a": "5",
+"w": [
+"4",
+"6",
+"3"
+]
+},
+{
+"id": 42,
+"q": "Qui va pintar «La Gioconda»?",
+"a": "Leonardo da Vinci",
+"w": [
+"Rafael",
+"Miquel Àngel",
+"Botticelli"
+]
+},
+{
+"id": 43,
+"q": "Quin és l'os més llarg del cos humà?",
+"a": "El fèmur",
+"w": [
+"La tíbia",
+"L'húmer",
+"El peroné"
+]
+},
+{
+"id": 44,
+"q": "Qui va descobrir la penicil·lina?",
+"a": "Alexander Fleming",
+"w": [
+"Louis Pasteur",
+"Marie Curie",
+"Robert Koch"
+]
+},
+{
+"id": 45,
+"q": "Qui va ser la primera persona a guanyar dos premis Nobel?",
+"a": "Marie Curie",
+"w": [
+"Linus Pauling",
+"Albert Einstein",
+"Niels Bohr"
+]
+},
+{
+"id": 46,
+"q": "Quin d'aquests instruments és típic de la cobla de sardanes?",
+"a": "Tenora",
+"w": [
+"Gralla",
+"Dolçaina",
+"Bandoneó"
+]
+},
+{
+"id": 47,
+"q": "Com es diu el nen o nena que corona un castell?",
+"a": "Enxaneta",
+"w": [
+"Acotxador",
+"Baix",
+"Crossa"
+]
+},
+{
+"id": 48,
+"q": "Quin dia és Sant Jordi?",
+"a": "23 d'abril",
+"w": [
+"24 de juny",
+"11 de setembre",
+"23 de juny"
+]
+},
+{
+"id": 49,
+"q": "Qui va dirigir «Titanic» (1997)?",
+"a": "James Cameron",
+"w": [
+"Steven Spielberg",
+"Ridley Scott",
+"Christopher Nolan"
+]
+},
+{
+"id": 50,
+"q": "Quin grup va treure l'àlbum «Abbey Road»?",
+"a": "The Beatles",
+"w": [
+"The Rolling Stones",
+"Queen",
+"Pink Floyd"
+]
+},
+{
+"id": 51,
+"q": "Quants elements té la taula periòdica?",
+"a": "118",
+"w": [
+"108",
+"112",
+"124"
+]
+},
+{
+"id": 52,
+"q": "Quin és el mamífer més gran del món?",
+"a": "La balena blava",
+"w": [
+"L'elefant africà",
+"El catxalot",
+"L'orca"
+]
+},
+{
+"id": 53,
+"q": "Qui va pintar «La persistència de la memòria» (els rellotges tous)?",
+"a": "Salvador Dalí",
+"w": [
+"René Magritte",
+"Joan Miró",
+"Pablo Picasso"
+]
+},
+{
+"id": 54,
+"q": "Quina ciutat va acollir els Jocs Olímpics del 2024?",
+"a": "París",
+"w": [
+"Los Angeles",
+"Tòquio",
+"Londres"
+]
+},
+{
+"id": 55,
+"q": "Quants jocs cal guanyar, com a mínim, per endur-se un set de tennis?",
+"a": "6",
+"w": [
+"5",
+"7",
+"4"
+]
+},
+{
+"id": 56,
+"q": "Quin país té més medalles olímpiques de la història?",
+"a": "Estats Units",
+"w": [
+"Rússia",
+"Xina",
+"Alemanya"
+]
+},
+{
+"id": 57,
+"q": "Qui va crear Sherlock Holmes?",
+"a": "Arthur Conan Doyle",
+"w": [
+"Agatha Christie",
+"Edgar Allan Poe",
+"Charles Dickens"
+]
+},
+{
+"id": 58,
+"q": "Qui va fundar Microsoft amb Paul Allen?",
+"a": "Bill Gates",
+"w": [
+"Steve Jobs",
+"Steve Wozniak",
+"Larry Page"
+]
+},
+{
+"id": 59,
+"q": "Quantes cavitats (cambres) té el cor humà?",
+"a": "4",
+"w": [
+"2",
+"3",
+"6"
+]
+},
+{
+"id": 60,
+"q": "Quin pH té l'aigua pura a 25 °C?",
+"a": "7",
+"w": [
+"0",
+"14",
+"5"
+]
+},
+{
+"id": 61,
+"q": "Qui va escriure «Don Quijote de la Mancha»?",
+"a": "Miguel de Cervantes",
+"w": [
+"Lope de Vega",
+"Francisco de Quevedo",
+"Calderón de la Barca"
+]
+},
+{
+"id": 62,
+"q": "Quin rei va morir a la batalla de Muret (1213)?",
+"a": "Pere el Catòlic",
+"w": [
+"Jaume I",
+"Alfons el Cast",
+"Pere el Gran"
+]
+},
+{
+"id": 63,
+"q": "En quin any va caure Barcelona en la Guerra de Successió (11 de setembre)?",
+"a": "1714",
+"w": [
+"1713",
+"1701",
+"1640"
+]
+},
+{
+"id": 64,
+"q": "Quin president de la Generalitat va proclamar l'Estat Català el 6 d'octubre de 1934?",
+"a": "Lluís Companys",
+"w": [
+"Francesc Macià",
+"Josep Tarradellas",
+"Josep Irla"
+]
+},
+{
+"id": 65,
+"q": "Quina és l'estrella més propera a la Terra?",
+"a": "El Sol",
+"w": [
+"Pròxima Centauri",
+"Sírius",
+"Betelgeuse"
+]
+},
+{
+"id": 66,
+"q": "Quants satèl·lits naturals té Mart?",
+"a": "2",
+"w": [
+"0",
+"1",
+"4"
+]
+},
+{
+"id": 67,
+"q": "Qui va compondre «Les quatre estacions»?",
+"a": "Antonio Vivaldi",
+"w": [
+"Johann Sebastian Bach",
+"Georg Friedrich Händel",
+"Wolfgang Amadeus Mozart"
+]
+},
+{
+"id": 68,
+"q": "Quin és l'únic mamífer capaç de volar (no planar)?",
+"a": "El ratpenat",
+"w": [
+"L'esquirol volador",
+"El colibrí",
+"El petaure"
+]
+},
+{
+"id": 69,
+"q": "Quantes Copes del Món de futbol ha guanyat el Brasil?",
+"a": "5",
+"w": [
+"4",
+"6",
+"3"
+]
+}
+]

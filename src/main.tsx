@@ -7,6 +7,7 @@ import { Join } from './shell/Join';
 import { Home } from './shell/Home';
 import { MemberDetail, MembersList } from './shell/Members';
 import { Audit } from './shell/Audit';
+import { FdpQuick } from './modules/fdps';
 import './ui/styles.css';
 
 function App() {
@@ -26,6 +27,7 @@ function App() {
   return (
     <>
       {page}
+      {ready && meId && <FdpQuick />}
       {toast && <div class={'toast ' + toast.kind} role="status">{toast.text}</div>}
     </>
   );

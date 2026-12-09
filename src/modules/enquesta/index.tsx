@@ -6,6 +6,7 @@ import { go, href } from '../../core/router';
 import type { EqDay, EqQueued, EqResult, EqState } from '../../core/types';
 import { Avatar, Empty, Header, fmtDate, useConfirm } from '../../ui/components';
 import { tally, whenLabel } from './logic';
+import { Comments } from '../../ui/Comments';
 
 // Enquesta del dia: one 4-option question per day for everyone. Members queue their own questions
 // (oldest first); if the queue is empty a house question is used. Answers are public once you've answered.
@@ -87,6 +88,14 @@ function Results({ options, votes, mine }: { options: string[]; votes: EqResult[
   );
 }
 
+function DayComments({ day, canSee }: { day: string; canSee: boolean }) {
+  return (
+    <Comments key={day + canSee} canSee={canSee} lockedHint="Respon primer per veure'ls i comentar 🙈"
+      load={() => api.eqComments(day)} count={() => api.eqCommentCount(day)}
+      add={(b) => api.eqCommentAdd(day, b)} del={(id) => api.eqCommentDelete(id)} />
+  );
+}
+
 // ───────────────────────── Today ─────────────────────────
 function Today() {
   const st = useEqState();
@@ -136,6 +145,7 @@ function Today() {
           )}
         </section>
       )}
+      {st && <DayComments day={st.day} canSee={answered} />}
 
       <section class="stack">
         <h3 class="section-title">La cua de preguntes</h3>
@@ -199,6 +209,7 @@ function Day({ day }: { day: string }) {
           {votes ? <Results options={d.options} votes={votes} mine={d.my_vote} /> : <p class="muted">Carregant…</p>}
         </section>
       )}
+      {d && <DayComments day={day} canSee />}
     </div>
   );
 }

@@ -27,7 +27,7 @@ export function Home() {
       <PushCard />
 
       <div class="modules">
-        {modules.map((mod) => (
+        {modules.filter((mod) => !mod.hideOnHome).map((mod) => (
           <a class="module-card" href={href(mod.id)}>
             <span class="emoji">{mod.Icon ? <mod.Icon /> : mod.emoji}</span>
             <div>

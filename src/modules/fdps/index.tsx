@@ -205,7 +205,8 @@ function Spectrum({ value, onPick }: { value: number | undefined; onPick: (n: nu
   );
 }
 
-function Vote() {
+/** Voting grid. Used by the #/fdps/votar page and by the floating quick-vote panel (FdpQuick). */
+function VoteBody() {
   const { data, meId } = useStore();
   const myToday = useMyToday();
   const [who, setWho] = useState<string | null>(null);
@@ -234,8 +235,7 @@ function Vote() {
   };
 
   return (
-    <div class="page">
-      <Header title="Votar" back="fdps" />
+    <>
       <p class="muted small" style={{ margin: 0 }}>Toca una cara i tria de 0 a 10: com més alt, més {FDP.emoji} fill de puta; com més baix, més {SUB.emoji} subnormal. Un vot per persona i dia. Els vots són públics 👀</p>
       {!myToday ? <p class="muted">Carregant…</p> : (
         <>
@@ -265,7 +265,54 @@ function Vote() {
           </div>
         )}
       </Sheet>
+    </>
+  );
+}
+
+function Vote() {
+  return (
+    <div class="page">
+      <Header title="Votar" back="fdps" />
+      <VoteBody />
     </div>
+  );
+}
+
+// ── Floating quick vote: small 😈 button (top right) on every screen. Opens the voting grid as an overlay,
+// so closing it (✕ or the phone's back) leaves you exactly where you were. ──
+export function FdpQuick() {
+  const [open, setOpen] = useState(false);
+  const myToday = useMyToday();
+  const { data, meId } = useStore();
+  const pending = myToday ? data.members.filter((m) => m.active && m.id !== meId && !myToday.some((v) => v.target_id === m.id)).length : 0;
+  useEffect(() => {
+    if (!open) return;
+    history.pushState({ fdpQuick: 1 }, '');
+    const pop = () => setOpen(false);
+    window.addEventListener('popstate', pop);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('popstate', pop); document.body.style.overflow = ''; };
+  }, [open]);
+  const close = () => { if (history.state?.fdpQuick) history.back(); else setOpen(false); };
+  const toRanking = () => { close(); setTimeout(() => go('fdps'), 60); };
+  return (
+    <>
+      <button class="fdp-fab" onClick={() => setOpen(true)} aria-label="Fill de puta o Subnormal: votar" title="Digues Fill de puta o Subnormal">
+        {FDP.emoji}{pending > 0 && <span class="fdp-fab-dot" />}
+      </button>
+      {open && (
+        <div class="fdp-quick" role="dialog" aria-label="Fill de puta o Subnormal">
+          <div class="page">
+            <header class="topbar">
+              <button class="iconbtn" onClick={close} aria-label="Tancar">✕</button>
+              <h1>{FDP.emoji} o {SUB.emoji}</h1>
+              <div class="right"><button class="btn ghost small" onClick={toRanking}>Rànquing ›</button></div>
+            </header>
+            <VoteBody />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -310,4 +357,5 @@ export const fdps: ModuleDef = {
   emoji: '😈',
   description: 'Puntua als teus amics. Qui és més retrassat?',
   Page,
+  hideOnHome: true, // reachable from the floating 😈 button (FdpQuick)
 };

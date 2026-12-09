@@ -1,0 +1,10 @@
+// Question banks. Only the demo backend imports this (dynamically, so it never ships in the live app's main bundle);
+// production reads the same data from the tv_ tables (regenerate them with `node scripts/gen-formatgets-sql.ts`).
+import type { BankQ, Place } from './logic';
+import lexic from './bank/lexic.json';
+import general from './bank/general.json';
+import paisos from './bank/paisos.json';
+
+export const LEXIC = lexic as BankQ[];
+export const GENERAL = general as BankQ[];
+export const PLACES = paisos as Place[];

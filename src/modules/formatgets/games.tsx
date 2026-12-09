@@ -1,0 +1,302 @@
+// The 5 "capacitat sensorial" games (Perceptle-style). Each one gets its params, calls onSubmit(answer) once,
+// and, when `result` is set, draws the solution on top of the player's answer.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import {
+  sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
+  type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
+} from './logic';
+
+export interface GameProps<P> {
+  params: P;
+  /** The round was already started earlier (page reload): skip the "watch" part. */
+  resumed: boolean;
+  onSubmit: (answer: unknown) => void;
+  /** Set after answering: shows the solution. */
+  result: { answer: unknown } | null;
+  busy: boolean;
+}
+
+function Countdown({ onDone }: { onDone: () => void }) {
+  const [n, setN] = useState(3);
+  useEffect(() => {
+    if (n === 0) { onDone(); return; }
+    const t = setTimeout(() => setN(n - 1), 600);
+    return () => clearTimeout(t);
+  }, [n]);
+  return <div class="tv-count">{n || '!'}</div>;
+}
+
+// ───────────────────────── Contar ovelles ─────────────────────────
+const SHOW_MS = 5000;
+export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<OvellesP>) {
+  const [phase, setPhase] = useState<'count' | 'show' | 'input'>(resumed || result ? 'input' : 'count');
+  const [guess, setGuess] = useState('');
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (phase !== 'show') return;
+    const c = cv.current!, ctx = c.getContext('2d')!;
+    const css = c.clientWidth, dpr = window.devicePixelRatio || 1;
+    c.width = css * dpr; c.height = css * dpr; ctx.scale(dpr, dpr);
+    const pts = sheepLayout(params).map((p) => ({ ...p }));
+    const fs = Math.max(13, css * 0.05);
+    ctx.font = `${fs}px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const t0 = performance.now();
+    let last = t0, raf = 0;
+    const draw = (now: number) => {
+      const dt = (now - last) / 1000; last = now;
+      ctx.clearRect(0, 0, css, css);
+      for (const p of pts) {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.x < 0.03 || p.x > 0.97) p.vx *= -1;
+        if (p.y < 0.04 || p.y > 0.96) p.vy *= -1;
+        ctx.save(); ctx.translate(p.x * css, p.y * css); if (p.vx > 0) ctx.scale(-1, 1); ctx.fillText('🐑', 0, 0); ctx.restore();
+      }
+      if (now - t0 < SHOW_MS) raf = requestAnimationFrame(draw); else setPhase('input');
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
+  const send = (e: Event) => { e.preventDefault(); if (guess.trim()) onSubmit(Math.round(Number(guess))); };
+  return (
+    <div class="stack">
+      {phase === 'count' && <div class="tv-field square"><Countdown onDone={() => setPhase('show')} /></div>}
+      {phase === 'show' && <><div class="tv-field square"><canvas ref={cv} class="tv-canvas" /></div><Bar ms={SHOW_MS} /></>}
+      {phase === 'input' && (
+        <form class="card stack" onSubmit={send}>
+          {resumed && !result && <p class="muted small" style={{ margin: 0 }}>Ja havies vist les ovelles: digues quantes n'hi havia.</p>}
+          <label>Quantes ovelles hi havia?</label>
+          <input type="number" inputMode="numeric" min={0} value={result ? String(result.answer) : guess} disabled={!!result} autoFocus onInput={(e) => setGuess(e.currentTarget.value)} placeholder="Ex: 73" />
+          {!result && <button class="btn primary block" disabled={busy || !guess.trim()}>{busy ? '…' : 'Enviar'}</button>}
+        </form>
+      )}
+    </div>
+  );
+}
+
+function Bar({ ms }: { ms: number }) {
+  return <div class="tv-timer"><span style={{ animationDuration: ms + 'ms' }} class="run" /></div>;
+}
+
+// ───────────────────────── Tempo ─────────────────────────
+function click(ctx: AudioContext, at: number, accent: boolean) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'square'; o.frequency.value = accent ? 1500 : 1100;
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+  o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.08);
+}
+
+export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
+  const I = 60000 / params.bpm;
+  const [phase, setPhase] = useState<'ready' | 'listen' | 'tap' | 'done'>(result ? 'done' : 'ready');
+  const [beat, setBeat] = useState(-1);
+  const [n, setN] = useState(0);
+  const [flash, setFlash] = useState(false);
+  const taps = useRef<number[]>([]);
+  const lastRef = useRef(0);
+  const timers = useRef<any[]>([]);
+  const sent = useRef(false);
+  const ac = useRef<AudioContext | null>(null);
+  useEffect(() => () => { timers.current.forEach(clearTimeout); ac.current?.close().catch(() => {}); }, []);
+
+  const finish = () => {
+    if (sent.current) return;
+    sent.current = true; timers.current.forEach(clearTimeout);
+    setPhase('done'); onSubmit(taps.current.map((t) => Math.round(t)));
+  };
+  const start = () => {
+    const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+    let ctx: AudioContext | null = null;
+    try { ctx = AC ? new AC() : null; ctx?.resume(); } catch { ctx = null; }
+    ac.current = ctx;
+    const lead = 800, base = performance.now(), ct = ctx?.currentTime ?? 0;
+    for (let k = 0; k < TEMPO_REF; k++) {
+      const at = lead + k * I;
+      if (ctx) click(ctx, ct + at / 1000, k === 0);
+      timers.current.push(setTimeout(() => { setBeat(k); timers.current.push(setTimeout(() => setBeat(-1), 130)); }, at));
+    }
+    lastRef.current = base + lead + (TEMPO_REF - 1) * I;
+    timers.current.push(setTimeout(() => setPhase('tap'), lead + (TEMPO_REF - 1) * I + 60));
+    timers.current.push(setTimeout(finish, lead + (TEMPO_REF - 1) * I + (TEMPO_TAPS + 1) * I + 3000));
+    setPhase('listen');
+  };
+  const tap = (e?: Event) => {
+    e?.preventDefault();
+    if (phase !== 'tap' || sent.current) return;
+    taps.current.push(performance.now() - lastRef.current);
+    setN(taps.current.length); setFlash(true); setTimeout(() => setFlash(false), 90);
+    if (taps.current.length >= TEMPO_TAPS) finish();
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.code === 'Space') tap(e); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+
+  const mine = result && Array.isArray(result.answer) ? (result.answer as number[]) : null;
+  return (
+    <div class="stack">
+      {phase === 'ready' && (
+        <div class="card stack center-text">
+          <p class="small muted" style={{ margin: 0 }}>🔊 Puja el volum. Sonaran {TEMPO_REF} cops; després toca {TEMPO_TAPS} cops seguint el ritme.</p>
+          <button class="btn primary block" onClick={start}>Escolta el ritme</button>
+        </div>
+      )}
+      {(phase === 'listen' || phase === 'tap') && (
+        <button type="button" class={'tv-pad' + (phase === 'listen' ? ' listen' : '') + (beat >= 0 ? ' beat' : '') + (flash ? ' flash' : '')}
+          onPointerDown={tap} aria-label="Toca seguint el ritme">
+          <span>{phase === 'listen' ? (beat >= 0 ? beat + 1 : '👂') : 'TOCA'}</span>
+        </button>
+      )}
+      {phase === 'tap' && <div class="tv-dots">{Array.from({ length: TEMPO_TAPS }, (_, i) => <span class={i < n ? 'on' : ''} />)}</div>}
+      {phase === 'listen' && <p class="muted small center-text" style={{ margin: 0 }}>Escolta… El 1r toc teu va on aniria el {TEMPO_REF + 1}è cop.</p>}
+      {phase === 'done' && !result && <p class="muted center-text">{busy ? 'Calculant…' : '…'}</p>}
+      {mine && (
+        <div class="card stack tight">
+          <span class="small muted">Els teus tocs vs. el ritme (verd = perfecte)</span>
+          <div class="tv-taps">
+            {Array.from({ length: TEMPO_TAPS }, (_, k) => {
+              const t = mine[k];
+              const off = t === undefined ? null : Math.round(t - (k + 1) * I);
+              return <span class={off === null ? 'miss' : Math.abs(off) < 40 ? 'good' : Math.abs(off) < 100 ? 'meh' : 'bad'}>{off === null ? '—' : (off > 0 ? '+' : '') + off}</span>;
+            })}
+          </div>
+          <span class="small muted">ms: + tard, − avançat</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── Angle ─────────────────────────
+const S = 300, C = 150, R = 118;
+const pt = (deg: number, r = R) => [C + r * Math.cos((deg * Math.PI) / 180), C - r * Math.sin((deg * Math.PI) / 180)];
+function svgPoint(svg: SVGSVGElement, e: PointerEvent, w: number, h: number) {
+  const r = svg.getBoundingClientRect();
+  return [((e.clientX - r.left) * w) / r.width, ((e.clientY - r.top) * h) / r.height];
+}
+
+export function Angle({ params, onSubmit, result, busy }: GameProps<AngleP>) {
+  const [a, setA] = useState<number>(result ? Number(result.answer) : 0);
+  const [moved, setMoved] = useState(!!result);
+  const drag = useRef(false);
+  const svg = useRef<SVGSVGElement>(null);
+  const move = (e: PointerEvent) => {
+    if (!drag.current || result) return;
+    const [x, y] = svgPoint(svg.current!, e, S, S);
+    setA((((Math.atan2(C - y, x - C) * 180) / Math.PI) + 360) % 360); setMoved(true);
+  };
+  const arc = (deg: number, r: number) => {
+    const [x, y] = pt(deg, r);
+    return `M ${C} ${C} L ${C + r} ${C} A ${r} ${r} 0 ${deg > 180 ? 1 : 0} 0 ${x} ${y} Z`;
+  };
+  const [hx, hy] = pt(a);
+  const [tx, ty] = pt(params.target, R + 14);
+  return (
+    <div class="stack">
+      <p class="tv-ask">Fes un angle de <b>{params.target}°</b></p>
+      <svg ref={svg} viewBox={`0 0 ${S} ${S}`} class="tv-svg tv-angle"
+        onPointerDown={(e) => { drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId); move(e); }}
+        onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
+        <circle cx={C} cy={C} r={R} class="tv-ring" />
+        {moved && a > 0.5 && <path d={arc(a, R * 0.45)} class="tv-wedge" />}
+        <line x1={C} y1={C} x2={C + R} y2={C} class="tv-base" />
+        <line x1={C} y1={C} x2={hx} y2={hy} class="tv-hand" />
+        <circle cx={hx} cy={hy} r={15} class="tv-knob" />
+        <circle cx={C} cy={C} r={5} class="tv-hub" />
+        {result && <><line x1={C} y1={C} x2={tx} y2={ty} class="tv-target" /><circle cx={tx} cy={ty} r={6} class="tv-target-dot" /></>}
+      </svg>
+      {!result && <p class="muted small center-text" style={{ margin: 0 }}>Arrossega la bola. 0° és la línia de la dreta i es compta en sentit antihorari ↺</p>}
+      {!result && <button class="btn primary block" disabled={busy || !moved} onClick={() => onSubmit(Math.round(a * 10) / 10)}>{busy ? '…' : 'Enviar'}</button>}
+    </div>
+  );
+}
+
+// ───────────────────────── Split ─────────────────────────
+const SW = 400, X0 = 24, X1 = 376, LY = 46;
+export function Split({ params, onSubmit, result, busy }: GameProps<SplitP>) {
+  const [x, setX] = useState<number | null>(result ? Number(result.answer) : null);
+  const drag = useRef(false);
+  const svg = useRef<SVGSVGElement>(null);
+  const move = (e: PointerEvent) => {
+    if (!drag.current || result) return;
+    const [px] = svgPoint(svg.current!, e, SW, 90);
+    setX(Math.min(1, Math.max(0, (px - X0) / (X1 - X0))));
+  };
+  const toX = (f: number) => X0 + f * (X1 - X0);
+  const left = params.from === 'left';
+  return (
+    <div class="stack">
+      <p class="tv-ask">Marca <b>{params.label}</b> des de l'extrem <b>{left ? 'esquerre ⬅️' : 'dret ➡️'}</b></p>
+      <svg ref={svg} viewBox={`0 0 ${SW} 90`} class="tv-svg tv-split"
+        onPointerDown={(e) => { drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId); move(e); }}
+        onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
+        <rect x="0" y="0" width={SW} height="90" fill="transparent" />
+        <line x1={X0} y1={LY} x2={X1} y2={LY} class="tv-line" />
+        <line x1={X0} y1={LY - 12} x2={X0} y2={LY + 12} class="tv-line" />
+        <line x1={X1} y1={LY - 12} x2={X1} y2={LY + 12} class="tv-line" />
+        <circle cx={left ? X0 : X1} cy={LY} r={7} class="tv-start" />
+        <text x={left ? X0 : X1} y={LY + 34} class="tv-label" text-anchor="middle">0</text>
+        {x !== null && <><line x1={toX(x)} y1={LY - 22} x2={toX(x)} y2={LY + 22} class="tv-mark" /><circle cx={toX(x)} cy={LY - 24} r={8} class="tv-knob" /></>}
+        {result && <><line x1={toX(params.target)} y1={LY - 16} x2={toX(params.target)} y2={LY + 16} class="tv-target" /></>}
+      </svg>
+      {!result && <p class="muted small center-text" style={{ margin: 0 }}>Toca o arrossega sobre la línia.</p>}
+      {!result && <button class="btn primary block" disabled={busy || x === null} onClick={() => onSubmit(Math.round(x! * 10000) / 10000)}>{busy ? '…' : 'Enviar'}</button>}
+    </div>
+  );
+}
+
+// ───────────────────────── Track ─────────────────────────
+const GY = TRACK_H + 20; // ground line (svg y)
+export function Track({ params, resumed, onSubmit, result, busy }: GameProps<TrackP>) {
+  const [phase, setPhase] = useState<'count' | 'fly' | 'input'>(resumed || result ? 'input' : 'count');
+  const [ball, setBall] = useState<{ x: number; y: number } | null>(null);
+  const [x, setX] = useState<number | null>(result ? Number(result.answer) : null);
+  const drag = useRef(false);
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (phase !== 'fly') return;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = (now - t0) / 1000;
+      if (t >= params.hide) { setBall(null); setPhase('input'); return; }
+      setBall(trackAt(params, t));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
+  const move = (e: PointerEvent) => {
+    if (!drag.current || result || phase !== 'input') return;
+    const [px] = svgPoint(svg.current!, e, TRACK_W, GY + 30);
+    setX(Math.min(TRACK_W, Math.max(0, px)));
+  };
+  const path = result ? Array.from({ length: 61 }, (_, i) => { const p = trackAt(params, (params.T * i) / 60); return `${p.x},${GY - p.y}`; }).join(' ') : '';
+  return (
+    <div class="stack">
+      <svg ref={svg} viewBox={`0 0 ${TRACK_W} ${GY + 30}`} class="tv-svg tv-track"
+        onPointerDown={(e) => { drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId); move(e); }}
+        onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
+        <rect x="0" y="0" width={TRACK_W} height={GY + 30} class="tv-sky" />
+        <line x1="0" y1={GY} x2={TRACK_W} y2={GY} class="tv-ground" />
+        <circle cx={params.x0} cy={GY - params.y0} r={6} class="tv-launch" />
+        {phase === 'count' && <foreignObject x="0" y="0" width={TRACK_W} height={GY}><Countdown onDone={() => setPhase('fly')} /></foreignObject>}
+        {ball && <circle cx={ball.x} cy={GY - ball.y} r={13} class="tv-ball" />}
+        {result && <polyline points={path} class="tv-path" />}
+        {result && <circle cx={params.land} cy={GY} r={9} class="tv-target-dot" />}
+        {x !== null && <><line x1={x} y1={GY - 40} x2={x} y2={GY + 18} class="tv-mark" /><circle cx={x} cy={GY - 46} r={11} class="tv-knob" /></>}
+      </svg>
+      {phase === 'input' && !result && <p class="muted small center-text" style={{ margin: 0 }}>{resumed ? 'Ja havies vist el llançament. ' : ''}Toca o arrossega on caurà la pilota.</p>}
+      {phase === 'input' && !result && <button class="btn primary block" disabled={busy || x === null} onClick={() => onSubmit(Math.round(x!))}>{busy ? '…' : 'Enviar'}</button>}
+    </div>
+  );
+}
+
+export function Game({ game, ...p }: { game: TvGame } & GameProps<SensParams>) {
+  if (game === 'ovelles') return <Ovelles {...(p as GameProps<OvellesP>)} />;
+  if (game === 'tempo') return <Tempo {...(p as GameProps<TempoP>)} />;
+  if (game === 'angle') return <Angle {...(p as GameProps<AngleP>)} />;
+  if (game === 'split') return <Split {...(p as GameProps<SplitP>)} />;
+  return <Track {...(p as GameProps<TrackP>)} />;
+}

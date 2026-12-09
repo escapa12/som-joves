@@ -12,7 +12,10 @@ Vite + Preact + TypeScript. `src/core/` (api interface, `supabaseApi.ts`, `demoA
 Modules:
 - `assistencia`: attendance ranking (`att_` tables, points rules in `scoring.ts`, kids multiplier ×2^kids).
 - `tiers`: tier list game (`tier_`): guess hidden category + author.
-- `nomateix`: No diguis el mateix (`nm_`): 5 questions, lose if you match the creator. Creator visible, answers hidden until you finish.
+- `formatgets`: daily trivial (`tv_`). Days alternate coneixement (4 timed questions: lèxic, mates, geo, cultura general; server-side clock) / sensorial (3 rounds of a Perceptle-style game: ovelles, tempo, angle, split, track; score 100·exp(−½(err/tol)²)). Day winner(s) get a cheese wedge; 6 + 6 wins the season. Winners/seasons computed client-side in `logic.ts` from `tv_history()`. Question banks: `src/modules/formatgets/bank/*.json` → run `node scripts/gen-formatgets-sql.ts` to regenerate the `tv_bank` block in schema.sql. Demo mode has a 🧪 tool to switch today's challenge.
+- `enquesta` (`eq_`, comments in `eq_comments`), `tierdia` (`td_`).
+- `nomateix` (No diguis el mateix) was removed from the app (Dec 2026); its `nm_` tables stay in the DB (additive rule).
+- Floating 😈 button (top right, every screen) = `FdpQuick` in `fdps`: overlay vote grid; the phone's back closes it.
 - `fdps`: Fill de puta o Subnormal (`fs_`): one 0–10 vote per person per day (10 = 😈 fill de puta, 0 = 🤪 subnormal, sub = 10 − fdp), public votes, split-bar ranking.
 
 ## Rules when changing things

@@ -1,3 +1,4 @@
+import type { TvKind, TvGame, KnowItem, SensParams, DayRow } from '../modules/formatgets/logic';
 export type Role = 'admin' | 'member';
 
 export interface Member {
@@ -119,22 +120,6 @@ export interface AppData {
   adjustments: Adjustment[];
 }
 
-export interface NmMatch {
-  id: string;
-  items: { q: string; options: string[] }[];
-  created_at: string;
-  is_creator: boolean;
-  creator_id: string | null;      // only when I'm creator or finished
-  my_answers: number[] | null;
-  my_finished: boolean;
-  my_lost_at: number | null;
-  creator_answers: number[] | null; // only when I'm creator or finished
-  players: number;
-  winners: number;
-}
-export interface NmAnswer { same: boolean; creator_option: number; done: boolean; won: boolean }
-export interface NmResult { member_id: string; answers: number[]; lost_at: number | null; finished: boolean }
-export interface NmScore { member_id: string; points: number; wins: number; played: number; trapped: number }
 
 export interface FsVote { id: string; day: string; voter_id: string; target_id: string; fdp: number; sub: number; created_at: string }
 export interface FsRank { member_id: string; fdp_pct: number | null; sub_pct: number | null; votes: number }
@@ -155,3 +140,13 @@ export interface TdState { day: string; category: string; author_id: string | nu
 export interface TdResult { target_id: string; tier: Tier; n: number }
 export interface TdDay { day: string; category: string; author_id: string | null; voters: number; voted: boolean }
 export interface TdQueued { id: string; author_id: string; category: string; created_at: string; queue_pos: number }
+
+// Formatgets (tv_)
+export interface TvMine { idx: number; answered: boolean; score: number | null; ms: number | null }
+export interface TvState { day: string; kind: TvKind; game: TvGame | null; rounds: number; mine: TvMine[]; players: number; finished: boolean }
+export type TvData = KnowItem | { game: TvGame; params: SensParams };
+export interface TvItem { idx: number; kind: TvKind; resumed: boolean; elapsed_ms: number; data: TvData }
+export interface TvAnswer { score: number; correct: boolean | null; ms: number; timeout: boolean; expected: string }
+export interface TvPlay { member_id: string; idx: number; answered: boolean; score: number | null; ms: number | null; correct: boolean | null; answer: unknown }
+export interface TvReveal { idx: number; data: TvData; expected: string | null }
+export type TvDay = DayRow;

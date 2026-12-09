@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Api, MeetupDraft } from './api';
-import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame } from './types';
+import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay } from './types';
 
 function ok<T>(r: { data: T; error: any }): T {
   if (r.error) throw r.error;
@@ -166,34 +166,6 @@ export class SupabaseApi implements Api {
     ok(await this.sb.rpc('tier_comment_delete', { p_id: id }));
   }
 
-  async nmMatches(): Promise<NmMatch[]> {
-    const [matches, status] = await Promise.all([
-      this.sb.from('nm_matches').select('*').order('created_at', { ascending: false }),
-      this.sb.rpc('nm_my_matches'),
-    ]);
-    const st = new Map((ok(status) as any[]).map((s) => [s.match_id, s]));
-    return (ok(matches) as any[]).map((m) => {
-      const s: any = st.get(m.id) ?? {};
-      return { ...m, is_creator: !!s.is_creator, creator_id: s.creator_id ?? null, my_answers: s.my_answers ?? null,
-        my_finished: !!s.my_finished, my_lost_at: s.my_lost_at ?? null, creator_answers: s.creator_answers ?? null,
-        players: s.players ?? 0, winners: s.winners ?? 0 };
-    });
-  }
-  async nmCreate(items: any, answers: number[]) {
-    return ok(await this.sb.rpc('nm_create', { p_items: items, p_answers: answers })) as string;
-  }
-  async nmAnswer(matchId: string, q: number, option: number) {
-    return (ok(await this.sb.rpc('nm_answer', { p_match: matchId, p_q: q, p_option: option })) as any[])[0];
-  }
-  async nmResults(matchId: string) {
-    return ok(await this.sb.rpc('nm_results', { p_match: matchId })) as any;
-  }
-  async nmLeaderboard() {
-    return ok(await this.sb.rpc('nm_leaderboard')) as any;
-  }
-  async nmDelete(matchId: string) {
-    ok(await this.sb.rpc('nm_delete', { p_match: matchId }));
-  }
 
   async fsRanking(from: string | null) {
     return (ok(await this.sb.rpc('fs_ranking', { p_from: from })) as any[]).map((r) => ({
@@ -236,6 +208,18 @@ export class SupabaseApi implements Api {
   }
   async eqDelete(id: string) {
     ok(await this.sb.rpc('eq_delete', { p_id: id }));
+  }
+  async eqComments(day: string) {
+    return ok(await this.sb.rpc('eq_comments_list', { p_day: day })) as TierComment[];
+  }
+  async eqCommentCount(day: string) {
+    return ok(await this.sb.rpc('eq_comment_count', { p_day: day })) as number;
+  }
+  async eqCommentAdd(day: string, body: string) {
+    return ok(await this.sb.rpc('eq_comment_add', { p_day: day, p_body: body })) as string;
+  }
+  async eqCommentDelete(id: string) {
+    ok(await this.sb.rpc('eq_comment_delete', { p_id: id }));
   }
   async pushSubscribe(s: PushSub) {
     ok(await this.sb.rpc('push_subscribe', { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth }));
@@ -281,5 +265,27 @@ export class SupabaseApi implements Api {
   }
   async tdCommentDelete(id: string) {
     ok(await this.sb.rpc('td_comment_delete', { p_id: id }));
+  }
+
+  // formatgets
+  async tvState() {
+    return ok(await this.sb.rpc('tv_state')) as TvState;
+  }
+  async tvStart(idx: number) {
+    return ok(await this.sb.rpc('tv_start', { p_idx: idx })) as TvItem;
+  }
+  async tvAnswer(idx: number, answer: unknown) {
+    return ok(await this.sb.rpc('tv_answer', { p_idx: idx, p_answer: answer ?? null })) as TvAnswer;
+  }
+  async tvResults(day: string) {
+    return (ok(await this.sb.rpc('tv_results', { p_day: day })) as any[]).map((r) => ({ ...r, score: r.score === null ? null : Number(r.score) })) as TvPlay[];
+  }
+  async tvItems(day: string) {
+    return ok(await this.sb.rpc('tv_items_reveal', { p_day: day })) as TvReveal[];
+  }
+  async tvHistory(limit: number) {
+    return (ok(await this.sb.rpc('tv_history', { p_limit: limit })) as any[]).map((d) => ({
+      ...d, board: (d.board ?? []).map((b: any) => ({ ...b, score: Number(b.score) })),
+    })) as TvDay[];
   }
 }

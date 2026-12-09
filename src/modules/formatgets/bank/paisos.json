@@ -1,0 +1,1104 @@
+[
+{
+"iso": "ES",
+"country": "Espanya",
+"capital": "Madrid",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Espanya"
+},
+{
+"iso": "FR",
+"country": "França",
+"capital": "París",
+"country_alts": [],
+"capital_alts": [
+"Paris"
+],
+"de": "de França"
+},
+{
+"iso": "PT",
+"country": "Portugal",
+"capital": "Lisboa",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Portugal"
+},
+{
+"iso": "IT",
+"country": "Itàlia",
+"capital": "Roma",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Itàlia"
+},
+{
+"iso": "DE",
+"country": "Alemanya",
+"capital": "Berlín",
+"country_alts": [],
+"capital_alts": [
+"Berlin"
+],
+"de": "d'Alemanya"
+},
+{
+"iso": "GB",
+"country": "Regne Unit",
+"capital": "Londres",
+"country_alts": [
+"Anglaterra",
+"Gran Bretanya"
+],
+"capital_alts": [],
+"de": "del Regne Unit"
+},
+{
+"iso": "IE",
+"country": "Irlanda",
+"capital": "Dublín",
+"country_alts": [],
+"capital_alts": [
+"Dublin"
+],
+"de": "d'Irlanda"
+},
+{
+"iso": "NL",
+"country": "Països Baixos",
+"capital": "Amsterdam",
+"country_alts": [
+"Holanda"
+],
+"capital_alts": [],
+"de": "dels Països Baixos"
+},
+{
+"iso": "BE",
+"country": "Bèlgica",
+"capital": "Brussel·les",
+"country_alts": [],
+"capital_alts": [
+"Brusseles",
+"Bruselas"
+],
+"de": "de Bèlgica"
+},
+{
+"iso": "LU",
+"country": "Luxemburg",
+"capital": "Luxemburg",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Luxemburg"
+},
+{
+"iso": "CH",
+"country": "Suïssa",
+"capital": "Berna",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Suïssa"
+},
+{
+"iso": "AT",
+"country": "Àustria",
+"capital": "Viena",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Àustria"
+},
+{
+"iso": "AD",
+"country": "Andorra",
+"capital": "Andorra la Vella",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Andorra"
+},
+{
+"iso": "MC",
+"country": "Mònaco",
+"capital": "Mònaco",
+"country_alts": [],
+"capital_alts": [
+"Monaco"
+],
+"de": "de Mònaco"
+},
+{
+"iso": "MT",
+"country": "Malta",
+"capital": "la Valletta",
+"country_alts": [],
+"capital_alts": [
+"Valletta"
+],
+"de": "de Malta"
+},
+{
+"iso": "DK",
+"country": "Dinamarca",
+"capital": "Copenhaguen",
+"country_alts": [],
+"capital_alts": [
+"Copenhague",
+"Copenhagen"
+],
+"de": "de Dinamarca"
+},
+{
+"iso": "NO",
+"country": "Noruega",
+"capital": "Oslo",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Noruega"
+},
+{
+"iso": "SE",
+"country": "Suècia",
+"capital": "Estocolm",
+"country_alts": [],
+"capital_alts": [
+"Estocolmo"
+],
+"de": "de Suècia"
+},
+{
+"iso": "FI",
+"country": "Finlàndia",
+"capital": "Hèlsinki",
+"country_alts": [],
+"capital_alts": [
+"Helsinki"
+],
+"de": "de Finlàndia"
+},
+{
+"iso": "IS",
+"country": "Islàndia",
+"capital": "Reykjavík",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Islàndia"
+},
+{
+"iso": "EE",
+"country": "Estònia",
+"capital": "Tallinn",
+"country_alts": [],
+"capital_alts": [
+"Talin"
+],
+"de": "d'Estònia"
+},
+{
+"iso": "LV",
+"country": "Letònia",
+"capital": "Riga",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Letònia"
+},
+{
+"iso": "LT",
+"country": "Lituània",
+"capital": "Vílnius",
+"country_alts": [],
+"capital_alts": [
+"Vilnius"
+],
+"de": "de Lituània"
+},
+{
+"iso": "PL",
+"country": "Polònia",
+"capital": "Varsòvia",
+"country_alts": [],
+"capital_alts": [
+"Varsovia"
+],
+"de": "de Polònia"
+},
+{
+"iso": "CZ",
+"country": "Txèquia",
+"capital": "Praga",
+"country_alts": [
+"República Txeca"
+],
+"capital_alts": [],
+"de": "de Txèquia"
+},
+{
+"iso": "SK",
+"country": "Eslovàquia",
+"capital": "Bratislava",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Eslovàquia"
+},
+{
+"iso": "HU",
+"country": "Hongria",
+"capital": "Budapest",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Hongria"
+},
+{
+"iso": "SI",
+"country": "Eslovènia",
+"capital": "Ljubljana",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Eslovènia"
+},
+{
+"iso": "HR",
+"country": "Croàcia",
+"capital": "Zagreb",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Croàcia"
+},
+{
+"iso": "BA",
+"country": "Bòsnia i Hercegovina",
+"capital": "Sarajevo",
+"country_alts": [
+"Bòsnia"
+],
+"capital_alts": [],
+"de": "de Bòsnia i Hercegovina"
+},
+{
+"iso": "RS",
+"country": "Sèrbia",
+"capital": "Belgrad",
+"country_alts": [],
+"capital_alts": [
+"Belgrado"
+],
+"de": "de Sèrbia"
+},
+{
+"iso": "ME",
+"country": "Montenegro",
+"capital": "Podgorica",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Montenegro"
+},
+{
+"iso": "AL",
+"country": "Albània",
+"capital": "Tirana",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Albània"
+},
+{
+"iso": "MK",
+"country": "Macedònia del Nord",
+"capital": "Skopje",
+"country_alts": [
+"Macedònia"
+],
+"capital_alts": [],
+"de": "de Macedònia del Nord"
+},
+{
+"iso": "GR",
+"country": "Grècia",
+"capital": "Atenes",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Grècia"
+},
+{
+"iso": "BG",
+"country": "Bulgària",
+"capital": "Sofia",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Bulgària"
+},
+{
+"iso": "RO",
+"country": "Romania",
+"capital": "Bucarest",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Romania"
+},
+{
+"iso": "MD",
+"country": "Moldàvia",
+"capital": "Chişinău",
+"country_alts": [],
+"capital_alts": [
+"Chisinau"
+],
+"de": "de Moldàvia"
+},
+{
+"iso": "UA",
+"country": "Ucraïna",
+"capital": "Kíiv",
+"country_alts": [],
+"capital_alts": [
+"Kíev",
+"Kiev",
+"Kyiv"
+],
+"de": "d'Ucraïna"
+},
+{
+"iso": "BY",
+"country": "Bielorússia",
+"capital": "Minsk",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Bielorússia"
+},
+{
+"iso": "RU",
+"country": "Rússia",
+"capital": "Moscou",
+"country_alts": [],
+"capital_alts": [
+"Moscu"
+],
+"de": "de Rússia"
+},
+{
+"iso": "TR",
+"country": "Turquia",
+"capital": "Ankara",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Turquia"
+},
+{
+"iso": "CY",
+"country": "Xipre",
+"capital": "Nicòsia",
+"country_alts": [],
+"capital_alts": [
+"Nicosia"
+],
+"de": "de Xipre"
+},
+{
+"iso": "GE",
+"country": "Geòrgia",
+"capital": "Tbilisi",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Geòrgia"
+},
+{
+"iso": "AM",
+"country": "Armènia",
+"capital": "Erevan",
+"country_alts": [],
+"capital_alts": [
+"Yerevan"
+],
+"de": "d'Armènia"
+},
+{
+"iso": "AZ",
+"country": "Azerbaidjan",
+"capital": "Bakú",
+"country_alts": [],
+"capital_alts": [
+"Baku"
+],
+"de": "de l'Azerbaidjan"
+},
+{
+"iso": "KZ",
+"country": "Kazakhstan",
+"capital": "Astanà",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Kazakhstan"
+},
+{
+"iso": "UZ",
+"country": "Uzbekistan",
+"capital": "Taixkent",
+"country_alts": [],
+"capital_alts": [
+"Tashkent"
+],
+"de": "de l'Uzbekistan"
+},
+{
+"iso": "LB",
+"country": "Líban",
+"capital": "Beirut",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Líban"
+},
+{
+"iso": "SY",
+"country": "Síria",
+"capital": "Damasc",
+"country_alts": [],
+"capital_alts": [
+"Damasco"
+],
+"de": "de Síria"
+},
+{
+"iso": "JO",
+"country": "Jordània",
+"capital": "Amman",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Jordània"
+},
+{
+"iso": "IQ",
+"country": "Iraq",
+"capital": "Bagdad",
+"country_alts": [],
+"capital_alts": [],
+"de": "de l'Iraq"
+},
+{
+"iso": "IR",
+"country": "Iran",
+"capital": "Teheran",
+"country_alts": [],
+"capital_alts": [],
+"de": "de l'Iran"
+},
+{
+"iso": "SA",
+"country": "Aràbia Saudita",
+"capital": "Riad",
+"country_alts": [],
+"capital_alts": [
+"Riyadh"
+],
+"de": "de l'Aràbia Saudita"
+},
+{
+"iso": "AE",
+"country": "Emirats Àrabs Units",
+"capital": "Abu Dhabi",
+"country_alts": [],
+"capital_alts": [],
+"de": "dels Emirats Àrabs Units"
+},
+{
+"iso": "QA",
+"country": "Qatar",
+"capital": "Doha",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Qatar"
+},
+{
+"iso": "KW",
+"country": "Kuwait",
+"capital": "Kuwait",
+"country_alts": [],
+"capital_alts": [
+"Ciutat de Kuwait"
+],
+"de": "de Kuwait"
+},
+{
+"iso": "OM",
+"country": "Oman",
+"capital": "Masqat",
+"country_alts": [],
+"capital_alts": [
+"Mascat",
+"Muscat"
+],
+"de": "d'Oman"
+},
+{
+"iso": "YE",
+"country": "Iemen",
+"capital": "Sanà",
+"country_alts": [],
+"capital_alts": [
+"Sana"
+],
+"de": "del Iemen"
+},
+{
+"iso": "AF",
+"country": "Afganistan",
+"capital": "Kabul",
+"country_alts": [],
+"capital_alts": [],
+"de": "de l'Afganistan"
+},
+{
+"iso": "PK",
+"country": "Pakistan",
+"capital": "Islamabad",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Pakistan"
+},
+{
+"iso": "IN",
+"country": "Índia",
+"capital": "Nova Delhi",
+"country_alts": [],
+"capital_alts": [
+"Delhi"
+],
+"de": "de l'Índia"
+},
+{
+"iso": "NP",
+"country": "Nepal",
+"capital": "Katmandú",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Nepal"
+},
+{
+"iso": "BD",
+"country": "Bangladesh",
+"capital": "Dacca",
+"country_alts": [],
+"capital_alts": [
+"Dhaka"
+],
+"de": "de Bangladesh"
+},
+{
+"iso": "CN",
+"country": "Xina",
+"capital": "Pequín",
+"country_alts": [],
+"capital_alts": [
+"Beijing"
+],
+"de": "de la Xina"
+},
+{
+"iso": "MN",
+"country": "Mongòlia",
+"capital": "Ulan Bator",
+"country_alts": [],
+"capital_alts": [
+"Ulaanbaatar"
+],
+"de": "de Mongòlia"
+},
+{
+"iso": "KP",
+"country": "Corea del Nord",
+"capital": "Pyongyang",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Corea del Nord"
+},
+{
+"iso": "KR",
+"country": "Corea del Sud",
+"capital": "Seül",
+"country_alts": [],
+"capital_alts": [
+"Seul"
+],
+"de": "de Corea del Sud"
+},
+{
+"iso": "JP",
+"country": "Japó",
+"capital": "Tòquio",
+"country_alts": [],
+"capital_alts": [
+"Tokio"
+],
+"de": "del Japó"
+},
+{
+"iso": "VN",
+"country": "Vietnam",
+"capital": "Hanoi",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Vietnam"
+},
+{
+"iso": "TH",
+"country": "Tailàndia",
+"capital": "Bangkok",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Tailàndia"
+},
+{
+"iso": "KH",
+"country": "Cambodja",
+"capital": "Phnom Penh",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Cambodja"
+},
+{
+"iso": "LA",
+"country": "Laos",
+"capital": "Vientiane",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Laos"
+},
+{
+"iso": "MY",
+"country": "Malàisia",
+"capital": "Kuala Lumpur",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Malàisia"
+},
+{
+"iso": "SG",
+"country": "Singapur",
+"capital": "Singapur",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Singapur"
+},
+{
+"iso": "ID",
+"country": "Indonèsia",
+"capital": "Jakarta",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Indonèsia"
+},
+{
+"iso": "PH",
+"country": "Filipines",
+"capital": "Manila",
+"country_alts": [],
+"capital_alts": [],
+"de": "de les Filipines"
+},
+{
+"iso": "AU",
+"country": "Austràlia",
+"capital": "Canberra",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Austràlia"
+},
+{
+"iso": "NZ",
+"country": "Nova Zelanda",
+"capital": "Wellington",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Nova Zelanda"
+},
+{
+"iso": "CA",
+"country": "Canadà",
+"capital": "Ottawa",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Canadà"
+},
+{
+"iso": "US",
+"country": "Estats Units",
+"capital": "Washington",
+"country_alts": [
+"EUA",
+"USA"
+],
+"capital_alts": [
+"Washington DC"
+],
+"de": "dels Estats Units"
+},
+{
+"iso": "MX",
+"country": "Mèxic",
+"capital": "Ciutat de Mèxic",
+"country_alts": [],
+"capital_alts": [
+"Mèxic DF"
+],
+"de": "de Mèxic"
+},
+{
+"iso": "GT",
+"country": "Guatemala",
+"capital": "Ciutat de Guatemala",
+"country_alts": [],
+"capital_alts": [
+"Guatemala"
+],
+"de": "de Guatemala"
+},
+{
+"iso": "HN",
+"country": "Hondures",
+"capital": "Tegucigalpa",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Hondures"
+},
+{
+"iso": "SV",
+"country": "El Salvador",
+"capital": "San Salvador",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'El Salvador"
+},
+{
+"iso": "NI",
+"country": "Nicaragua",
+"capital": "Managua",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Nicaragua"
+},
+{
+"iso": "CR",
+"country": "Costa Rica",
+"capital": "San José",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Costa Rica"
+},
+{
+"iso": "PA",
+"country": "Panamà",
+"capital": "Ciutat de Panamà",
+"country_alts": [],
+"capital_alts": [
+"Panamà"
+],
+"de": "de Panamà"
+},
+{
+"iso": "CU",
+"country": "Cuba",
+"capital": "l'Havana",
+"country_alts": [],
+"capital_alts": [
+"La Habana"
+],
+"de": "de Cuba"
+},
+{
+"iso": "DO",
+"country": "República Dominicana",
+"capital": "Santo Domingo",
+"country_alts": [],
+"capital_alts": [],
+"de": "de la República Dominicana"
+},
+{
+"iso": "JM",
+"country": "Jamaica",
+"capital": "Kingston",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Jamaica"
+},
+{
+"iso": "HT",
+"country": "Haití",
+"capital": "Port-au-Prince",
+"country_alts": [],
+"capital_alts": [
+"Port-de-Prince"
+],
+"de": "d'Haití"
+},
+{
+"iso": "CO",
+"country": "Colòmbia",
+"capital": "Bogotà",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Colòmbia"
+},
+{
+"iso": "VE",
+"country": "Veneçuela",
+"capital": "Caracas",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Veneçuela"
+},
+{
+"iso": "EC",
+"country": "Equador",
+"capital": "Quito",
+"country_alts": [],
+"capital_alts": [],
+"de": "de l'Equador"
+},
+{
+"iso": "PE",
+"country": "Perú",
+"capital": "Lima",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Perú"
+},
+{
+"iso": "BO",
+"country": "Bolívia",
+"capital": "Sucre",
+"country_alts": [],
+"capital_alts": [
+"La Paz"
+],
+"de": "de Bolívia"
+},
+{
+"iso": "CL",
+"country": "Xile",
+"capital": "Santiago de Xile",
+"country_alts": [],
+"capital_alts": [
+"Santiago"
+],
+"de": "de Xile"
+},
+{
+"iso": "AR",
+"country": "Argentina",
+"capital": "Buenos Aires",
+"country_alts": [],
+"capital_alts": [],
+"de": "de l'Argentina"
+},
+{
+"iso": "UY",
+"country": "Uruguai",
+"capital": "Montevideo",
+"country_alts": [],
+"capital_alts": [],
+"de": "de l'Uruguai"
+},
+{
+"iso": "PY",
+"country": "Paraguai",
+"capital": "Asunción",
+"country_alts": [],
+"capital_alts": [
+"Asunció"
+],
+"de": "del Paraguai"
+},
+{
+"iso": "BR",
+"country": "Brasil",
+"capital": "Brasília",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Brasil"
+},
+{
+"iso": "MA",
+"country": "Marroc",
+"capital": "Rabat",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Marroc"
+},
+{
+"iso": "DZ",
+"country": "Algèria",
+"capital": "Alger",
+"country_alts": [],
+"capital_alts": [
+"Argel"
+],
+"de": "d'Algèria"
+},
+{
+"iso": "TN",
+"country": "Tunísia",
+"capital": "Tunis",
+"country_alts": [],
+"capital_alts": [
+"Tunez"
+],
+"de": "de Tunísia"
+},
+{
+"iso": "LY",
+"country": "Líbia",
+"capital": "Trípoli",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Líbia"
+},
+{
+"iso": "EG",
+"country": "Egipte",
+"capital": "el Caire",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Egipte"
+},
+{
+"iso": "SN",
+"country": "Senegal",
+"capital": "Dakar",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Senegal"
+},
+{
+"iso": "ML",
+"country": "Mali",
+"capital": "Bamako",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Mali"
+},
+{
+"iso": "NG",
+"country": "Nigèria",
+"capital": "Abuja",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Nigèria"
+},
+{
+"iso": "GH",
+"country": "Ghana",
+"capital": "Accra",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Ghana"
+},
+{
+"iso": "ET",
+"country": "Etiòpia",
+"capital": "Addis Abeba",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Etiòpia"
+},
+{
+"iso": "KE",
+"country": "Kenya",
+"capital": "Nairobi",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Kenya"
+},
+{
+"iso": "TZ",
+"country": "Tanzània",
+"capital": "Dodoma",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Tanzània"
+},
+{
+"iso": "UG",
+"country": "Uganda",
+"capital": "Kampala",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Uganda"
+},
+{
+"iso": "RW",
+"country": "Ruanda",
+"capital": "Kigali",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Ruanda"
+},
+{
+"iso": "CD",
+"country": "República Democràtica del Congo",
+"capital": "Kinshasa",
+"country_alts": [
+"Congo"
+],
+"capital_alts": [],
+"de": "de la República Democràtica del Congo"
+},
+{
+"iso": "AO",
+"country": "Angola",
+"capital": "Luanda",
+"country_alts": [],
+"capital_alts": [],
+"de": "d'Angola"
+},
+{
+"iso": "ZA",
+"country": "Sud-àfrica",
+"capital": "Pretòria",
+"country_alts": [],
+"capital_alts": [
+"Ciutat del Cap",
+"Bloemfontein"
+],
+"de": "de Sud-àfrica"
+},
+{
+"iso": "MZ",
+"country": "Moçambic",
+"capital": "Maputo",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Moçambic"
+},
+{
+"iso": "ZW",
+"country": "Zimbàbue",
+"capital": "Harare",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Zimbàbue"
+},
+{
+"iso": "MG",
+"country": "Madagascar",
+"capital": "Antananarivo",
+"country_alts": [],
+"capital_alts": [],
+"de": "de Madagascar"
+},
+{
+"iso": "SD",
+"country": "Sudan",
+"capital": "Khartum",
+"country_alts": [],
+"capital_alts": [],
+"de": "del Sudan"
+},
+{
+"iso": "CM",
+"country": "Camerun",
+"capital": "Yaoundé",
+"country_alts": [],
+"capital_alts": [
+"Iaundé"
+],
+"de": "del Camerun"
+}
+]

@@ -1203,3 +1203,635 @@ begin
                    from push_subs s join members m on m.id = s.member_id and m.active), '[]'::jsonb);
 end $fn$;
 grant execute on function push_all_subs(text) to anon, authenticated;
+
+-- ───────────────────────── Enquesta del dia: comentaris (eq_comments) ─────────────────────────
+-- Same rules as Tier del dia: readable/writable once you've answered that day, or once the day is over.
+create table if not exists eq_comments (
+  id uuid primary key default gen_random_uuid(),
+  day date not null references eq_days(day) on delete cascade,
+  member_id uuid not null references members(id) on delete cascade,
+  body text not null check (length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists eq_comments_day on eq_comments(day, created_at);
+alter table eq_comments enable row level security;
+revoke all on eq_comments from anon, authenticated;
+
+create or replace function eq_can_comment(p_day date) returns boolean
+language sql stable security definer set search_path = public, extensions as $fn$
+  select is_member() and exists(select 1 from eq_days where day = p_day)
+     and (p_day < eq_today_date() or exists(select 1 from eq_votes where day = p_day and member_id = current_member()))
+$fn$;
+
+create or replace function eq_comments_list(p_day date)
+returns table(id uuid, member_id uuid, body text, created_at timestamptz)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select c.id, c.member_id, c.body, c.created_at from eq_comments c
+  where c.day = p_day and eq_can_comment(p_day) order by c.created_at
+$fn$;
+
+create or replace function eq_comment_count(p_day date) returns int
+language sql stable security definer set search_path = public, extensions as $fn$
+  select count(*)::int from eq_comments where day = p_day and is_member()
+$fn$;
+
+create or replace function eq_comment_add(p_day date, p_body text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_id uuid; v_body text := btrim(coalesce(p_body, ''));
+begin
+  if current_member() is null or not is_member() then raise exception 'no_membre'; end if;
+  if not eq_can_comment(p_day) then raise exception 'respon_primer'; end if;
+  if length(v_body) not between 1 and 500 then raise exception 'comentari_invalid'; end if;
+  insert into eq_comments(day, member_id, body) values (p_day, current_member(), v_body) returning id into v_id;
+  return v_id;
+end $fn$;
+
+create or replace function eq_comment_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+begin
+  if not exists(select 1 from eq_comments where id = p_id and (member_id = current_member() or is_admin())) then
+    raise exception 'no_permis';
+  end if;
+  delete from eq_comments where id = p_id;
+end $fn$;
+
+grant execute on function eq_can_comment(date), eq_comments_list(date), eq_comment_count(date),
+  eq_comment_add(date, text), eq_comment_delete(uuid) to authenticated;
+
+-- ───────────────────────── Formatgets (tv_) ─────────────────────────
+-- Daily trivial for the group. Each day (Europe/Madrid) is either 'coneixement' (4 timed questions: lèxic, mates,
+-- geografia, cultura general) or 'sensorial' (3 rounds of one Perceptle-style game). Days alternate; the games rotate.
+-- The day's winner(s) get a cheese wedge of that category; completing 6 + 6 wins the season.
+-- Winners/seasons are computed in the app (src/modules/formatgets/logic.ts) from tv_history().
+-- Mirrors logic.ts: dayKind/dayGame, generators' ranges and score formulas.
+create table if not exists tv_lexic (id int primary key, q text not null, a text not null, w text[] not null);
+create table if not exists tv_general (id int primary key, q text not null, a text not null, w text[] not null);
+create table if not exists tv_places (iso text primary key, country text not null, capital text not null, country_acc text[] not null, capital_acc text[] not null);
+alter table tv_places add column if not exists de text; -- 'de França', 'del Brasil', "d'Itàlia"…
+create table if not exists tv_days (
+  day date primary key,
+  kind text not null check (kind in ('coneixement', 'sensorial')),
+  game text check (game in ('ovelles', 'tempo', 'angle', 'split', 'track')),
+  created_at timestamptz not null default now()
+);
+create table if not exists tv_items (
+  day date not null references tv_days(day) on delete cascade,
+  idx smallint not null,
+  data jsonb not null,               -- what the player sees
+  secret jsonb not null default '{}', -- the answer (never sent before answering)
+  bank_ref text,                     -- 'lexic:12', 'general:3', 'geo:FR' (to rotate questions)
+  primary key (day, idx)
+);
+create index if not exists tv_items_ref on tv_items(bank_ref);
+create table if not exists tv_plays (
+  day date not null,
+  idx smallint not null,
+  member_id uuid not null references members(id) on delete cascade,
+  started_at timestamptz not null default clock_timestamp(),
+  answered_at timestamptz,
+  answer jsonb,
+  correct boolean,
+  score numeric,
+  ms int,
+  primary key (day, idx, member_id),
+  foreign key (day, idx) references tv_items(day, idx) on delete cascade
+);
+alter table tv_lexic enable row level security;
+alter table tv_general enable row level security;
+alter table tv_places enable row level security;
+alter table tv_days enable row level security;
+alter table tv_items enable row level security;
+alter table tv_plays enable row level security;
+revoke all on tv_lexic, tv_general, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
+
+-- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)
+insert into tv_lexic(id, q, a, w) values
+  (1, 'Com s''escriu correctament?', 'excepció', array['excepsió', 'exepció', 'eccepció']::text[]),
+  (2, 'Com s''escriu correctament?', 'col·lecció', array['colecció', 'col.lecció', 'coll·lecció']::text[]),
+  (3, 'Com s''escriu correctament?', 'subtil', array['súbtil', 'subtíl', 'sútil']::text[]),
+  (4, 'Com s''escriu correctament?', 'atmosfera', array['atmòsfera', 'atmósfera', 'athmosfera']::text[]),
+  (5, 'Com s''escriu correctament?', 'metamorfosi', array['metamòrfosi', 'metamórfosi', 'metamorfossi']::text[]),
+  (6, 'Com s''escriu correctament?', 'elèctrode', array['electrode', 'elèctrod', 'eléctrode']::text[]),
+  (7, 'Com s''escriu correctament?', 'imbècil', array['imbécil', 'inbècil', 'imbecil']::text[]),
+  (8, 'Com s''escriu correctament?', 'veïnat', array['veinat', 'vehinat', 'veïnnat']::text[]),
+  (9, 'Com s''escriu correctament?', 'agraïment', array['agrahiment', 'agraiment', 'agraïmen']::text[]),
+  (10, 'Com s''escriu correctament?', 'contrasenya', array['contrassenya', 'contraseña', 'contrasenia']::text[]),
+  (11, 'Com s''escriu correctament?', 'il·lusió', array['ilusió', 'il·lussió', 'il.lusió']::text[]),
+  (12, 'Com s''escriu correctament?', 'cirurgia', array['cirurgía', 'cirúrgia', 'círurgia']::text[]),
+  (13, 'Com s''escriu correctament?', 'fluorescent', array['fluoressent', 'florescent', 'fluorecent']::text[]),
+  (14, 'Com s''escriu correctament el número 35?', 'trenta-cinc', array['trentaicinc', 'trenta i cinc', 'trenta-i-cinc']::text[]),
+  (15, 'Com s''escriu correctament el número 600?', 'sis-cents', array['siscents', 'sis cents', 'sis-centes']::text[]),
+  (16, 'Com s''escriu correctament?', 'dissabte', array['disabte', 'dissapte', 'disapte']::text[]),
+  (17, 'Com s''escriu correctament?', 'objecció', array['objecsió', 'objeció', 'obgecció']::text[]),
+  (18, 'Com s''escriu correctament?', 'període', array['periode', 'periòde', 'pèriode']::text[]),
+  (19, 'Com s''escriu correctament?', 'ambició', array['ambissió', 'anbició', 'ambicció']::text[]),
+  (20, 'Segons la normativa del 2016, quina d''aquestes paraules ja NO porta accent diacrític?', 'dona (del verb donar)', array['té (del verb tenir)', 'més (quantitat)', 'sóc (del verb ser)']::text[]),
+  (21, 'Completa: «Ells ___ demà a sopar» (verb venir)', 'vénen', array['venen', 'vènen', 'vinen']::text[]),
+  (22, 'Quina frase és correcta?', 'Hi ha molts cotxes', array['Hi han molts cotxes', 'N''hi han molts cotxes', 'Han-hi molts cotxes']::text[]),
+  (23, 'Quina frase és correcta?', 'Ho dic perquè vinguis', array['Ho dic per a que vinguis', 'Ho dic per què vinguis', 'Ho dic per a què vinguis']::text[]),
+  (24, 'Quina frase és correcta?', 'Ens veiem al bar', array['Ens veiem en el bar', 'Ens veiem amb el bar', 'Ens veiem en bar']::text[]),
+  (25, 'Com es diu en català «Tengo que irme»?', 'He de marxar', array['Tinc que marxar', 'Tinc que anar-me''n', 'Tinc d''irme']::text[]),
+  (26, 'Quina és correcta?', 'Una anàlisi de sang', array['Un anàlisi de sang', 'Un anàlisis de sang', 'Una anàlisis de sang']::text[]),
+  (27, 'Quina és correcta?', 'Una olor estranya', array['Un olor estrany', 'Una olor estrany', 'Un olor estranya']::text[]),
+  (28, 'Quina és correcta?', 'El costum de sempre', array['La costum de sempre', 'Les costum de sempre', 'La costuma de sempre']::text[]),
+  (29, 'Quina és correcta?', 'Tinc un dubte', array['Tinc una dubte', 'Tinc un dupte', 'Tinc una dupta']::text[]),
+  (30, 'Quin és el femení de «metge»?', 'metgessa', array['metgesa', 'metjessa', 'metgina']::text[]),
+  (31, 'Quin és el plural de «llapis»?', 'llapis', array['llapisos', 'llapissos', 'llapises']::text[]),
+  (32, 'Quin és el plural de «braç»?', 'braços', array['braçs', 'brassos', 'braces']::text[]),
+  (33, 'Quin és el plural de «peix»?', 'peixos', array['peixs', 'peixes', 'peixus']::text[]),
+  (34, 'Com es diu en català «bombilla»?', 'bombeta', array['bombilla', 'bombola', 'llumí']::text[]),
+  (35, 'Com es diu en català «grifo»?', 'aixeta', array['grifo', 'manxa', 'rajola']::text[]),
+  (36, 'Com es diu en català «enchufe»?', 'endoll', array['enxufe', 'endolla', 'borne']::text[]),
+  (37, 'Com es diu en català «estropajo»?', 'fregall', array['estropall', 'espàtula', 'fregona']::text[]),
+  (38, 'Com es diu en català «chupete»?', 'xumet', array['xupete', 'xupa', 'biberó']::text[]),
+  (39, 'Com es diu en català «lentejas»?', 'llenties', array['llentilles', 'llentes', 'lentejes']::text[]),
+  (40, 'Com es diu en català «garbanzos»?', 'cigrons', array['garbanços', 'fesols', 'cigrots']::text[]),
+  (41, 'Com es diu en català «berenjena»?', 'albergínia', array['berenjena', 'albergínea', 'alberginya']::text[]),
+  (42, 'Com es diu en català «calabacín»?', 'carbassó', array['calabassí', 'calabací', 'cogombre']::text[]),
+  (43, 'Com es diu en català «cumpleaños»?', 'aniversari', array['cumpleanys', 'complianys', 'santoral']::text[]),
+  (44, 'Com es diu en català «buzón»?', 'bústia', array['buzó', 'bussó', 'calaix']::text[]),
+  (45, 'Com es diu en català «apellido»?', 'cognom', array['apellit', 'sobrenom', 'prenom']::text[]),
+  (46, 'Com es diu en català «tirita»?', 'tireta', array['tirita', 'tiretta', 'tiritet']::text[]),
+  (47, 'Pronominalitza: «He donat el llibre a la Maria»', 'L''hi he donat', array['Li l''he donat', 'Se l''he donat', 'La hi he donat']::text[]),
+  (48, 'Pronominalitza: «Porta les claus al teu germà»', 'Porta-les-hi', array['Porta-li-les', 'Porta-se-les', 'Porta''ls-hi']::text[]),
+  (49, 'Pronominalitza: «Parlarem de política»', 'En parlarem', array['Hi parlarem', 'La parlarem', 'Ho parlarem']::text[]),
+  (50, 'Pronominalitza: «Penso en les vacances»', 'Hi penso', array['En penso', 'Les penso', 'Les hi penso']::text[]),
+  (51, 'Pronominalitza: «Dona tres pomes al nen»', 'Dona-n''hi tres', array['Dona-li''n tres', 'Dona-les-hi tres', 'Dona''n-li tres']::text[]),
+  (52, 'Pronominalitza: «Ha posat el cotxe al garatge»', 'L''hi ha posat', array['Hi l''ha posat', 'Li ha posat', 'El hi ha posat']::text[]),
+  (53, 'Pronominalitza: «Va dir que vindria»', 'Ho va dir', array['El va dir', 'Li va dir', 'En va dir']::text[]),
+  (54, 'Pronominalitza: «Està cansada»', 'Ho està', array['L''està', 'Hi està', 'La està']::text[]),
+  (55, 'Pronominalitza: «Semblen contents»', 'Ho semblen', array['Els semblen', 'Hi semblen', 'En semblen']::text[]),
+  (56, 'Pronominalitza: «Vam portar els nens a Girona»', 'Els hi vam portar', array['Hi els vam portar', 'Li''ls vam portar', 'Els vam portar-hi']::text[]),
+  (57, 'Pronominalitza: «Compra quatre cerveses»', 'Compra''n quatre', array['Compra-les quatre', 'Compra-hi quatre', 'Compren quatre']::text[]),
+  (58, 'Pronominalitza: «Tinc ganes de cervesa»', 'En tinc ganes', array['Hi tinc ganes', 'La tinc ganes', 'Ne tinc ganes']::text[])
+on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
+insert into tv_general(id, q, a, w) values
+  (1, 'Quin element químic té el símbol «Fe»?', 'Ferro', array['Fluor', 'Fòsfor', 'Fermi']::text[]),
+  (2, 'Quants ossos té el cos humà adult?', '206', array['186', '256', '306']::text[]),
+  (3, 'Qui va escriure «Tirant lo Blanc»?', 'Joanot Martorell', array['Ramon Llull', 'Ausiàs March', 'Jacint Verdaguer']::text[]),
+  (4, 'Qui va escriure «Canigó»?', 'Jacint Verdaguer', array['Àngel Guimerà', 'Joan Maragall', 'Mercè Rodoreda']::text[]),
+  (5, 'Qui va escriure «La plaça del Diamant»?', 'Mercè Rodoreda', array['Caterina Albert', 'Montserrat Roig', 'Maria Aurèlia Capmany']::text[]),
+  (6, 'En quin any va caure el mur de Berlín?', '1989', array['1987', '1991', '1985']::text[]),
+  (7, 'Quin és el planeta més gran del sistema solar?', 'Júpiter', array['Saturn', 'Neptú', 'Urà']::text[]),
+  (8, 'Quin és el planeta més proper al Sol?', 'Mercuri', array['Venus', 'Mart', 'la Terra']::text[]),
+  (9, 'Quants jugadors té un equip de bàsquet a la pista?', '5', array['6', '7', '4']::text[]),
+  (10, 'Quantes Copes d''Europa / Champions té el Barça?', '5', array['4', '6', '3']::text[]),
+  (11, 'Qui va pintar el «Guernica»?', 'Pablo Picasso', array['Salvador Dalí', 'Joan Miró', 'Antoni Tàpies']::text[]),
+  (12, 'Qui va dissenyar el Park Güell?', 'Antoni Gaudí', array['Lluís Domènech i Montaner', 'Josep Puig i Cadafalch', 'Ildefons Cerdà']::text[]),
+  (13, 'Quina és, aproximadament, la velocitat de la llum?', '300.000 km/s', array['30.000 km/s', '3.000.000 km/s', '150.000 km/s']::text[]),
+  (14, 'Quin gas absorbeixen les plantes per fer la fotosíntesi?', 'Diòxid de carboni', array['Oxigen', 'Nitrogen', 'Metà']::text[]),
+  (15, 'Quin és l''òrgan més gran del cos humà?', 'La pell', array['El fetge', 'El cervell', 'L''intestí']::text[]),
+  (16, 'En quin any va arribar Colom a Amèrica?', '1492', array['1500', '1488', '1512']::text[]),
+  (17, 'En quin any es van fer els Jocs Olímpics de Barcelona?', '1992', array['1988', '1996', '1990']::text[]),
+  (18, 'Qui va formular la teoria de la relativitat?', 'Albert Einstein', array['Isaac Newton', 'Niels Bohr', 'Max Planck']::text[]),
+  (19, 'Quantes cordes té una guitarra clàssica?', '6', array['5', '7', '8']::text[]),
+  (20, 'Quin és el cim més alt de Catalunya?', 'Pica d''Estats', array['Puigmal', 'Aneto', 'Turó de l''Home']::text[]),
+  (21, 'Quin metall és líquid a temperatura ambient?', 'Mercuri', array['Plom', 'Estany', 'Alumini']::text[]),
+  (22, 'Quantes potes té una aranya?', '8', array['6', '10', '12']::text[]),
+  (23, 'Qui va guanyar el Mundial de futbol del 2010?', 'Espanya', array['Països Baixos', 'Alemanya', 'Brasil']::text[]),
+  (24, 'Qui va guanyar el Mundial de futbol del 2022?', 'Argentina', array['França', 'Croàcia', 'Marroc']::text[]),
+  (25, 'En quin esport ha destacat Marc Márquez?', 'Motociclisme', array['Fórmula 1', 'Ciclisme', 'Ral·li']::text[]),
+  (26, 'Quants minuts té un dia?', '1.440', array['1.240', '1.640', '1.400']::text[]),
+  (27, 'Quin és l''animal terrestre més ràpid?', 'El guepard', array['El lleó', 'L''antílop', 'La llebre']::text[]),
+  (28, 'Quina llengua té més parlants nadius al món?', 'Xinès mandarí', array['Anglès', 'Castellà', 'Hindi']::text[]),
+  (29, 'Quin compositor es va quedar sord en els seus darrers anys?', 'Beethoven', array['Mozart', 'Bach', 'Chopin']::text[]),
+  (30, 'Qui va escriure «Cien años de soledad»?', 'Gabriel García Márquez', array['Mario Vargas Llosa', 'Julio Cortázar', 'Isabel Allende']::text[]),
+  (31, 'Qui va escriure «1984»?', 'George Orwell', array['Aldous Huxley', 'Ray Bradbury', 'H. G. Wells']::text[]),
+  (32, 'On són les piràmides de Gizeh?', 'Egipte', array['Mèxic', 'Sudan', 'Líbia']::text[]),
+  (33, 'Quin és el símbol químic de l''or?', 'Au', array['Ag', 'Or', 'Go']::text[]),
+  (34, 'Quina vitamina fabrica la pell quan li toca el sol?', 'Vitamina D', array['Vitamina A', 'Vitamina C', 'Vitamina B12']::text[]),
+  (35, 'Quantes comarques té Catalunya?', '43', array['41', '42', '45']::text[]),
+  (36, 'En quin any es va acabar la Segona Guerra Mundial?', '1945', array['1944', '1946', '1939']::text[]),
+  (37, 'Qui va ser el primer home a trepitjar la Lluna?', 'Neil Armstrong', array['Buzz Aldrin', 'Iuri Gagarin', 'Michael Collins']::text[]),
+  (38, 'Quin és l''oceà més gran?', 'Pacífic', array['Atlàntic', 'Índic', 'Àrtic']::text[]),
+  (39, 'Quantes peces hi ha en total en un tauler d''escacs a l''inici?', '32', array['30', '36', '28']::text[]),
+  (40, 'Quants jugadors té un equip de rugbi XV al camp?', '15', array['13', '11', '12']::text[]),
+  (41, 'Quants Tours de França va guanyar Miguel Induráin?', '5', array['4', '6', '3']::text[]),
+  (42, 'Qui va pintar «La Gioconda»?', 'Leonardo da Vinci', array['Rafael', 'Miquel Àngel', 'Botticelli']::text[]),
+  (43, 'Quin és l''os més llarg del cos humà?', 'El fèmur', array['La tíbia', 'L''húmer', 'El peroné']::text[]),
+  (44, 'Qui va descobrir la penicil·lina?', 'Alexander Fleming', array['Louis Pasteur', 'Marie Curie', 'Robert Koch']::text[]),
+  (45, 'Qui va ser la primera persona a guanyar dos premis Nobel?', 'Marie Curie', array['Linus Pauling', 'Albert Einstein', 'Niels Bohr']::text[]),
+  (46, 'Quin d''aquests instruments és típic de la cobla de sardanes?', 'Tenora', array['Gralla', 'Dolçaina', 'Bandoneó']::text[]),
+  (47, 'Com es diu el nen o nena que corona un castell?', 'Enxaneta', array['Acotxador', 'Baix', 'Crossa']::text[]),
+  (48, 'Quin dia és Sant Jordi?', '23 d''abril', array['24 de juny', '11 de setembre', '23 de juny']::text[]),
+  (49, 'Qui va dirigir «Titanic» (1997)?', 'James Cameron', array['Steven Spielberg', 'Ridley Scott', 'Christopher Nolan']::text[]),
+  (50, 'Quin grup va treure l''àlbum «Abbey Road»?', 'The Beatles', array['The Rolling Stones', 'Queen', 'Pink Floyd']::text[]),
+  (51, 'Quants elements té la taula periòdica?', '118', array['108', '112', '124']::text[]),
+  (52, 'Quin és el mamífer més gran del món?', 'La balena blava', array['L''elefant africà', 'El catxalot', 'L''orca']::text[]),
+  (53, 'Qui va pintar «La persistència de la memòria» (els rellotges tous)?', 'Salvador Dalí', array['René Magritte', 'Joan Miró', 'Pablo Picasso']::text[]),
+  (54, 'Quina ciutat va acollir els Jocs Olímpics del 2024?', 'París', array['Los Angeles', 'Tòquio', 'Londres']::text[]),
+  (55, 'Quants jocs cal guanyar, com a mínim, per endur-se un set de tennis?', '6', array['5', '7', '4']::text[]),
+  (56, 'Quin país té més medalles olímpiques de la història?', 'Estats Units', array['Rússia', 'Xina', 'Alemanya']::text[]),
+  (57, 'Qui va crear Sherlock Holmes?', 'Arthur Conan Doyle', array['Agatha Christie', 'Edgar Allan Poe', 'Charles Dickens']::text[]),
+  (58, 'Qui va fundar Microsoft amb Paul Allen?', 'Bill Gates', array['Steve Jobs', 'Steve Wozniak', 'Larry Page']::text[]),
+  (59, 'Quantes cavitats (cambres) té el cor humà?', '4', array['2', '3', '6']::text[]),
+  (60, 'Quin pH té l''aigua pura a 25 °C?', '7', array['0', '14', '5']::text[]),
+  (61, 'Qui va escriure «Don Quijote de la Mancha»?', 'Miguel de Cervantes', array['Lope de Vega', 'Francisco de Quevedo', 'Calderón de la Barca']::text[]),
+  (62, 'Quin rei va morir a la batalla de Muret (1213)?', 'Pere el Catòlic', array['Jaume I', 'Alfons el Cast', 'Pere el Gran']::text[]),
+  (63, 'En quin any va caure Barcelona en la Guerra de Successió (11 de setembre)?', '1714', array['1713', '1701', '1640']::text[]),
+  (64, 'Quin president de la Generalitat va proclamar l''Estat Català el 6 d''octubre de 1934?', 'Lluís Companys', array['Francesc Macià', 'Josep Tarradellas', 'Josep Irla']::text[]),
+  (65, 'Quina és l''estrella més propera a la Terra?', 'El Sol', array['Pròxima Centauri', 'Sírius', 'Betelgeuse']::text[]),
+  (66, 'Quants satèl·lits naturals té Mart?', '2', array['0', '1', '4']::text[]),
+  (67, 'Qui va compondre «Les quatre estacions»?', 'Antonio Vivaldi', array['Johann Sebastian Bach', 'Georg Friedrich Händel', 'Wolfgang Amadeus Mozart']::text[]),
+  (68, 'Quin és l''únic mamífer capaç de volar (no planar)?', 'El ratpenat', array['L''esquirol volador', 'El colibrí', 'El petaure']::text[]),
+  (69, 'Quantes Copes del Món de futbol ha guanyat el Brasil?', '5', array['4', '6', '3']::text[])
+on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
+insert into tv_places(iso, country, capital, de, country_acc, capital_acc) values
+  ('ES', 'Espanya', 'Madrid', 'd''Espanya', array['espanya']::text[], array['madrid']::text[]),
+  ('FR', 'França', 'París', 'de França', array['franca']::text[], array['paris']::text[]),
+  ('PT', 'Portugal', 'Lisboa', 'de Portugal', array['portugal']::text[], array['lisboa']::text[]),
+  ('IT', 'Itàlia', 'Roma', 'd''Itàlia', array['italia']::text[], array['roma']::text[]),
+  ('DE', 'Alemanya', 'Berlín', 'd''Alemanya', array['alemanya']::text[], array['berlin']::text[]),
+  ('GB', 'Regne Unit', 'Londres', 'del Regne Unit', array['regne unit', 'anglaterra', 'gran bretanya']::text[], array['londres']::text[]),
+  ('IE', 'Irlanda', 'Dublín', 'd''Irlanda', array['irlanda']::text[], array['dublin']::text[]),
+  ('NL', 'Països Baixos', 'Amsterdam', 'dels Països Baixos', array['paisos baixos', 'holanda']::text[], array['amsterdam']::text[]),
+  ('BE', 'Bèlgica', 'Brussel·les', 'de Bèlgica', array['belgica']::text[], array['brussel les', 'brusseles', 'bruselas']::text[]),
+  ('LU', 'Luxemburg', 'Luxemburg', 'de Luxemburg', array['luxemburg']::text[], array['luxemburg']::text[]),
+  ('CH', 'Suïssa', 'Berna', 'de Suïssa', array['suissa']::text[], array['berna']::text[]),
+  ('AT', 'Àustria', 'Viena', 'd''Àustria', array['austria']::text[], array['viena']::text[]),
+  ('AD', 'Andorra', 'Andorra la Vella', 'd''Andorra', array['andorra']::text[], array['andorra la vella']::text[]),
+  ('MC', 'Mònaco', 'Mònaco', 'de Mònaco', array['monaco']::text[], array['monaco']::text[]),
+  ('MT', 'Malta', 'la Valletta', 'de Malta', array['malta']::text[], array['valletta']::text[]),
+  ('DK', 'Dinamarca', 'Copenhaguen', 'de Dinamarca', array['dinamarca']::text[], array['copenhaguen', 'copenhague', 'copenhagen']::text[]),
+  ('NO', 'Noruega', 'Oslo', 'de Noruega', array['noruega']::text[], array['oslo']::text[]),
+  ('SE', 'Suècia', 'Estocolm', 'de Suècia', array['suecia']::text[], array['estocolm', 'estocolmo']::text[]),
+  ('FI', 'Finlàndia', 'Hèlsinki', 'de Finlàndia', array['finlandia']::text[], array['helsinki']::text[]),
+  ('IS', 'Islàndia', 'Reykjavík', 'd''Islàndia', array['islandia']::text[], array['reykjavik']::text[]),
+  ('EE', 'Estònia', 'Tallinn', 'd''Estònia', array['estonia']::text[], array['tallinn', 'talin']::text[]),
+  ('LV', 'Letònia', 'Riga', 'de Letònia', array['letonia']::text[], array['riga']::text[]),
+  ('LT', 'Lituània', 'Vílnius', 'de Lituània', array['lituania']::text[], array['vilnius']::text[]),
+  ('PL', 'Polònia', 'Varsòvia', 'de Polònia', array['polonia']::text[], array['varsovia']::text[]),
+  ('CZ', 'Txèquia', 'Praga', 'de Txèquia', array['txequia', 'republica txeca']::text[], array['praga']::text[]),
+  ('SK', 'Eslovàquia', 'Bratislava', 'd''Eslovàquia', array['eslovaquia']::text[], array['bratislava']::text[]),
+  ('HU', 'Hongria', 'Budapest', 'd''Hongria', array['hongria']::text[], array['budapest']::text[]),
+  ('SI', 'Eslovènia', 'Ljubljana', 'd''Eslovènia', array['eslovenia']::text[], array['ljubljana']::text[]),
+  ('HR', 'Croàcia', 'Zagreb', 'de Croàcia', array['croacia']::text[], array['zagreb']::text[]),
+  ('BA', 'Bòsnia i Hercegovina', 'Sarajevo', 'de Bòsnia i Hercegovina', array['bosnia i hercegovina', 'bosnia']::text[], array['sarajevo']::text[]),
+  ('RS', 'Sèrbia', 'Belgrad', 'de Sèrbia', array['serbia']::text[], array['belgrad', 'belgrado']::text[]),
+  ('ME', 'Montenegro', 'Podgorica', 'de Montenegro', array['montenegro']::text[], array['podgorica']::text[]),
+  ('AL', 'Albània', 'Tirana', 'd''Albània', array['albania']::text[], array['tirana']::text[]),
+  ('MK', 'Macedònia del Nord', 'Skopje', 'de Macedònia del Nord', array['macedonia del nord', 'macedonia']::text[], array['skopje']::text[]),
+  ('GR', 'Grècia', 'Atenes', 'de Grècia', array['grecia']::text[], array['atenes']::text[]),
+  ('BG', 'Bulgària', 'Sofia', 'de Bulgària', array['bulgaria']::text[], array['sofia']::text[]),
+  ('RO', 'Romania', 'Bucarest', 'de Romania', array['romania']::text[], array['bucarest']::text[]),
+  ('MD', 'Moldàvia', 'Chişinău', 'de Moldàvia', array['moldavia']::text[], array['chisinau']::text[]),
+  ('UA', 'Ucraïna', 'Kíiv', 'd''Ucraïna', array['ucraina']::text[], array['kiiv', 'kiev', 'kyiv']::text[]),
+  ('BY', 'Bielorússia', 'Minsk', 'de Bielorússia', array['bielorussia']::text[], array['minsk']::text[]),
+  ('RU', 'Rússia', 'Moscou', 'de Rússia', array['russia']::text[], array['moscou', 'moscu']::text[]),
+  ('TR', 'Turquia', 'Ankara', 'de Turquia', array['turquia']::text[], array['ankara']::text[]),
+  ('CY', 'Xipre', 'Nicòsia', 'de Xipre', array['xipre']::text[], array['nicosia']::text[]),
+  ('GE', 'Geòrgia', 'Tbilisi', 'de Geòrgia', array['georgia']::text[], array['tbilisi']::text[]),
+  ('AM', 'Armènia', 'Erevan', 'd''Armènia', array['armenia']::text[], array['erevan', 'yerevan']::text[]),
+  ('AZ', 'Azerbaidjan', 'Bakú', 'de l''Azerbaidjan', array['azerbaidjan']::text[], array['baku']::text[]),
+  ('KZ', 'Kazakhstan', 'Astanà', 'del Kazakhstan', array['kazakhstan']::text[], array['astana']::text[]),
+  ('UZ', 'Uzbekistan', 'Taixkent', 'de l''Uzbekistan', array['uzbekistan']::text[], array['taixkent', 'tashkent']::text[]),
+  ('LB', 'Líban', 'Beirut', 'del Líban', array['liban']::text[], array['beirut']::text[]),
+  ('SY', 'Síria', 'Damasc', 'de Síria', array['siria']::text[], array['damasc', 'damasco']::text[]),
+  ('JO', 'Jordània', 'Amman', 'de Jordània', array['jordania']::text[], array['amman']::text[]),
+  ('IQ', 'Iraq', 'Bagdad', 'de l''Iraq', array['iraq']::text[], array['bagdad']::text[]),
+  ('IR', 'Iran', 'Teheran', 'de l''Iran', array['iran']::text[], array['teheran']::text[]),
+  ('SA', 'Aràbia Saudita', 'Riad', 'de l''Aràbia Saudita', array['arabia saudita']::text[], array['riad', 'riyadh']::text[]),
+  ('AE', 'Emirats Àrabs Units', 'Abu Dhabi', 'dels Emirats Àrabs Units', array['emirats arabs units']::text[], array['abu dhabi']::text[]),
+  ('QA', 'Qatar', 'Doha', 'de Qatar', array['qatar']::text[], array['doha']::text[]),
+  ('KW', 'Kuwait', 'Kuwait', 'de Kuwait', array['kuwait']::text[], array['kuwait', 'ciutat de kuwait']::text[]),
+  ('OM', 'Oman', 'Masqat', 'd''Oman', array['oman']::text[], array['masqat', 'mascat', 'muscat']::text[]),
+  ('YE', 'Iemen', 'Sanà', 'del Iemen', array['iemen']::text[], array['sana']::text[]),
+  ('AF', 'Afganistan', 'Kabul', 'de l''Afganistan', array['afganistan']::text[], array['kabul']::text[]),
+  ('PK', 'Pakistan', 'Islamabad', 'del Pakistan', array['pakistan']::text[], array['islamabad']::text[]),
+  ('IN', 'Índia', 'Nova Delhi', 'de l''Índia', array['india']::text[], array['nova delhi', 'delhi']::text[]),
+  ('NP', 'Nepal', 'Katmandú', 'del Nepal', array['nepal']::text[], array['katmandu']::text[]),
+  ('BD', 'Bangladesh', 'Dacca', 'de Bangladesh', array['bangladesh']::text[], array['dacca', 'dhaka']::text[]),
+  ('CN', 'Xina', 'Pequín', 'de la Xina', array['xina']::text[], array['pequin', 'beijing']::text[]),
+  ('MN', 'Mongòlia', 'Ulan Bator', 'de Mongòlia', array['mongolia']::text[], array['ulan bator', 'ulaanbaatar']::text[]),
+  ('KP', 'Corea del Nord', 'Pyongyang', 'de Corea del Nord', array['corea del nord']::text[], array['pyongyang']::text[]),
+  ('KR', 'Corea del Sud', 'Seül', 'de Corea del Sud', array['corea del sud']::text[], array['seul']::text[]),
+  ('JP', 'Japó', 'Tòquio', 'del Japó', array['japo']::text[], array['toquio', 'tokio']::text[]),
+  ('VN', 'Vietnam', 'Hanoi', 'del Vietnam', array['vietnam']::text[], array['hanoi']::text[]),
+  ('TH', 'Tailàndia', 'Bangkok', 'de Tailàndia', array['tailandia']::text[], array['bangkok']::text[]),
+  ('KH', 'Cambodja', 'Phnom Penh', 'de Cambodja', array['cambodja']::text[], array['phnom penh']::text[]),
+  ('LA', 'Laos', 'Vientiane', 'de Laos', array['laos']::text[], array['vientiane']::text[]),
+  ('MY', 'Malàisia', 'Kuala Lumpur', 'de Malàisia', array['malaisia']::text[], array['kuala lumpur']::text[]),
+  ('SG', 'Singapur', 'Singapur', 'de Singapur', array['singapur']::text[], array['singapur']::text[]),
+  ('ID', 'Indonèsia', 'Jakarta', 'd''Indonèsia', array['indonesia']::text[], array['jakarta']::text[]),
+  ('PH', 'Filipines', 'Manila', 'de les Filipines', array['filipines']::text[], array['manila']::text[]),
+  ('AU', 'Austràlia', 'Canberra', 'd''Austràlia', array['australia']::text[], array['canberra']::text[]),
+  ('NZ', 'Nova Zelanda', 'Wellington', 'de Nova Zelanda', array['nova zelanda']::text[], array['wellington']::text[]),
+  ('CA', 'Canadà', 'Ottawa', 'del Canadà', array['canada']::text[], array['ottawa']::text[]),
+  ('US', 'Estats Units', 'Washington', 'dels Estats Units', array['estats units', 'eua', 'usa']::text[], array['washington', 'washington dc']::text[]),
+  ('MX', 'Mèxic', 'Ciutat de Mèxic', 'de Mèxic', array['mexic']::text[], array['ciutat de mexic', 'mexic df']::text[]),
+  ('GT', 'Guatemala', 'Ciutat de Guatemala', 'de Guatemala', array['guatemala']::text[], array['ciutat de guatemala', 'guatemala']::text[]),
+  ('HN', 'Hondures', 'Tegucigalpa', 'd''Hondures', array['hondures']::text[], array['tegucigalpa']::text[]),
+  ('SV', 'El Salvador', 'San Salvador', 'd''El Salvador', array['salvador']::text[], array['san salvador']::text[]),
+  ('NI', 'Nicaragua', 'Managua', 'de Nicaragua', array['nicaragua']::text[], array['managua']::text[]),
+  ('CR', 'Costa Rica', 'San José', 'de Costa Rica', array['costa rica']::text[], array['san jose']::text[]),
+  ('PA', 'Panamà', 'Ciutat de Panamà', 'de Panamà', array['panama']::text[], array['ciutat de panama', 'panama']::text[]),
+  ('CU', 'Cuba', 'l''Havana', 'de Cuba', array['cuba']::text[], array['havana', 'habana']::text[]),
+  ('DO', 'República Dominicana', 'Santo Domingo', 'de la República Dominicana', array['republica dominicana']::text[], array['santo domingo']::text[]),
+  ('JM', 'Jamaica', 'Kingston', 'de Jamaica', array['jamaica']::text[], array['kingston']::text[]),
+  ('HT', 'Haití', 'Port-au-Prince', 'd''Haití', array['haiti']::text[], array['port au prince', 'port de prince']::text[]),
+  ('CO', 'Colòmbia', 'Bogotà', 'de Colòmbia', array['colombia']::text[], array['bogota']::text[]),
+  ('VE', 'Veneçuela', 'Caracas', 'de Veneçuela', array['venecuela']::text[], array['caracas']::text[]),
+  ('EC', 'Equador', 'Quito', 'de l''Equador', array['equador']::text[], array['quito']::text[]),
+  ('PE', 'Perú', 'Lima', 'del Perú', array['peru']::text[], array['lima']::text[]),
+  ('BO', 'Bolívia', 'Sucre', 'de Bolívia', array['bolivia']::text[], array['sucre', 'paz']::text[]),
+  ('CL', 'Xile', 'Santiago de Xile', 'de Xile', array['xile']::text[], array['santiago de xile', 'santiago']::text[]),
+  ('AR', 'Argentina', 'Buenos Aires', 'de l''Argentina', array['argentina']::text[], array['buenos aires']::text[]),
+  ('UY', 'Uruguai', 'Montevideo', 'de l''Uruguai', array['uruguai']::text[], array['montevideo']::text[]),
+  ('PY', 'Paraguai', 'Asunción', 'del Paraguai', array['paraguai']::text[], array['asuncion', 'asuncio']::text[]),
+  ('BR', 'Brasil', 'Brasília', 'del Brasil', array['brasil']::text[], array['brasilia']::text[]),
+  ('MA', 'Marroc', 'Rabat', 'del Marroc', array['marroc']::text[], array['rabat']::text[]),
+  ('DZ', 'Algèria', 'Alger', 'd''Algèria', array['algeria']::text[], array['alger', 'argel']::text[]),
+  ('TN', 'Tunísia', 'Tunis', 'de Tunísia', array['tunisia']::text[], array['tunis', 'tunez']::text[]),
+  ('LY', 'Líbia', 'Trípoli', 'de Líbia', array['libia']::text[], array['tripoli']::text[]),
+  ('EG', 'Egipte', 'el Caire', 'd''Egipte', array['egipte']::text[], array['caire']::text[]),
+  ('SN', 'Senegal', 'Dakar', 'del Senegal', array['senegal']::text[], array['dakar']::text[]),
+  ('ML', 'Mali', 'Bamako', 'de Mali', array['mali']::text[], array['bamako']::text[]),
+  ('NG', 'Nigèria', 'Abuja', 'de Nigèria', array['nigeria']::text[], array['abuja']::text[]),
+  ('GH', 'Ghana', 'Accra', 'de Ghana', array['ghana']::text[], array['accra']::text[]),
+  ('ET', 'Etiòpia', 'Addis Abeba', 'd''Etiòpia', array['etiopia']::text[], array['addis abeba']::text[]),
+  ('KE', 'Kenya', 'Nairobi', 'de Kenya', array['kenya']::text[], array['nairobi']::text[]),
+  ('TZ', 'Tanzània', 'Dodoma', 'de Tanzània', array['tanzania']::text[], array['dodoma']::text[]),
+  ('UG', 'Uganda', 'Kampala', 'd''Uganda', array['uganda']::text[], array['kampala']::text[]),
+  ('RW', 'Ruanda', 'Kigali', 'de Ruanda', array['ruanda']::text[], array['kigali']::text[]),
+  ('CD', 'República Democràtica del Congo', 'Kinshasa', 'de la República Democràtica del Congo', array['republica democratica del congo', 'congo']::text[], array['kinshasa']::text[]),
+  ('AO', 'Angola', 'Luanda', 'd''Angola', array['angola']::text[], array['luanda']::text[]),
+  ('ZA', 'Sud-àfrica', 'Pretòria', 'de Sud-àfrica', array['sud africa']::text[], array['pretoria', 'ciutat del cap', 'bloemfontein']::text[]),
+  ('MZ', 'Moçambic', 'Maputo', 'de Moçambic', array['mocambic']::text[], array['maputo']::text[]),
+  ('ZW', 'Zimbàbue', 'Harare', 'de Zimbàbue', array['zimbabue']::text[], array['harare']::text[]),
+  ('MG', 'Madagascar', 'Antananarivo', 'de Madagascar', array['madagascar']::text[], array['antananarivo']::text[]),
+  ('SD', 'Sudan', 'Khartum', 'del Sudan', array['sudan']::text[], array['khartum']::text[]),
+  ('CM', 'Camerun', 'Yaoundé', 'del Camerun', array['camerun']::text[], array['yaounde', 'iaunde']::text[])
+on conflict (iso) do update set country = excluded.country, capital = excluded.capital, de = excluded.de, country_acc = excluded.country_acc, capital_acc = excluded.capital_acc;
+-- <<< tv_bank
+
+create or replace function tv_norm(p text) returns text
+language sql immutable set search_path = public, extensions as $fn$
+  select regexp_replace(btrim(regexp_replace(regexp_replace(regexp_replace(lower(translate(coalesce(p, ''),
+    'àáâãäåèéêëìíîïòóôõöùúûüçñşșţțăýÿÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÇÑŞȘŢȚĂÝ',
+    'aaaaaaeeeeiiiiooooouuuucnssttayyAAAAAAEEEEIIIIOOOOOUUUUCNSSTTAY')),
+    '[·.''’`´-]', ' ', 'g'), '[^a-z0-9 ]', '', 'g'), '\s+', ' ', 'g')), '^(el|la|les|els|l|the) ', '')
+$fn$;
+
+create or replace function tv_kind_for(p_day date) returns text
+language sql immutable as $fn$
+  select case when (((p_day - date '2026-01-01') % 2) + 2) % 2 = 0 then 'coneixement' else 'sensorial' end
+$fn$;
+create or replace function tv_game_for(p_day date) returns text
+language sql immutable as $fn$
+  select case when tv_kind_for(p_day) = 'sensorial' then
+    (array['ovelles', 'tempo', 'angle', 'split', 'track'])[((floor((p_day - date '2026-01-01') / 2.0)::int % 5) + 5) % 5 + 1] end
+$fn$;
+create or replace function tv_rounds(p_kind text) returns int
+language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 3 end $fn$;
+create or replace function tv_gauss(p_err float8, p_tol float8) returns int
+language sql immutable as $fn$ select greatest(0, least(100, round(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int $fn$;
+create or replace function tv_rand(lo int, hi int) returns int
+language sql volatile as $fn$ select lo + floor(random() * (hi - lo + 1))::int $fn$;
+
+-- Internal: create the day's items (not callable from the app).
+create or replace function tv_ensure_day(p_day date) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare
+  v_kind text := tv_kind_for(p_day); v_game text := tv_game_for(p_day);
+  b record; p tv_places; v_opts text[]; v_t int; a int; c int; k int; v_q text; v_ans int; v_frac float8; v_label text; v_from text;
+  v_flight float8; v_x0 int; v_land int; v_y0 int; v_vy int; v_g float8; v_params jsonb; i int; cat text;
+begin
+  if exists(select 1 from tv_days where day = p_day) then return; end if;
+  perform pg_advisory_xact_lock(hashtext('tv_ensure_day'));
+  if exists(select 1 from tv_days where day = p_day) then return; end if;
+  insert into tv_days(day, kind, game) values (p_day, v_kind, v_game);
+
+  if v_kind = 'coneixement' then
+    -- 0 lèxic, 3 cultura general: multiple choice, least recently used question
+    foreach cat in array array['lexic', 'general'] loop
+      if cat = 'lexic' then
+        select x.id, x.q, x.a, x.w into b from tv_lexic x
+          left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'lexic:' || x.id
+          order by u.last nulls first, random() limit 1;
+      else
+        select x.id, x.q, x.a, x.w into b from tv_general x
+          left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'general:' || x.id
+          order by u.last nulls first, random() limit 1;
+      end if;
+      v_opts := array(select o from unnest(array[b.a] || b.w) o order by random());
+      insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, case when cat = 'lexic' then 0 else 3 end,
+        jsonb_build_object('cat', cat, 'input', 'choice', 'q', b.q, 'options', to_jsonb(v_opts), 'limit_s', 15),
+        jsonb_build_object('answer', array_position(v_opts, b.a) - 1), cat || ':' || b.id);
+    end loop;
+
+    -- 1 mates
+    v_t := tv_rand(0, 4);
+    if v_t = 0 then a := tv_rand(12, 49); c := tv_rand(12, 29); v_q := a || ' × ' || c; v_ans := a * c;
+    elsif v_t = 1 then a := (array[5, 15, 20, 25, 30, 35, 40, 45, 60, 65, 75, 85])[tv_rand(1, 12)]; c := 20 * tv_rand(3, 40); v_q := a || '% de ' || c; v_ans := c * a / 100;
+    elsif v_t = 2 then a := tv_rand(13, 35); v_q := a || '²'; v_ans := a * a;
+    elsif v_t = 3 then a := tv_rand(120, 999); c := tv_rand(120, 999); k := tv_rand(100, a + c - 1); v_q := a || ' + ' || c || ' − ' || k; v_ans := a + c - k;
+    else c := tv_rand(6, 19); k := tv_rand(12, 49); v_q := (c * k) || ' ÷ ' || c; v_ans := k;
+    end if;
+    insert into tv_items(day, idx, data, secret) values (p_day, 1,
+      jsonb_build_object('cat', 'mates', 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 25),
+      jsonb_build_object('answer', v_ans, 'num', true));
+
+    -- 2 geografia: least recently used country
+    select x.* into p from tv_places x
+      left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'geo:' || x.iso
+      order by u.last nulls first, random() limit 1;
+    v_t := case when tv_norm(p.capital) = tv_norm(p.country) then 1 else tv_rand(0, 2) end;
+    insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, 2,
+      case v_t
+        when 0 then jsonb_build_object('cat', 'geo', 'input', 'capital', 'q', 'Quina és la capital ' || coalesce(p.de, 'de ' || p.country) || '?', 'limit_s', 20)
+        when 1 then jsonb_build_object('cat', 'geo', 'input', 'country', 'q', 'De quin país és aquesta bandera?', 'flag', lower(p.iso), 'limit_s', 20)
+        else jsonb_build_object('cat', 'geo', 'input', 'country', 'q', 'De quin país és capital ' || p.capital || '?', 'limit_s', 20) end,
+      case when v_t = 0 then jsonb_build_object('accept', to_jsonb(p.capital_acc), 'show', p.capital)
+        else jsonb_build_object('accept', to_jsonb(p.country_acc), 'show', p.country) end,
+      'geo:' || p.iso);
+  else
+    for i in 0..2 loop
+      if v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646));
+      elsif v_game = 'tempo' then v_params := jsonb_build_object('bpm', tv_rand(80, 130));
+      elsif v_game = 'angle' then
+        loop v_t := tv_rand(5, 355); exit when abs(v_t - 90) >= 4 and abs(v_t - 180) >= 4 and abs(v_t - 270) >= 4; end loop;
+        v_params := jsonb_build_object('target', v_t);
+      elsif v_game = 'split' then
+        v_from := case when random() < 0.5 then 'left' else 'right' end;
+        if random() < 0.5 then
+          loop v_t := tv_rand(3, 97); exit when v_t % 10 <> 0 and v_t not in (25, 75); end loop;
+          v_frac := v_t / 100.0; v_label := v_t || '%';
+        else
+          loop c := (array[3, 5, 6, 7, 8, 9, 11, 12])[tv_rand(1, 8)]; a := tv_rand(1, c - 1); exit when gcd(a, c) = 1; end loop;
+          v_frac := a::float8 / c; v_label := a || '/' || c;
+        end if;
+        v_params := jsonb_build_object('label', v_label, 'from', v_from, 'target', case when v_from = 'left' then v_frac else 1 - v_frac end);
+      else -- track
+        loop
+          v_flight := 1.5 + random() * 0.8; v_x0 := tv_rand(30, 140); v_land := tv_rand(300, 770); v_y0 := tv_rand(40, 220); v_vy := tv_rand(200, 420);
+          v_g := 2 * (v_y0 + v_vy * v_flight) / (v_flight * v_flight);
+          exit when v_y0 + v_vy * v_vy / (2 * v_g) <= 470;
+        end loop;
+        v_params := jsonb_build_object('x0', v_x0, 'y0', v_y0, 'vx', (v_land - v_x0) / v_flight, 'vy', v_vy, 'g', v_g, 'T', v_flight,
+          'hide', v_flight * (0.5 + random() * 0.15), 'land', v_land);
+      end if;
+      insert into tv_items(day, idx, data) values (p_day, i, jsonb_build_object('game', v_game, 'params', v_params));
+    end loop;
+  end if;
+end $fn$;
+revoke execute on function tv_ensure_day(date) from public, anon, authenticated;
+
+create or replace function tv_finished(p_day date, p_member uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $fn$
+  select exists(select 1 from tv_days d where d.day = p_day
+    and (select count(*) from tv_plays p where p.day = p_day and p.member_id = p_member and p.answered_at is not null) >= tv_rounds(d.kind))
+$fn$;
+
+-- Correct answer as text (coneixement only).
+create or replace function tv_expected(p_data jsonb, p_secret jsonb) returns text
+language sql immutable as $fn$
+  select case p_data->>'input'
+    when 'choice' then p_data->'options'->>((p_secret->>'answer')::int)
+    when 'number' then p_secret->>'answer'
+    else p_secret->>'show' end
+$fn$;
+
+create or replace function tv_state() returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_day date := eq_today_date(); d tv_days; v_me uuid := current_member();
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  perform tv_ensure_day(v_day);
+  select * into d from tv_days where day = v_day;
+  return jsonb_build_object('day', d.day, 'kind', d.kind, 'game', d.game, 'rounds', tv_rounds(d.kind),
+    'mine', coalesce((select jsonb_agg(jsonb_build_object('idx', p.idx, 'answered', p.answered_at is not null, 'score', p.score, 'ms', p.ms) order by p.idx)
+                      from tv_plays p where p.day = v_day and p.member_id = v_me), '[]'::jsonb),
+    'players', (select count(*) from (select p.member_id from tv_plays p where p.day = v_day and p.answered_at is not null
+                group by p.member_id having count(*) >= tv_rounds(d.kind)) x),
+    'finished', tv_finished(v_day, v_me));
+end $fn$;
+
+-- Start (or resume) round p_idx of today. Rounds go in order; the clock starts on the first call.
+create or replace function tv_start(p_idx int) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_day date := eq_today_date(); v_me uuid := current_member(); it tv_items; pl tv_plays; d tv_days; v_resumed boolean := true;
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  perform tv_ensure_day(v_day);
+  select * into d from tv_days where day = v_day;
+  select * into it from tv_items where day = v_day and idx = p_idx;
+  if not found then raise exception 'ronda_invalida'; end if;
+  if p_idx > 0 and not exists(select 1 from tv_plays where day = v_day and idx = p_idx - 1 and member_id = v_me and answered_at is not null) then
+    raise exception 'ordre_incorrecte';
+  end if;
+  select * into pl from tv_plays where day = v_day and idx = p_idx and member_id = v_me;
+  if found and pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
+  if not found then
+    insert into tv_plays(day, idx, member_id) values (v_day, p_idx, v_me) returning * into pl;
+    v_resumed := false;
+  end if;
+  return jsonb_build_object('idx', p_idx, 'kind', d.kind, 'resumed', v_resumed,
+    'elapsed_ms', round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int, 'data', it.data);
+end $fn$;
+
+create or replace function tv_answer(p_idx int, p_answer jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare
+  v_day date := eq_today_date(); v_me uuid := current_member(); it tv_items; pl tv_plays; d tv_days;
+  v_ms int; v_limit int; v_timeout boolean := false; v_correct boolean; v_score float8; v_err float8; v_txt text;
+  pr jsonb; v_exp text; v_a float8; v_I float8; v_mean float8; v_sd float8;
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  select * into d from tv_days where day = v_day;
+  select * into it from tv_items where day = v_day and idx = p_idx;
+  select * into pl from tv_plays where day = v_day and idx = p_idx and member_id = v_me for update;
+  if not found then raise exception 'ronda_no_comencada'; end if;
+  if pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
+  v_ms := round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int;
+
+  if d.kind = 'coneixement' then
+    v_limit := (it.data->>'limit_s')::int * 1000;
+    v_timeout := v_ms > v_limit + 2500;
+    v_txt := p_answer #>> '{}';
+    if v_timeout or v_txt is null then v_correct := false;
+    elsif it.data->>'input' = 'choice' then v_correct := v_txt ~ '^[0-9]+$' and v_txt::int = (it.secret->>'answer')::int;
+    elsif it.data->>'input' = 'number' then
+      v_txt := replace(replace(btrim(v_txt), '.', ''), ',', '.');
+      v_correct := v_txt ~ '^-?[0-9]+(\.[0-9]+)?$' and v_txt::numeric = (it.secret->>'answer')::numeric;
+    else v_correct := tv_norm(v_txt) in (select jsonb_array_elements_text(it.secret->'accept'));
+    end if;
+    v_score := case when v_correct then 1 else 0 end;
+    v_ms := least(v_ms, v_limit);
+    v_exp := tv_expected(it.data, it.secret);
+  else
+    pr := it.data->'params';
+    if d.game = 'ovelles' then
+      v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
+      v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
+      v_exp := 'Hi havia ' || (pr->>'n') || ' ovelles';
+    elsif d.game = 'angle' then
+      v_a := mod(mod(coalesce((p_answer #>> '{}')::numeric, 0), 360) + 360, 360);
+      v_err := mod(abs(v_a - (pr->>'target')::float8)::numeric, 360); v_err := least(v_err, 360 - v_err); v_score := tv_gauss(v_err, 8);
+      v_exp := 'Objectiu ' || (pr->>'target') || '° · has fet ' || round(v_a::numeric) || '°';
+    elsif d.game = 'split' then
+      v_a := least(1.2, greatest(-0.2, coalesce((p_answer #>> '{}')::float8, 0)));
+      v_err := abs(v_a - (pr->>'target')::float8); v_score := tv_gauss(v_err, 0.05);
+      v_exp := (pr->>'label') || ' = ' || round((case when pr->>'from' = 'left' then (pr->>'target')::numeric else 1 - (pr->>'target')::numeric end) * 100, 1) || '%';
+    elsif d.game = 'track' then
+      v_a := coalesce((p_answer #>> '{}')::float8, 0);
+      v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);
+      v_exp := 'Has fallat per ' || round(v_err::numeric) || ' (d''un camp de 800)';
+    else -- tempo: 8 tap times (ms after the last reference beat)
+      v_I := 60000.0 / (pr->>'bpm')::float8;
+      if jsonb_typeof(p_answer) <> 'array' or jsonb_array_length(p_answer) < 8 then v_score := 0; v_err := null;
+      else
+        select avg(t.v::float8 - t.k * v_I), stddev_pop(t.v::float8 - t.k * v_I) into v_mean, v_sd
+          from jsonb_array_elements_text(p_answer) with ordinality t(v, k) where t.k <= 8;
+        v_err := 0.6 * abs(v_mean) + 0.4 * v_sd; v_score := tv_gauss(v_err, 60);
+      end if;
+      v_exp := 'Ritme de ' || (pr->>'bpm') || ' bpm' || coalesce(' · anaves ' || case when v_mean >= 0 then 'tard' else 'avançat' end || ' ' || round(abs(v_mean)::numeric) || ' ms de mitjana', '');
+    end if;
+  end if;
+
+  update tv_plays set answered_at = clock_timestamp(), answer = p_answer, correct = v_correct, score = v_score, ms = v_ms
+    where day = v_day and idx = p_idx and member_id = v_me;
+  return jsonb_build_object('score', v_score, 'correct', v_correct, 'ms', v_ms, 'timeout', v_timeout, 'expected', v_exp);
+exception when invalid_text_representation or numeric_value_out_of_range then
+  raise exception 'resposta_invalida';
+end $fn$;
+
+-- Everyone's plays of a day: visible once you've finished that day, or once the day is over.
+create or replace function tv_results(p_day date)
+returns table(member_id uuid, idx smallint, answered boolean, score numeric, ms int, correct boolean, answer jsonb)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select p.member_id, p.idx, p.answered_at is not null, p.score, p.ms, p.correct, p.answer from tv_plays p
+  where p.day = p_day and is_member() and (p_day < eq_today_date() or tv_finished(p_day, current_member()))
+  order by p.member_id, p.idx
+$fn$;
+
+-- The day's items with their solution (same visibility).
+create or replace function tv_items_reveal(p_day date) returns table(idx smallint, data jsonb, expected text)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select i.idx, i.data, case when i.data ? 'input' then tv_expected(i.data, i.secret) end from tv_items i
+  where i.day = p_day and is_member() and (p_day < eq_today_date() or tv_finished(p_day, current_member()))
+  order by i.idx
+$fn$;
+
+-- Past days with their board: per member total score and total time (unanswered questions count the full limit).
+create or replace function tv_history(p_limit int default 400) returns table(day date, kind text, game text, board jsonb)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select d.day, d.kind, d.game, coalesce((
+    select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered))
+    from (
+      select m.member_id, coalesce(sum(p.score), 0) score,
+             sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0)))::int ms,
+             count(p.answered_at)::int answered
+      from (select distinct member_id from tv_plays where day = d.day) m
+      cross join tv_items i
+      left join tv_plays p on p.day = d.day and p.idx = i.idx and p.member_id = m.member_id
+      where i.day = d.day
+      group by m.member_id
+    ) b), '[]'::jsonb)
+  from tv_days d where d.day < eq_today_date() and is_member()
+  order by d.day desc limit p_limit
+$fn$;
+
+grant execute on function tv_norm(text), tv_kind_for(date), tv_game_for(date), tv_rounds(text), tv_gauss(float8, float8),
+  tv_finished(date, uuid), tv_expected(jsonb, jsonb), tv_state(), tv_start(int), tv_answer(int, jsonb),
+  tv_results(date), tv_items_reveal(date), tv_history(int) to authenticated;
+revoke execute on function tv_rand(int, int) from public, anon, authenticated;

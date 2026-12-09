@@ -1,0 +1,552 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { ModuleDef } from '../../core/registry';
+import { api, getState, memberById, toast, useStore } from '../../core/store';
+import { humanError } from '../../core/api';
+import { go, href } from '../../core/router';
+import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState } from '../../core/types';
+import { Avatar, Empty, Header, fmtDate } from '../../ui/components';
+import {
+  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
+  type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
+} from './logic';
+import { Game } from './games';
+import { Quiz } from './Quiz';
+
+// Formatgets: a daily trivial. Coneixement and capacitat sensorial days alternate; the day's winner gets a wedge of
+// that category's cheese. First to complete both cheeses (6 + 6) wins the season.
+
+// ── shared caches (home badge + pages) ──
+let stCache: { meId: string | null; st: TvState } | null = null;
+let histCache: { meId: string | null; days: TvDay[] } | null = null;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((f) => f());
+async function loadState() {
+  const meId = getState().meId;
+  if (!meId) return;
+  try { stCache = { meId, st: await api.tvState() }; } catch (e) { toast(humanError(e), 'err'); }
+  emit();
+}
+async function loadHistory() {
+  const meId = getState().meId;
+  if (!meId) return;
+  try { histCache = { meId, days: await api.tvHistory(2000) }; } catch (e) { toast(humanError(e), 'err'); histCache = { meId, days: [] }; }
+  emit();
+}
+function useCache() {
+  const [, f] = useState(0);
+  const { meId } = useStore();
+  useEffect(() => {
+    const l = () => f((x) => x + 1);
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  }, []);
+  return {
+    st: stCache && stCache.meId === meId ? stCache.st : null,
+    days: histCache && histCache.meId === meId ? histCache.days : null,
+  };
+}
+function useTvState(): TvState | null {
+  const { meId } = useStore();
+  const { st } = useCache();
+  useEffect(() => { loadState(); }, [meId]);
+  return st;
+}
+function useHistory(): TvDay[] | null {
+  const { meId } = useStore();
+  const { days } = useCache();
+  useEffect(() => { loadHistory(); }, [meId]);
+  return days;
+}
+
+const kindOf = (items: TvReveal[]): TvKind => ('game' in (items[0]?.data ?? {}) ? 'sensorial' : 'coneixement');
+
+/** Board (per member totals) from the raw plays. Unanswered questions count their full time limit. */
+function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
+  const by = new Map<string, TvPlay[]>();
+  for (const p of plays) by.set(p.member_id, [...(by.get(p.member_id) ?? []), p]);
+  return [...by.entries()].map(([member_id, ps]) => ({
+    member_id,
+    score: ps.reduce((a, p) => a + (p.score ?? 0), 0),
+    ms: items.reduce((a, it) => {
+      const p = ps.find((x) => x.idx === it.idx);
+      return a + (p?.ms ?? ((it.data as any).limit_s ?? 0) * 1000);
+    }, 0),
+    answered: ps.filter((p) => p.answered).length,
+  }));
+}
+
+const fmtScore = (kind: TvKind, r: BoardRow, rounds: number) =>
+  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : `${Math.round(r.score)} pts`;
+
+// ───────────────────────── Cheese ─────────────────────────
+export function Cheese({ n, kind, size = 64 }: { n: number; kind: TvKind; size?: number }) {
+  const c = size / 2, r = c - 2;
+  const wedge = (i: number) => {
+    const a0 = ((-90 + i * 60) * Math.PI) / 180, a1 = ((-30 + i * 60) * Math.PI) / 180;
+    return `M ${c} ${c} L ${c + r * Math.cos(a0)} ${c + r * Math.sin(a0)} A ${r} ${r} 0 0 1 ${c + r * Math.cos(a1)} ${c + r * Math.sin(a1)} Z`;
+  };
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} class="tv-cheese" role="img" aria-label={`${KIND_INFO[kind].name}: ${n} de ${CHEESE}`}>
+      {Array.from({ length: CHEESE }, (_, i) => <path d={wedge(i)} fill={i < n ? KIND_INFO[kind].color : 'var(--card2)'} stroke="var(--bg)" stroke-width={size > 40 ? 2 : 1} />)}
+    </svg>
+  );
+}
+
+function Pos({ i }: { i: number }) {
+  return <span class="tv-pos">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>;
+}
+
+// ───────────────────────── Main page ─────────────────────────
+function Main() {
+  const st = useTvState();
+  const days = useHistory();
+  const { data, meId } = useStore();
+  const season = useMemo(() => (days ? seasons(days) : null), [days]);
+  const [today, setToday] = useState<{ items: TvReveal[]; plays: TvPlay[] } | null>(null);
+  useEffect(() => {
+    if (!st?.finished) { setToday(null); return; }
+    Promise.all([api.tvItems(st.day), api.tvResults(st.day)]).then(([items, plays]) => setToday({ items, plays })).catch(() => {});
+  }, [st?.day, st?.finished]);
+
+  const members = data.members.filter((m) => m.active);
+  const standings = season ? members.map((m) => ({ m, c: season.cheeses[m.id] ?? { coneixement: 0, sensorial: 0 }, w: season.wins[m.id] ?? 0 }))
+    .sort((a, b) => (b.c.coneixement + b.c.sensorial) - (a.c.coneixement + a.c.sensorial) || b.w - a.w || a.m.sort_order - b.m.sort_order) : [];
+  const mine = season?.cheeses[meId ?? ''] ?? { coneixement: 0, sensorial: 0 };
+  const todayBoard = today ? rankBoard(st!.kind, boardFromPlays(today.items, today.plays)) : null;
+  const leaders = today && st ? winners(st.kind, todayBoard!) : [];
+
+  return (
+    <div class="page">
+      <Header title="Formatgets" back="" />
+      <TodayCard st={st} />
+      {api.demo && <DemoTools />}
+
+      <section class="card stack">
+        <div class="row small-gap"><h3 class="grow">Els teus formatgets</h3>{season && <span class="muted small">Temporada {season.season}</span>}</div>
+        <div class="row tv-mine">
+          <div class="stack tight center-text"><Cheese n={mine.coneixement} kind="coneixement" size={92} /><span class="small">{KIND_INFO.coneixement.emoji} {mine.coneixement}/{CHEESE}</span></div>
+          <div class="stack tight center-text"><Cheese n={mine.sensorial} kind="sensorial" size={92} /><span class="small">{KIND_INFO.sensorial.emoji} {mine.sensorial}/{CHEESE}</span></div>
+        </div>
+        <p class="muted small" style={{ margin: 0 }}>Guanya el repte del dia per endur-te un tros del formatge d'aquella categoria. Qui completi els dos, guanya la temporada.</p>
+      </section>
+
+      {st && (
+        <section class="stack">
+          <h3 class="section-title">Avui</h3>
+          {!st.finished ? (
+            <div class="card small muted">{st.players === 0 ? 'Encara no ha jugat ningú. Sigues el primer!' : `${st.players} ja ${st.players === 1 ? 'ha' : 'han'} jugat. Juga per veure què han fet 👀`}</div>
+          ) : !todayBoard ? <p class="muted">Carregant…</p> : (
+            <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
+              {todayBoard.map((r, i) => (
+                <div class={'row small-gap' + (r.member_id === meId ? ' tv-me' : '')}>
+                  <Pos i={i} /><Avatar m={memberById(r.member_id)} size={30} />
+                  <span class="grow">{memberById(r.member_id)?.nickname ?? '?'}{leaders.includes(r.member_id) && ' 🧀'}</span>
+                  <span class="small">{r.answered < st.rounds ? <span class="muted">({r.answered}/{st.rounds}) </span> : null}{fmtScore(st.kind, r, st.rounds)}</span>
+                </div>
+              ))}
+              <span class="muted small">Provisional fins a mitjanit · toca per veure-ho tot ›</span>
+            </a>
+          )}
+        </section>
+      )}
+
+      <section class="stack">
+        <h3 class="section-title">Classificació de la temporada</h3>
+        {!season ? <p class="muted">Carregant…</p> : (
+          <div class="card stack tight">
+            {standings.map(({ m, c, w }, i) => (
+              <a class={'row small-gap' + (m.id === meId ? ' tv-me' : '')} href={href('formatgets/p/' + m.id)}>
+                <span class="tv-pos">{i + 1}</span><Avatar m={m} size={32} />
+                <span class="grow">{m.nickname}<span class="muted small"> · {w} {w === 1 ? 'victòria' : 'victòries'}</span></span>
+                <Cheese n={c.coneixement} kind="coneixement" size={26} /><Cheese n={c.sensorial} kind="sensorial" size={26} />
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {season && season.champions.length > 0 && (
+        <section class="stack">
+          <h3 class="section-title">🏆 Campions</h3>
+          <div class="card stack tight">
+            {[...season.champions].reverse().map((c) => (
+              <div class="row small-gap">
+                <span class="small muted">T{c.season}</span>
+                {c.members.map((id) => <Avatar m={memberById(id)} size={30} />)}
+                <span class="grow">{c.members.map((id) => memberById(id)?.nickname ?? '?').join(' i ')}</span>
+                <span class="muted small">{fmtDate(c.day)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section class="stack">
+        <h3 class="section-title">Dies anteriors</h3>
+        {!days ? <p class="muted">Carregant…</p> : days.length === 0 ? <p class="muted small">Demà aquí veuràs el resultat d'avui.</p> : days.slice(0, 21).map((d) => {
+          const w = season?.dayWinners[d.day] ?? [];
+          return (
+            <a class="card row small-gap" href={href('formatgets/d/' + d.day)}>
+              <span class="emoji">{d.game ? GAME_INFO[d.game].emoji : KIND_INFO[d.kind].emoji}</span>
+              <div class="grow stack tight" style={{ gap: 0 }}>
+                <strong class="small">{d.game ? GAME_INFO[d.game].name : KIND_INFO[d.kind].name}</strong>
+                <span class="muted small">{fmtDate(d.day)} · {d.board.length} {d.board.length === 1 ? 'jugador' : 'jugadors'}</span>
+              </div>
+              {w.length === 0 ? <span class="muted small">Ningú 🦗</span> : <span class="row small-gap">{w.map((id) => <Avatar m={memberById(id)} size={30} />)}<span>🧀</span></span>}
+            </a>
+          );
+        })}
+      </section>
+
+      <section class="stack">
+        <h3 class="section-title">Entrena (no puntua)</h3>
+        <div class="tv-train">
+          {GAMES.map((g) => <a class="card center-text" href={href('formatgets/entrena/' + g)}><span class="emoji">{GAME_INFO[g].emoji}</span><span class="small">{GAME_INFO[g].name}</span></a>)}
+        </div>
+      </section>
+
+      <details class="card">
+        <summary><b>Com funciona</b></summary>
+        <ul class="small tv-rules">
+          <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Coneixement</b> i {KIND_INFO.sensorial.emoji} <b>Capacitat sensorial</b>.</li>
+          <li><b>Coneixement</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
+          <li><b>Capacitat sensorial</b>: 3 rondes d'un minijoc ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada ronda puntua de 0 a 100 segons com t'hi has acostat. Guanya qui sumi més punts.</li>
+          <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
+          <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
+          <li>Un cop comences una pregunta, el temps corre encara que tanquis l'app. Les respostes dels altres les veus quan acabes.</li>
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+function TodayCard({ st }: { st: TvState | null }) {
+  if (!st) return <div class="card"><p class="muted">Carregant…</p></div>;
+  const info = KIND_INFO[st.kind];
+  const done = st.mine.filter((m) => m.answered).length;
+  const score = st.mine.reduce((a, m) => a + (m.score ?? 0), 0);
+  const ms = st.mine.reduce((a, m) => a + (m.ms ?? 0), 0);
+  return (
+    <a class={'card stack tv-today ' + st.kind + (st.finished ? ' done' : '')} href={href(st.finished ? 'formatgets/d/' + st.day : 'formatgets/jugar')}>
+      <div class="row small-gap">
+        <span class="emoji">{st.game ? GAME_INFO[st.game].emoji : info.emoji}</span>
+        <div class="grow">
+          <span class="small muted">Repte d'avui · {info.name}</span>
+          <h2>{st.game ? GAME_INFO[st.game].name : '4 preguntes contra rellotge'}</h2>
+        </div>
+      </div>
+      {st.finished ? (
+        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : `${Math.round(score)} punts`} · veure resultats ›</span>
+      ) : (
+        <span class="btn primary block">{done > 0 || st.mine.length > 0 ? `Continuar (${done}/${st.rounds})` : 'Jugar'}</span>
+      )}
+    </a>
+  );
+}
+
+function DemoTools() {
+  const set = async (kind: TvKind, game: TvGame | null) => {
+    await (api as any).tvDemoForce(kind, game);
+    await loadState();
+    toast('Repte d\'avui canviat (només demo)');
+  };
+  return (
+    <details class="card small">
+      <summary>🧪 Demo: canviar el repte d'avui</summary>
+      <div class="row wrap small-gap" style={{ marginTop: '.6rem' }}>
+        <button class="btn small" onClick={() => set('coneixement', null)}>{KIND_INFO.coneixement.emoji} Coneixement</button>
+        {GAMES.map((g) => <button class="btn small" onClick={() => set('sensorial', g)}>{GAME_INFO[g].emoji} {GAME_INFO[g].name}</button>)}
+      </div>
+    </details>
+  );
+}
+
+// ───────────────────────── Play ─────────────────────────
+function ResultCard({ kind, r, onNext, last }: { kind: TvKind; r: TvAnswer; onNext: () => void; last: boolean }) {
+  return (
+    <div class={'card stack tv-result ' + (kind === 'coneixement' ? (r.correct ? 'good' : 'bad') : r.score >= 80 ? 'good' : r.score >= 40 ? 'meh' : 'bad')}>
+      {kind === 'coneixement' ? (
+        <div class="row small-gap">
+          <span class="big">{r.correct ? '✅' : r.timeout ? '⏰' : '❌'}</span>
+          <div class="grow">
+            <b>{r.correct ? 'Correcte!' : r.timeout ? 'Temps esgotat' : 'Malament'}</b>
+            <div class="small">{r.correct ? `En ${fmtMs(r.ms)}` : <>Era: <b>{r.expected}</b></>}</div>
+          </div>
+        </div>
+      ) : (
+        <div class="row small-gap">
+          <span class="tv-score">{Math.round(r.score)}</span>
+          <div class="grow"><b>{r.score >= 95 ? 'Perfecte! 🎯' : r.score >= 80 ? 'Molt bé!' : r.score >= 50 ? 'No està malament' : r.score >= 20 ? 'Uf…' : 'Desastre 💀'}</b><div class="small">{r.expected}</div></div>
+        </div>
+      )}
+      <button class="btn primary block" onClick={onNext}>{last ? 'Veure resultats' : 'Següent ›'}</button>
+    </div>
+  );
+}
+
+function Play() {
+  const st = useTvState();
+  const [cur, setCur] = useState<TvItem | null>(null);
+  const [res, setRes] = useState<{ answer: unknown; r: TvAnswer } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!st) return <div class="page"><Header title="Formatgets" back="formatgets" /><p class="muted">Carregant…</p></div>;
+  const done = st.mine.filter((m) => m.answered).length;
+  const idx = cur ? cur.idx : done;
+  const info = KIND_INFO[st.kind];
+  const started = st.mine.some((m) => m.idx === idx && !m.answered);
+
+  const start = async () => {
+    setBusy(true);
+    try { setCur(await api.tvStart(idx)); setRes(null); } catch (e) { toast(humanError(e), 'err'); await loadState(); }
+    setBusy(false);
+  };
+  const submit = async (answer: unknown) => {
+    if (!cur || res) return;
+    setBusy(true);
+    try { const r = await api.tvAnswer(cur.idx, answer); setRes({ answer, r }); } catch (e) { toast(humanError(e), 'err'); }
+    await loadState();
+    setBusy(false);
+  };
+  const next = () => {
+    const last = cur!.idx + 1 >= st.rounds;
+    setCur(null); setRes(null);
+    if (last) { loadHistory(); go('formatgets/d/' + st.day); }
+  };
+
+  const title = st.game ? GAME_INFO[st.game].name : info.name;
+  return (
+    <div class="page">
+      <Header title={`${st.game ? GAME_INFO[st.game].emoji : info.emoji} ${title}`} back="formatgets" />
+      <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i < done ? 'on' : i === idx ? 'cur' : ''} />)}</div>
+
+      {!cur && st.finished && (
+        <Empty emoji="✅" text="Ja has jugat el repte d'avui.">
+          <a class="btn primary" href={href('formatgets/d/' + st.day)}>Veure resultats</a>
+        </Empty>
+      )}
+
+      {!cur && !st.finished && (
+        <div class="card stack center-text tv-intro">
+          <span class="small muted">{st.kind === 'coneixement' ? 'Pregunta' : 'Ronda'} {idx + 1} de {st.rounds}</span>
+          {st.game ? (
+            <>
+              <span class="big">{GAME_INFO[st.game].emoji}</span>
+              <p style={{ margin: 0 }}>{GAME_INFO[st.game].how}</p>
+            </>
+          ) : (
+            <>
+              <span class="big">⏱️</span>
+              <p style={{ margin: 0 }}>Quan toquis el botó sortirà la pregunta i començarà el compte enrere. Respon ràpid: si hi ha empat d'encerts, guanya qui trigui menys.</p>
+            </>
+          )}
+          {started && <p class="small muted" style={{ margin: 0 }}>⚠️ Aquesta ronda ja l'havies començada: el temps ha seguit corrent.</p>}
+          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'Continuar' : 'Comença'}</button>
+        </div>
+      )}
+
+      {cur && (cur.kind === 'coneixement' ? (
+        <Quiz key={cur.idx} item={cur.data as KnowItem} elapsedMs={cur.elapsed_ms} onSubmit={submit} busy={busy}
+          result={res ? { answer: res.answer, correct: res.r.correct, expected: res.r.expected } : null} />
+      ) : (
+        <Game key={cur.idx} game={(cur.data as any).game} params={(cur.data as any).params} resumed={cur.resumed}
+          onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
+      ))}
+      {cur && res && <ResultCard kind={cur.kind} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} />}
+    </div>
+  );
+}
+
+// ───────────────────────── Day ─────────────────────────
+function Day({ day }: { day: string }) {
+  const { meId } = useStore();
+  const st = useTvState();
+  const days = useHistory();
+  const [items, setItems] = useState<TvReveal[] | null>(null);
+  const [plays, setPlays] = useState<TvPlay[] | null>(null);
+  useEffect(() => {
+    api.tvItems(day).then(setItems).catch(() => setItems([]));
+    api.tvResults(day).then(setPlays).catch(() => setPlays([]));
+  }, [day, st?.finished]);
+  const isToday = st?.day === day;
+  const season = useMemo(() => (days ? seasons(days) : null), [days]);
+
+  if (!items || !plays) return <div class="page"><Header title={fmtDate(day)} back="formatgets" /><p class="muted">Carregant…</p></div>;
+  if (items.length === 0) return (
+    <div class="page"><Header title={fmtDate(day)} back="formatgets" />
+      {isToday ? <Empty emoji="🙈" text="Juga primer el repte d'avui per veure què han fet els altres."><a class="btn primary" href={href('formatgets/jugar')}>Jugar</a></Empty>
+        : <Empty emoji="🤷" text="Aquest dia no hi va haver repte." />}
+    </div>
+  );
+  const kind = kindOf(items);
+  const game = kind === 'sensorial' ? ((items[0].data as any).game as TvGame) : null;
+  const board = rankBoard(kind, boardFromPlays(items, plays));
+  const w = isToday ? winners(kind, board) : season?.dayWinners[day] ?? winners(kind, board);
+  const ids = board.map((r) => r.member_id);
+  const playOf = (m: string, i: number) => plays.find((p) => p.member_id === m && p.idx === i);
+
+  return (
+    <div class="page">
+      <Header title={fmtDate(day)} back="formatgets" />
+      <div class="card row small-gap">
+        <span class="emoji">{game ? GAME_INFO[game].emoji : KIND_INFO[kind].emoji}</span>
+        <div class="grow"><b>{game ? GAME_INFO[game].name : KIND_INFO[kind].name}</b><div class="small muted">{isToday ? 'Avui · provisional fins a mitjanit' : 'Dia tancat'}</div></div>
+        <Cheese n={1} kind={kind} size={34} />
+      </div>
+
+      <section class="stack">
+        <h3 class="section-title">Classificació</h3>
+        {board.length === 0 ? <p class="muted small">Ningú va jugar 🦗</p> : (
+          <div class="card stack tight">
+            {board.map((r, i) => (
+              <a class={'row small-gap' + (r.member_id === meId ? ' tv-me' : '')} href={href('formatgets/p/' + r.member_id)}>
+                <Pos i={i} /><Avatar m={memberById(r.member_id)} size={32} />
+                <span class="grow">{memberById(r.member_id)?.nickname ?? '?'}{w.includes(r.member_id) && <> 🧀{isToday && <span class="muted small"> (de moment)</span>}</>}</span>
+                <span class="small">{r.answered < items.length && <span class="muted">({r.answered}/{items.length}) </span>}{fmtScore(kind, r, items.length)}</span>
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section class="stack">
+        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : 'Rondes'}</h3>
+        {items.map((it) => {
+          const d = it.data as any;
+          return (
+            <div class="card stack tight">
+              {kind === 'coneixement' ? (
+                <>
+                  <span class="tag" style={{ alignSelf: 'flex-start' }}>{CAT_INFO[d.cat as keyof typeof CAT_INFO].emoji} {CAT_INFO[d.cat as keyof typeof CAT_INFO].name}</span>
+                  <b>{d.q}</b>
+                  {d.flag && <img class="tv-flag small" src={`https://flagcdn.com/w160/${d.flag}.png`} alt="Bandera" />}
+                  <span class="small">Resposta: <b class="tv-ok">{it.expected}</b></span>
+                </>
+              ) : <b class="small">Ronda {it.idx + 1}{roundLabel(game!, d.params)}</b>}
+              <div class="stack tight tv-answers">
+                {ids.map((m) => {
+                  const p = playOf(m, it.idx);
+                  const ans = !p?.answered ? '—' : kind === 'coneixement'
+                    ? (d.input === 'choice' ? (p.answer === null ? '⏰' : d.options[Number(p.answer)] ?? '?') : String(p.answer ?? '⏰'))
+                    : `${Math.round(p.score ?? 0)}`;
+                  return (
+                    <div class="row small-gap">
+                      <Avatar m={memberById(m)} size={22} />
+                      <span class="grow small">{kind === 'coneixement' ? <>{p?.correct ? '✅' : '❌'} {ans}</> : memberById(m)?.nickname}</span>
+                      <span class="small muted">{kind === 'coneixement' ? (p?.ms != null ? fmtMs(p.ms) : '') : <b class="tv-pts">{ans}</b>}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
+function roundLabel(game: TvGame, p: any): string {
+  if (game === 'ovelles') return ` · ${p.n} ovelles`;
+  if (game === 'tempo') return ` · ${p.bpm} bpm`;
+  if (game === 'angle') return ` · ${p.target}°`;
+  if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}`;
+  return '';
+}
+
+// ───────────────────────── Person ─────────────────────────
+function Person({ id }: { id: string }) {
+  const days = useHistory();
+  const m = memberById(id);
+  const season = useMemo(() => (days ? seasons(days) : null), [days]);
+  if (!m) return <div class="page"><Header title="Formatgets" back="formatgets" /><p class="muted">Aquest membre no existeix.</p></div>;
+  const mine = (days ?? []).map((d) => {
+    const b = rankBoard(d.kind, d.board);
+    const i = b.findIndex((r) => r.member_id === id);
+    return i < 0 ? null : { d, row: b[i], pos: i, of: b.length, won: season?.dayWinners[d.day]?.includes(id) ?? false };
+  }).filter(Boolean) as { d: TvDay; row: BoardRow; pos: number; of: number; won: boolean }[];
+  const c = season?.cheeses[id] ?? { coneixement: 0, sensorial: 0 };
+  const know = mine.filter((x) => x.d.kind === 'coneixement');
+  const sens = mine.filter((x) => x.d.kind === 'sensorial');
+  const pct = know.length ? Math.round((100 * know.reduce((a, x) => a + x.row.score, 0)) / know.reduce((a, x) => a + 4, 0)) : null;
+  const avg = sens.length ? Math.round(sens.reduce((a, x) => a + x.row.score, 0) / sens.length / 3) : null;
+  const titles = season?.champions.filter((ch) => ch.members.includes(id)).length ?? 0;
+  return (
+    <div class="page">
+      <Header title={m.nickname} back="formatgets" />
+      <div class="card row gap">
+        <Avatar m={m} size={72} />
+        <div class="grow row tv-mine">
+          <div class="stack tight center-text"><Cheese n={c.coneixement} kind="coneixement" size={60} /><span class="small">{c.coneixement}/{CHEESE}</span></div>
+          <div class="stack tight center-text"><Cheese n={c.sensorial} kind="sensorial" size={60} /><span class="small">{c.sensorial}/{CHEESE}</span></div>
+        </div>
+      </div>
+      <div class="card stats tv-stats">
+        <div><b>{mine.length}</b><span>dies jugats</span></div>
+        <div><b>{season?.wins[id] ?? 0}</b><span>dies guanyats</span></div>
+        <div><b>{titles}</b><span>temporades 🏆</span></div>
+        <div><b>{pct === null ? '—' : pct + '%'}</b><span>{KIND_INFO.coneixement.emoji} encerts</span></div>
+        <div><b>{avg === null ? '—' : avg}</b><span>{KIND_INFO.sensorial.emoji} punts/ronda</span></div>
+      </div>
+      <h3 class="section-title">Historial</h3>
+      {!days ? <p class="muted">Carregant…</p> : mine.length === 0 ? <Empty emoji="🧀" text="Encara no ha jugat cap dia tancat." /> : mine.slice(0, 60).map((x) => (
+        <a class="card row small-gap" href={href('formatgets/d/' + x.d.day)}>
+          <span class="emoji">{x.d.game ? GAME_INFO[x.d.game].emoji : KIND_INFO[x.d.kind].emoji}</span>
+          <div class="grow stack tight" style={{ gap: 0 }}>
+            <span class="small"><b>{x.pos + 1}è de {x.of}</b>{x.won && ' 🧀'}</span>
+            <span class="muted small">{fmtDate(x.d.day)}</span>
+          </div>
+          <span class="small">{fmtScore(x.d.kind, x.row, x.d.kind === 'coneixement' ? 4 : 3)}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+// ───────────────────────── Practice ─────────────────────────
+function Train({ game }: { game?: string }) {
+  const g = GAMES.includes(game as TvGame) ? (game as TvGame) : null;
+  const [n, setN] = useState(0);
+  const params = useMemo<SensParams | null>(() => (g ? genSensorial(g, Math.random) : null), [g, n]);
+  const [res, setRes] = useState<{ answer: unknown; score: number; expected: string } | null>(null);
+  if (!g || !params) return (
+    <div class="page">
+      <Header title="Entrena" back="formatgets" />
+      <div class="tv-train">{GAMES.map((x) => <a class="card center-text" href={href('formatgets/entrena/' + x)}><span class="emoji">{GAME_INFO[x].emoji}</span><span class="small">{GAME_INFO[x].name}</span></a>)}</div>
+    </div>
+  );
+  return (
+    <div class="page">
+      <Header title={`${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`} back="formatgets" />
+      <p class="muted small" style={{ margin: 0 }}>{GAME_INFO[g].how} <b>Entrenament: no puntua.</b></p>
+      <Game key={n} game={g} params={params} resumed={false} busy={false} result={res}
+        onSubmit={(a) => { const r = scoreSensorial(g, params, a); setRes({ answer: a, score: r.score, expected: r.expected }); }} />
+      {res && (
+        <div class={'card stack tv-result ' + (res.score >= 80 ? 'good' : res.score >= 40 ? 'meh' : 'bad')}>
+          <div class="row small-gap"><span class="tv-score">{res.score}</span><div class="grow small">{res.expected}</div></div>
+          <button class="btn primary block" onClick={() => { setRes(null); setN(n + 1); }}>Una altra</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Page({ path }: { path: string[] }) {
+  const [p, id] = path;
+  if (p === 'jugar') return <Play />;
+  if (p === 'd' && id) return <Day day={id} key={id} />;
+  if (p === 'p' && id) return <Person id={id} key={id} />;
+  if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
+  return <Main />;
+}
+
+export const formatgets: ModuleDef = {
+  id: 'formatgets',
+  title: 'Formatgets',
+  emoji: '🧀',
+  description: 'Repte diari de coneixement i de sentits. Qui completarà els dos formatges?',
+  Page,
+  useBadge: () => {
+    const st = useTvState();
+    return st && !st.finished ? (st.mine.length ? 'A mitges' : 'Per jugar') : null;
+  },
+};

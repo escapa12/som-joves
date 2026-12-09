@@ -17,4 +17,6 @@ export interface ModuleDef {
   Page: ComponentType<{ path: string[] }>;
   /** Optional small badge on the home card (e.g. "2 per jugar"). */
   useBadge?: () => string | null;
+  /** Not listed on the home screen (still reachable by URL / its own shortcut). */
+  hideOnHome?: boolean;
 }

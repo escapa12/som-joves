@@ -2,15 +2,14 @@
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
-import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame } from './types';
+import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData } from './types';
+import { checkKnow, dayGame, dayKind, dayRounds, genChoice, genGeo, genMath, genSensorial, GAMES, KNOW_CATS, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvGame, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
   me: string | null;
   pins: Record<string, string>;
   audit: AuditEntry[];
   tiers: { id: string; placements: any; candidates: string[]; created_at: string; creator_id: string; real_index: number }[];
-  nm?: { id: string; items: NmMatch['items']; created_at: string; creator_id: string; answers: number[] }[];
-  nmPlays?: { match_id: string; member_id: string; answers: number[]; lost_at: number | null; finished: boolean }[];
   fs?: FsVote[];
   eqQueue?: { id: string; author_id: string; question: string; options: string[]; created_at: string; used_on: string | null }[];
   eqDays?: { day: string; question: string; options: string[]; author_id: string | null; bank_id: number | null }[];
@@ -21,6 +20,10 @@ interface DemoState extends AppData {
   tdDays?: { day: string; category: string; author_id: string | null; bank_id: number | null }[];
   tdVotes?: { day: string; voter_id: string; target_id: string; tier: Tier }[];
   tdComments?: (TierComment & { day: string })[];
+  eqComments?: (TierComment & { day: string })[];
+  tvDays?: { day: string; kind: TvKind; game: TvGame | null; items: { data: TvData; secret: KnowSecret | null }[] }[];
+  tvPlays?: { day: string; idx: number; member_id: string; started: number; answered: number | null; answer: unknown; correct: boolean | null; score: number | null; ms: number | null }[];
+  tvForce?: { day: string; kind: TvKind; game: TvGame | null } | null;
   guesses: { game_id: string; member_id: string; category_index: number; creator_guess_id: string | null; correct_category: boolean; correct_creator: boolean }[];
 }
 
@@ -65,6 +68,14 @@ function seed(): DemoState {
     ],
     adjustments: [{ id: uid(), member_id: 'm4', points: -2, reason: 'Va arribar 1h tard', date: today(3), created_by: 'm0', created_at: new Date().toISOString() }],
   };
+}
+
+/** Demo rivals: a plausible right or wrong answer for a knowledge item. */
+function fakeAnswer(it: { data: TvData; secret: KnowSecret | null }, ok: boolean): unknown {
+  const d = it.data as KnowItem, sec = it.secret as any;
+  if (d.input === 'choice') return ok ? sec.answer : (sec.answer + 1 + Math.floor(Math.random() * 3)) % 4;
+  if (d.input === 'number') return String(ok ? sec.answer : sec.answer + (Math.random() < 0.5 ? -10 : 10));
+  return ok ? sec.show : pick(Math.random, ['Bèlgica', 'Viena', 'Xile', 'Oslo']);
 }
 
 export class DemoApi implements Api {
@@ -219,50 +230,6 @@ export class DemoApi implements Api {
   }
 
 
-  private get nm() { return (this.s.nm ??= []); }
-  private get nmPlays() { return (this.s.nmPlays ??= []); }
-  async nmMatches(): Promise<NmMatch[]> {
-    return this.nm.map((m) => {
-      const p = this.nmPlays.find((x) => x.match_id === m.id && x.member_id === this.s.me);
-      const see = m.creator_id === this.s.me || !!p?.finished;
-      const fin = this.nmPlays.filter((x) => x.match_id === m.id && x.finished);
-      return { id: m.id, items: m.items, created_at: m.created_at, is_creator: m.creator_id === this.s.me,
-        creator_id: m.creator_id, my_answers: p?.answers ?? null, my_finished: !!p?.finished, my_lost_at: p?.lost_at ?? null,
-        creator_answers: see ? m.answers : null, players: fin.length, winners: fin.filter((x) => x.lost_at === null).length };
-    }).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }
-  async nmCreate(items: NmMatch['items'], answers: number[]) {
-    this.need(answers.length === items.length, 'respostes_incompletes');
-    const id = uid(); this.nm.push({ id, items, answers, creator_id: this.s.me!, created_at: new Date().toISOString() }); this.save(); return id;
-  }
-  async nmAnswer(matchId: string, q: number, option: number) {
-    const m = this.nm.find((x) => x.id === matchId); this.need(!!m, 'joc_desconegut');
-    this.need(m!.creator_id !== this.s.me, 'ets_el_creador');
-    let p = this.nmPlays.find((x) => x.match_id === matchId && x.member_id === this.s.me);
-    if (!p) { p = { match_id: matchId, member_id: this.s.me!, answers: [], lost_at: null, finished: false }; this.nmPlays.push(p); }
-    this.need(!p.finished, 'ja_has_votat'); this.need(q === p.answers.length, 'ordre_incorrecte');
-    const same = m!.answers[q] === option, last = q + 1 === m!.answers.length;
-    p.answers.push(option); if (same) p.lost_at = q; p.finished = same || last; this.save();
-    return { same, creator_option: m!.answers[q], done: p.finished, won: !same && last };
-  }
-  async nmResults(matchId: string) {
-    const m = this.nm.find((x) => x.id === matchId)!;
-    const me = this.nmPlays.find((x) => x.match_id === matchId && x.member_id === this.s.me);
-    if (!(m.creator_id === this.s.me || me?.finished)) return [];
-    return this.nmPlays.filter((x) => x.match_id === matchId && x.finished);
-  }
-  async nmLeaderboard() {
-    return this.s.members.filter((m) => m.active).map((m) => {
-      const pl = this.nmPlays.filter((x) => x.member_id === m.id && x.finished);
-      const wins = pl.filter((x) => x.lost_at === null).length;
-      const trapped = this.nmPlays.filter((x) => x.finished && x.lost_at !== null && this.nm.find((n) => n.id === x.match_id)?.creator_id === m.id).length;
-      return { member_id: m.id, points: wins * 3 + trapped, wins, played: pl.length, trapped };
-    });
-  }
-  async nmDelete(matchId: string) {
-    const m = this.nm.find((x) => x.id === matchId)!; this.need(this.isAdmin() || m.creator_id === this.s.me);
-    this.s.nm = this.nm.filter((x) => x.id !== matchId); this.s.nmPlays = this.nmPlays.filter((x) => x.match_id !== matchId); this.save();
-  }
 
   private get fs() { return (this.s.fs ??= []); }
   async fsRanking(from: string | null) {
@@ -347,6 +314,22 @@ export class DemoApi implements Api {
       && new Set(o.map((x) => x.toLowerCase())).size === 4, 'pregunta_invalida');
     this.need(this.eqQ.filter((x) => x.author_id === this.s.me && !x.used_on).length < 10, 'massa_preguntes');
     const id = uid(); this.eqQ.push({ id, author_id: this.s.me!, question: q, options: o, created_at: new Date().toISOString(), used_on: null }); this.save(); return id;
+  }
+  private get eqC() { return (this.s.eqComments ??= []); }
+  private eqCan(day: string) { return this.eqD.some((d) => d.day === day) && (day < this.madrid() || this.eqV.some((v) => v.day === day && v.member_id === this.s.me)); }
+  async eqComments(day: string) {
+    if (!this.eqCan(day)) return [];
+    return this.eqC.filter((c) => c.day === day).map(({ day: _, ...c }) => c);
+  }
+  async eqCommentCount(day: string) { return this.eqC.filter((c) => c.day === day).length; }
+  async eqCommentAdd(day: string, body: string) {
+    this.need(!!this.s.me, 'no_membre'); this.need(this.eqCan(day), 'respon_primer');
+    const b = body.trim(); this.need(b.length >= 1 && b.length <= 500, 'comentari_invalid');
+    const id = uid(); this.eqC.push({ id, day, member_id: this.s.me!, body: b, created_at: new Date().toISOString() }); this.save(); return id;
+  }
+  async eqCommentDelete(id: string) {
+    const c = this.eqC.find((x) => x.id === id); this.need(!!c && (c.member_id === this.s.me || this.isAdmin()));
+    this.s.eqComments = this.eqC.filter((x) => x.id !== id); this.save();
   }
   async eqDelete(id: string) {
     const q = this.eqQ.find((x) => x.id === id && !x.used_on);
@@ -449,5 +432,130 @@ export class DemoApi implements Api {
   async tdCommentDelete(id: string) {
     const c = this.tdC.find((x) => x.id === id); this.need(!!c && (c.member_id === this.s.me || this.isAdmin()));
     this.s.tdComments = this.tdC.filter((x) => x.id !== id); this.save();
+  }
+
+  // ── formatgets ──
+  private get tvD() { return (this.s.tvDays ??= []); }
+  private get tvP() { return (this.s.tvPlays ??= []); }
+  private async tvEnsure(day: string, force?: { kind: TvKind; game: TvGame | null }) {
+    let d = this.tvD.find((x) => x.day === day);
+    if (d) return d;
+    const { LEXIC, GENERAL, PLACES } = await import('../modules/formatgets/bank');
+    const r = Math.random;
+    const kind = force?.kind ?? dayKind(day), game = force ? force.game : dayGame(day);
+    const items: { data: TvData; secret: KnowSecret | null }[] = [];
+    if (kind === 'coneixement') {
+      for (const cat of KNOW_CATS) {
+        const g = cat === 'lexic' ? genChoice(r, 'lexic', pick(r, LEXIC)) : cat === 'general' ? genChoice(r, 'general', pick(r, GENERAL))
+          : cat === 'mates' ? genMath(r) : genGeo(r, pick(r, PLACES));
+        items.push({ data: g.item, secret: g.secret });
+      }
+    } else for (let i = 0; i < dayRounds(kind); i++) items.push({ data: { game: game!, params: genSensorial(game!, r) }, secret: null });
+    d = { day, kind, game, items };
+    this.tvD.push(d); this.save();
+    return d;
+  }
+  private async tvToday() {
+    const day = this.madrid(), f = this.s.tvForce;
+    await this.tvSeed(day);
+    return this.tvEnsure(day, f && f.day === day ? f : undefined);
+  }
+  /** Demo only: fake rivals so the history, seasons and today's results have something to show. */
+  private async tvSeed(today: string) {
+    if (this.tvD.length) return;
+    const others = this.s.members.filter((m) => m.active).map((m) => m.id);
+    for (let k = 26; k >= 0; k--) {
+      const day = new Date(Date.parse(today + 'T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+      const d = await this.tvEnsure(day);
+      const who = others.filter(() => Math.random() < (k === 0 ? 0.35 : 0.7)).filter((id) => k > 0 || id !== this.s.me);
+      for (const m of who) d.items.forEach((it, idx) => {
+        const know = d.kind === 'coneixement';
+        const ok = Math.random() < 0.62, ms = Math.round(2500 + Math.random() * 11000);
+        this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : null,
+          correct: know ? ok : null, score: know ? (ok ? 1 : 0) : Math.round(25 + Math.random() * 75), ms });
+      });
+    }
+    this.save();
+  }
+  private tvFinished(day: string, me = this.s.me) {
+    const d = this.tvD.find((x) => x.day === day);
+    return !!d && this.tvP.filter((p) => p.day === day && p.member_id === me && p.answered !== null).length >= d.items.length;
+  }
+  async tvState(): Promise<TvState> {
+    this.need(!!this.s.me, 'no_membre');
+    const d = await this.tvToday();
+    const mine = this.tvP.filter((p) => p.day === d.day && p.member_id === this.s.me).sort((a, b) => a.idx - b.idx)
+      .map((p) => ({ idx: p.idx, answered: p.answered !== null, score: p.score, ms: p.ms }));
+    const players = new Set(this.tvP.filter((p) => p.day === d.day).map((p) => p.member_id));
+    return { day: d.day, kind: d.kind, game: d.game, rounds: d.items.length, mine,
+      players: [...players].filter((m) => this.tvFinished(d.day, m)).length, finished: this.tvFinished(d.day) };
+  }
+  async tvStart(idx: number): Promise<TvItem> {
+    this.need(!!this.s.me, 'no_membre');
+    const d = await this.tvToday();
+    this.need(idx >= 0 && idx < d.items.length, 'ronda_invalida');
+    this.need(idx === 0 || this.tvP.some((p) => p.day === d.day && p.idx === idx - 1 && p.member_id === this.s.me && p.answered !== null), 'ordre_incorrecte');
+    let p = this.tvP.find((x) => x.day === d.day && x.idx === idx && x.member_id === this.s.me);
+    this.need(!p || p.answered === null, 'ronda_jugada');
+    const resumed = !!p;
+    if (!p) { p = { day: d.day, idx, member_id: this.s.me!, started: Date.now(), answered: null, answer: null, correct: null, score: null, ms: null }; this.tvP.push(p); this.save(); }
+    return { idx, kind: d.kind, resumed, elapsed_ms: Date.now() - p.started, data: d.items[idx].data };
+  }
+  async tvAnswer(idx: number, answer: unknown): Promise<TvAnswer> {
+    const d = await this.tvToday();
+    const p = this.tvP.find((x) => x.day === d.day && x.idx === idx && x.member_id === this.s.me);
+    this.need(!!p, 'ronda_no_comencada'); this.need(p!.answered === null, 'ronda_jugada');
+    const it = d.items[idx];
+    let ms = Date.now() - p!.started, timeout = false, correct: boolean | null = null, score: number, expected: string;
+    if (d.kind === 'coneixement') {
+      const item = it.data as KnowItem, lim = item.limit_s * 1000;
+      timeout = ms > lim + GRACE_MS;
+      const c = checkKnow(item, it.secret!, answer);
+      correct = !timeout && c.correct; score = correct ? 1 : 0; expected = c.expected; ms = Math.min(ms, lim);
+    } else {
+      const res = scoreSensorial(d.game!, (it.data as any).params, answer);
+      score = res.score; expected = res.expected;
+    }
+    Object.assign(p!, { answered: Date.now(), answer, correct, score, ms }); this.save();
+    return { score, correct, ms, timeout, expected };
+  }
+  async tvResults(day: string): Promise<TvPlay[]> {
+    if (!(day < this.madrid() || this.tvFinished(day))) return [];
+    return this.tvP.filter((p) => p.day === day).map((p) => ({ member_id: p.member_id, idx: p.idx, answered: p.answered !== null, score: p.score, ms: p.ms, correct: p.correct, answer: p.answer }));
+  }
+  async tvItems(day: string): Promise<TvReveal[]> {
+    if (!(day < this.madrid() || this.tvFinished(day))) return [];
+    const d = this.tvD.find((x) => x.day === day);
+    return (d?.items ?? []).map((it, idx) => ({ idx, data: it.data, expected: it.secret ? checkKnow(it.data as KnowItem, it.secret, null).expected : null }));
+  }
+  async tvHistory(limit: number): Promise<TvDay[]> {
+    const today = this.madrid();
+    await this.tvSeed(today);
+    return this.tvD.filter((d) => d.day < today).sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit).map((d) => {
+      const ms = [...new Set(this.tvP.filter((p) => p.day === d.day).map((p) => p.member_id))];
+      return { day: d.day, kind: d.kind, game: d.game, board: ms.map((m) => {
+        const ps = d.items.map((it, idx) => this.tvP.find((p) => p.day === d.day && p.idx === idx && p.member_id === m));
+        return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0),
+          ms: ps.reduce((a, p, idx) => a + (p?.ms ?? ((d.items[idx].data as any).limit_s ?? 0) * 1000), 0),
+          answered: ps.filter((p) => p?.answered).length };
+      }) };
+    });
+  }
+  /** Demo only: replace today's challenge with another kind/game and wipe my plays of today. */
+  async tvDemoForce(kind: TvKind, game: TvGame | null) {
+    const day = this.madrid();
+    this.s.tvForce = { day, kind, game: kind === 'sensorial' ? game ?? GAMES[0] : null };
+    this.s.tvDays = this.tvD.filter((d) => d.day !== day);
+    this.s.tvPlays = this.tvP.filter((p) => p.day !== day || p.member_id !== this.s.me);
+    await this.tvEnsure(day, this.s.tvForce);
+    // rivals' plays of today belonged to the old challenge: regenerate them for the new one
+    const d = this.tvD.find((x) => x.day === day)!;
+    const rivals = [...new Set(this.tvP.filter((p) => p.day === day).map((p) => p.member_id))];
+    this.s.tvPlays = this.tvP.filter((p) => p.day !== day);
+    for (const m of rivals) d.items.forEach((it, idx) => {
+      const ok = Math.random() < 0.6, ms = Math.round(2500 + Math.random() * 11000), know = kind === 'coneixement';
+      this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : null, correct: know ? ok : null, score: know ? (ok ? 1 : 0) : Math.round(25 + Math.random() * 75), ms });
+    });
+    this.save();
   }
 }

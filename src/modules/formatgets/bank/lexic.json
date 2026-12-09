@@ -1,0 +1,582 @@
+[
+{
+"id": 1,
+"q": "Com s'escriu correctament?",
+"a": "excepció",
+"w": [
+"excepsió",
+"exepció",
+"eccepció"
+]
+},
+{
+"id": 2,
+"q": "Com s'escriu correctament?",
+"a": "col·lecció",
+"w": [
+"colecció",
+"col.lecció",
+"coll·lecció"
+]
+},
+{
+"id": 3,
+"q": "Com s'escriu correctament?",
+"a": "subtil",
+"w": [
+"súbtil",
+"subtíl",
+"sútil"
+]
+},
+{
+"id": 4,
+"q": "Com s'escriu correctament?",
+"a": "atmosfera",
+"w": [
+"atmòsfera",
+"atmósfera",
+"athmosfera"
+]
+},
+{
+"id": 5,
+"q": "Com s'escriu correctament?",
+"a": "metamorfosi",
+"w": [
+"metamòrfosi",
+"metamórfosi",
+"metamorfossi"
+]
+},
+{
+"id": 6,
+"q": "Com s'escriu correctament?",
+"a": "elèctrode",
+"w": [
+"electrode",
+"elèctrod",
+"eléctrode"
+]
+},
+{
+"id": 7,
+"q": "Com s'escriu correctament?",
+"a": "imbècil",
+"w": [
+"imbécil",
+"inbècil",
+"imbecil"
+]
+},
+{
+"id": 8,
+"q": "Com s'escriu correctament?",
+"a": "veïnat",
+"w": [
+"veinat",
+"vehinat",
+"veïnnat"
+]
+},
+{
+"id": 9,
+"q": "Com s'escriu correctament?",
+"a": "agraïment",
+"w": [
+"agrahiment",
+"agraiment",
+"agraïmen"
+]
+},
+{
+"id": 10,
+"q": "Com s'escriu correctament?",
+"a": "contrasenya",
+"w": [
+"contrassenya",
+"contraseña",
+"contrasenia"
+]
+},
+{
+"id": 11,
+"q": "Com s'escriu correctament?",
+"a": "il·lusió",
+"w": [
+"ilusió",
+"il·lussió",
+"il.lusió"
+]
+},
+{
+"id": 12,
+"q": "Com s'escriu correctament?",
+"a": "cirurgia",
+"w": [
+"cirurgía",
+"cirúrgia",
+"círurgia"
+]
+},
+{
+"id": 13,
+"q": "Com s'escriu correctament?",
+"a": "fluorescent",
+"w": [
+"fluoressent",
+"florescent",
+"fluorecent"
+]
+},
+{
+"id": 14,
+"q": "Com s'escriu correctament el número 35?",
+"a": "trenta-cinc",
+"w": [
+"trentaicinc",
+"trenta i cinc",
+"trenta-i-cinc"
+]
+},
+{
+"id": 15,
+"q": "Com s'escriu correctament el número 600?",
+"a": "sis-cents",
+"w": [
+"siscents",
+"sis cents",
+"sis-centes"
+]
+},
+{
+"id": 16,
+"q": "Com s'escriu correctament?",
+"a": "dissabte",
+"w": [
+"disabte",
+"dissapte",
+"disapte"
+]
+},
+{
+"id": 17,
+"q": "Com s'escriu correctament?",
+"a": "objecció",
+"w": [
+"objecsió",
+"objeció",
+"obgecció"
+]
+},
+{
+"id": 18,
+"q": "Com s'escriu correctament?",
+"a": "període",
+"w": [
+"periode",
+"periòde",
+"pèriode"
+]
+},
+{
+"id": 19,
+"q": "Com s'escriu correctament?",
+"a": "ambició",
+"w": [
+"ambissió",
+"anbició",
+"ambicció"
+]
+},
+{
+"id": 20,
+"q": "Segons la normativa del 2016, quina d'aquestes paraules ja NO porta accent diacrític?",
+"a": "dona (del verb donar)",
+"w": [
+"té (del verb tenir)",
+"més (quantitat)",
+"sóc (del verb ser)"
+]
+},
+{
+"id": 21,
+"q": "Completa: «Ells ___ demà a sopar» (verb venir)",
+"a": "vénen",
+"w": [
+"venen",
+"vènen",
+"vinen"
+]
+},
+{
+"id": 22,
+"q": "Quina frase és correcta?",
+"a": "Hi ha molts cotxes",
+"w": [
+"Hi han molts cotxes",
+"N'hi han molts cotxes",
+"Han-hi molts cotxes"
+]
+},
+{
+"id": 23,
+"q": "Quina frase és correcta?",
+"a": "Ho dic perquè vinguis",
+"w": [
+"Ho dic per a que vinguis",
+"Ho dic per què vinguis",
+"Ho dic per a què vinguis"
+]
+},
+{
+"id": 24,
+"q": "Quina frase és correcta?",
+"a": "Ens veiem al bar",
+"w": [
+"Ens veiem en el bar",
+"Ens veiem amb el bar",
+"Ens veiem en bar"
+]
+},
+{
+"id": 25,
+"q": "Com es diu en català «Tengo que irme»?",
+"a": "He de marxar",
+"w": [
+"Tinc que marxar",
+"Tinc que anar-me'n",
+"Tinc d'irme"
+]
+},
+{
+"id": 26,
+"q": "Quina és correcta?",
+"a": "Una anàlisi de sang",
+"w": [
+"Un anàlisi de sang",
+"Un anàlisis de sang",
+"Una anàlisis de sang"
+]
+},
+{
+"id": 27,
+"q": "Quina és correcta?",
+"a": "Una olor estranya",
+"w": [
+"Un olor estrany",
+"Una olor estrany",
+"Un olor estranya"
+]
+},
+{
+"id": 28,
+"q": "Quina és correcta?",
+"a": "El costum de sempre",
+"w": [
+"La costum de sempre",
+"Les costum de sempre",
+"La costuma de sempre"
+]
+},
+{
+"id": 29,
+"q": "Quina és correcta?",
+"a": "Tinc un dubte",
+"w": [
+"Tinc una dubte",
+"Tinc un dupte",
+"Tinc una dupta"
+]
+},
+{
+"id": 30,
+"q": "Quin és el femení de «metge»?",
+"a": "metgessa",
+"w": [
+"metgesa",
+"metjessa",
+"metgina"
+]
+},
+{
+"id": 31,
+"q": "Quin és el plural de «llapis»?",
+"a": "llapis",
+"w": [
+"llapisos",
+"llapissos",
+"llapises"
+]
+},
+{
+"id": 32,
+"q": "Quin és el plural de «braç»?",
+"a": "braços",
+"w": [
+"braçs",
+"brassos",
+"braces"
+]
+},
+{
+"id": 33,
+"q": "Quin és el plural de «peix»?",
+"a": "peixos",
+"w": [
+"peixs",
+"peixes",
+"peixus"
+]
+},
+{
+"id": 34,
+"q": "Com es diu en català «bombilla»?",
+"a": "bombeta",
+"w": [
+"bombilla",
+"bombola",
+"llumí"
+]
+},
+{
+"id": 35,
+"q": "Com es diu en català «grifo»?",
+"a": "aixeta",
+"w": [
+"grifo",
+"manxa",
+"rajola"
+]
+},
+{
+"id": 36,
+"q": "Com es diu en català «enchufe»?",
+"a": "endoll",
+"w": [
+"enxufe",
+"endolla",
+"borne"
+]
+},
+{
+"id": 37,
+"q": "Com es diu en català «estropajo»?",
+"a": "fregall",
+"w": [
+"estropall",
+"espàtula",
+"fregona"
+]
+},
+{
+"id": 38,
+"q": "Com es diu en català «chupete»?",
+"a": "xumet",
+"w": [
+"xupete",
+"xupa",
+"biberó"
+]
+},
+{
+"id": 39,
+"q": "Com es diu en català «lentejas»?",
+"a": "llenties",
+"w": [
+"llentilles",
+"llentes",
+"lentejes"
+]
+},
+{
+"id": 40,
+"q": "Com es diu en català «garbanzos»?",
+"a": "cigrons",
+"w": [
+"garbanços",
+"fesols",
+"cigrots"
+]
+},
+{
+"id": 41,
+"q": "Com es diu en català «berenjena»?",
+"a": "albergínia",
+"w": [
+"berenjena",
+"albergínea",
+"alberginya"
+]
+},
+{
+"id": 42,
+"q": "Com es diu en català «calabacín»?",
+"a": "carbassó",
+"w": [
+"calabassí",
+"calabací",
+"cogombre"
+]
+},
+{
+"id": 43,
+"q": "Com es diu en català «cumpleaños»?",
+"a": "aniversari",
+"w": [
+"cumpleanys",
+"complianys",
+"santoral"
+]
+},
+{
+"id": 44,
+"q": "Com es diu en català «buzón»?",
+"a": "bústia",
+"w": [
+"buzó",
+"bussó",
+"calaix"
+]
+},
+{
+"id": 45,
+"q": "Com es diu en català «apellido»?",
+"a": "cognom",
+"w": [
+"apellit",
+"sobrenom",
+"prenom"
+]
+},
+{
+"id": 46,
+"q": "Com es diu en català «tirita»?",
+"a": "tireta",
+"w": [
+"tirita",
+"tiretta",
+"tiritet"
+]
+},
+{
+"id": 47,
+"q": "Pronominalitza: «He donat el llibre a la Maria»",
+"a": "L'hi he donat",
+"w": [
+"Li l'he donat",
+"Se l'he donat",
+"La hi he donat"
+]
+},
+{
+"id": 48,
+"q": "Pronominalitza: «Porta les claus al teu germà»",
+"a": "Porta-les-hi",
+"w": [
+"Porta-li-les",
+"Porta-se-les",
+"Porta'ls-hi"
+]
+},
+{
+"id": 49,
+"q": "Pronominalitza: «Parlarem de política»",
+"a": "En parlarem",
+"w": [
+"Hi parlarem",
+"La parlarem",
+"Ho parlarem"
+]
+},
+{
+"id": 50,
+"q": "Pronominalitza: «Penso en les vacances»",
+"a": "Hi penso",
+"w": [
+"En penso",
+"Les penso",
+"Les hi penso"
+]
+},
+{
+"id": 51,
+"q": "Pronominalitza: «Dona tres pomes al nen»",
+"a": "Dona-n'hi tres",
+"w": [
+"Dona-li'n tres",
+"Dona-les-hi tres",
+"Dona'n-li tres"
+]
+},
+{
+"id": 52,
+"q": "Pronominalitza: «Ha posat el cotxe al garatge»",
+"a": "L'hi ha posat",
+"w": [
+"Hi l'ha posat",
+"Li ha posat",
+"El hi ha posat"
+]
+},
+{
+"id": 53,
+"q": "Pronominalitza: «Va dir que vindria»",
+"a": "Ho va dir",
+"w": [
+"El va dir",
+"Li va dir",
+"En va dir"
+]
+},
+{
+"id": 54,
+"q": "Pronominalitza: «Està cansada»",
+"a": "Ho està",
+"w": [
+"L'està",
+"Hi està",
+"La està"
+]
+},
+{
+"id": 55,
+"q": "Pronominalitza: «Semblen contents»",
+"a": "Ho semblen",
+"w": [
+"Els semblen",
+"Hi semblen",
+"En semblen"
+]
+},
+{
+"id": 56,
+"q": "Pronominalitza: «Vam portar els nens a Girona»",
+"a": "Els hi vam portar",
+"w": [
+"Hi els vam portar",
+"Li'ls vam portar",
+"Els vam portar-hi"
+]
+},
+{
+"id": 57,
+"q": "Pronominalitza: «Compra quatre cerveses»",
+"a": "Compra'n quatre",
+"w": [
+"Compra-les quatre",
+"Compra-hi quatre",
+"Compren quatre"
+]
+},
+{
+"id": 58,
+"q": "Pronominalitza: «Tinc ganes de cervesa»",
+"a": "En tinc ganes",
+"w": [
+"Hi tinc ganes",
+"La tinc ganes",
+"Ne tinc ganes"
+]
+}
+]

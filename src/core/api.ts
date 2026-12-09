@@ -1,7 +1,8 @@
 import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
-  Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
+  Placements, RosterEntry, TierGame, TierScore,
   FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued,
+  TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay,
 } from './types';
 
 export type MeetupDraft = Omit<Meetup, 'id' | 'created_at' | 'created_by' | 'deleted_at' | 'attendance'> & { id?: string };
@@ -41,14 +42,6 @@ export interface Api {
   tierCommentAdd(gameId: string, body: string): Promise<string>;
   tierCommentDelete(id: string): Promise<void>;
 
-  // no diguis el mateix
-  nmMatches(): Promise<NmMatch[]>;
-  nmCreate(items: NmMatch['items'], answers: number[]): Promise<string>;
-  nmAnswer(matchId: string, q: number, option: number): Promise<NmAnswer>;
-  nmResults(matchId: string): Promise<NmResult[]>;
-  nmLeaderboard(): Promise<NmScore[]>;
-  nmDelete(matchId: string): Promise<void>;
-
   // fill de puta o subnormal
   fsRanking(from: string | null): Promise<FsRank[]>;
   fsVotes(f: FsVoteFilter): Promise<FsVote[]>;
@@ -63,6 +56,10 @@ export interface Api {
   eqQueue(): Promise<EqQueued[]>;
   eqAdd(question: string, options: string[]): Promise<string>;
   eqDelete(id: string): Promise<void>;
+  eqComments(day: string): Promise<TierComment[]>;
+  eqCommentCount(day: string): Promise<number>;
+  eqCommentAdd(day: string, body: string): Promise<string>;
+  eqCommentDelete(id: string): Promise<void>;
 
   // tier del dia
   tdState(): Promise<TdState>;
@@ -78,6 +75,17 @@ export interface Api {
   tdCommentCount(day: string): Promise<number>;
   tdCommentAdd(day: string, body: string): Promise<string>;
   tdCommentDelete(id: string): Promise<void>;
+
+  // formatgets
+  tvState(): Promise<TvState>;
+  /** Starts (or resumes) round idx of today: the clock starts on the first call. */
+  tvStart(idx: number): Promise<TvItem>;
+  tvAnswer(idx: number, answer: unknown): Promise<TvAnswer>;
+  /** Everyone's plays (once I've finished that day, or for past days). */
+  tvResults(day: string): Promise<TvPlay[]>;
+  tvItems(day: string): Promise<TvReveal[]>;
+  /** Past days (not today) with their board, newest first. */
+  tvHistory(limit: number): Promise<TvDay[]>;
 
   // push notifications (this device)
   pushSubscribe(sub: PushSub): Promise<void>;
@@ -111,6 +119,10 @@ const MSG: Record<string, string> = {
   massa_preguntes: 'Ja tens 10 preguntes a la cua. Espera que en surtin algunes 😉',
   permis_denegat: 'Has bloquejat les notificacions. Activa-les a la configuració del navegador.',
   permis_no_donat: 'No has donat permís per a les notificacions.',
+  ronda_jugada: 'Aquesta ronda ja l\'has jugat.',
+  ronda_no_comencada: 'Aquesta ronda no l\'has començada.',
+  ronda_invalida: 'Aquesta ronda no existeix.',
+  resposta_invalida: 'Resposta invàlida.',
   subscripcio_invalida: 'No s\'han pogut activar les notificacions.',
 };
 

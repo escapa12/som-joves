@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkKnow, dayGame, dayKind, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
+  seasons, sheepLayout, winners, type DayRow, type OvellesP, type TrackP, trackAt, TRACK_H,
+} from './logic';
+import lexic from './bank/lexic.json';
+import general from './bank/general.json';
+import paisos from './bank/paisos.json';
+
+describe('scoring (Perceptle formula)', () => {
+  it('matches the reference values', () => {
+    expect(gauss(0, 8)).toBe(100);
+    expect(gauss(4, 8)).toBe(88);
+    expect(gauss(8, 8)).toBe(61);
+    expect(gauss(16, 8)).toBe(14);
+  });
+  it('tempo: every tap 60 ms late → 84; alternating ±60 → 24 ms error', () => {
+    const I = 600;
+    const late = Array.from({ length: 8 }, (_, k) => (k + 1) * I + 60);
+    expect(scoreSensorial('tempo', { bpm: 100 }, late).score).toBe(84);
+    const alt = Array.from({ length: 8 }, (_, k) => (k + 1) * I + (k % 2 ? 60 : -60));
+    expect(scoreSensorial('tempo', { bpm: 100 }, alt).err).toBeCloseTo(24);
+    expect(scoreSensorial('tempo', { bpm: 100 }, [1, 2]).score).toBe(0);
+  });
+  it('count, angle (circular), split, track', () => {
+    expect(scoreSensorial('ovelles', { n: 60, seed: 1 }, 66).score).toBe(88);
+    expect(scoreSensorial('angle', { target: 2 }, 358).score).toBe(88);
+    expect(scoreSensorial('split', { label: '1/2', from: 'left', target: 0.5 }, 0.55).score).toBe(61);
+    expect(scoreSensorial('track', { land: 500 } as TrackP, 440).score).toBe(61);
+  });
+});
+
+describe('day plan (same as tv_kind_for / tv_game_for in SQL)', () => {
+  it('alternates and rotates games', () => {
+    expect(dayKind('2026-12-09')).toBe('coneixement');
+    expect(dayGame('2026-12-09')).toBeNull();
+    expect(dayGame('2026-12-08')).toBe('ovelles');
+    expect(dayGame('2026-12-06')).toBe('track');
+    expect(dayGame('2026-12-04')).toBe('split');
+    expect(dayGame('2026-12-02')).toBe('angle');
+    expect(dayGame('2026-11-30')).toBe('tempo');
+    expect(dayKind('2027-03-28')).not.toBe(dayKind('2027-03-29')); // across DST
+  });
+});
+
+describe('generators', () => {
+  it('sensorial params stay in range', () => {
+    const r = rng(42);
+    for (let i = 0; i < 300; i++) for (const g of GAMES) {
+      const p: any = genSensorial(g, r);
+      if (g === 'ovelles') expect(p.n).toBeGreaterThanOrEqual(40), expect(p.n).toBeLessThanOrEqual(120);
+      if (g === 'angle') expect(p.target % 90 === 0).toBe(false);
+      if (g === 'split') expect(p.target > 0 && p.target < 1).toBe(true);
+      if (g === 'track') {
+        const t: TrackP = p;
+        expect(trackAt(t, t.T).y).toBeCloseTo(0, 6);
+        expect(trackAt(t, t.T).x).toBeCloseTo(t.land, 6);
+        expect(t.hide).toBeLessThan(t.T);
+        for (let k = 0; k <= 20; k++) expect(trackAt(t, (t.T * k) / 20).y).toBeLessThanOrEqual(TRACK_H);
+      }
+    }
+  });
+  it('sheep layout has exactly n sheep', () => {
+    for (const n of [40, 87, 120]) expect(sheepLayout({ n, seed: 7 } as OvellesP)).toHaveLength(n);
+  });
+  it('maths answers are integers', () => {
+    const r = rng(3);
+    for (let i = 0; i < 200; i++) {
+      const { item, secret } = genMath(r);
+      expect(Number.isInteger((secret as any).answer)).toBe(true);
+      expect(checkKnow(item, secret, String((secret as any).answer)).correct).toBe(true);
+    }
+  });
+  it('choice questions keep the right answer', () => {
+    const r = rng(9);
+    for (const b of [...lexic, ...general]) {
+      const { item, secret } = genChoice(r, 'lexic', b);
+      expect(checkKnow(item, secret, (secret as any).answer)).toEqual({ correct: true, expected: b.a });
+    }
+  });
+  it('geo accepts sloppy spelling', () => {
+    const fr = paisos.find((p) => p.iso === 'FR')!;
+    const g = genGeo(rng(1), fr, 0);
+    expect(g.item.q).toBe('Quina és la capital de França?');
+    expect(checkKnow(g.item, g.secret, ' paris ').correct).toBe(true);
+    const us = paisos.find((p) => p.iso === 'US')!;
+    const f = genGeo(rng(1), us, 1);
+    for (const a of ['Estats Units', 'els estats units', 'EUA']) expect(checkKnow(f.item, f.secret, a).correct).toBe(true);
+    expect(checkKnow(f.item, f.secret, 'Canadà').correct).toBe(false);
+    expect(norm("L'Havana")).toBe('havana');
+    expect(norm('Brussel·les')).toBe(norm('Brussel.les'));
+  });
+  it('bank data is sane', () => {
+    for (const b of [...lexic, ...general]) expect(new Set([b.a, ...b.w]).size).toBe(4);
+    expect(new Set(paisos.map((p) => p.iso)).size).toBe(paisos.length);
+  });
+});
+
+describe('winners & seasons', () => {
+  const row = (member_id: string, score: number, ms = 0) => ({ member_id, score, ms, answered: 4 });
+  it('coneixement: most correct, then fastest; sensorial: ties share', () => {
+    expect(winners('coneixement', [row('a', 3, 9000), row('b', 3, 8000), row('c', 2, 1000)])).toEqual(['b']);
+    expect(winners('sensorial', [row('a', 250), row('b', 250), row('c', 100)])).toEqual(['a', 'b']);
+    expect(winners('coneixement', [row('a', 0, 100)])).toEqual([]);
+  });
+  it('season ends when someone completes 6 + 6, then resets', () => {
+    const days: DayRow[] = [];
+    for (let i = 0; i < 12; i++) {
+      const day = `2026-01-${String(i + 1).padStart(2, '0')}`;
+      days.push({ day, kind: i % 2 ? 'sensorial' : 'coneixement', game: null, board: [row('a', 4), row('b', i === 0 ? 4 : 1, 99999)] });
+    }
+    days.push({ day: '2026-01-13', kind: 'coneixement', game: null, board: [row('b', 4)] });
+    const s = seasons(days);
+    expect(s.champions).toEqual([{ season: 1, day: '2026-01-12', members: ['a'] }]);
+    expect(s.season).toBe(2);
+    expect(s.cheeses).toEqual({ b: { coneixement: 1, sensorial: 0 } });
+    expect(s.wins.a).toBe(12);
+    expect(s.dayWinners['2026-01-01']).toEqual(['a']); // b was slower
+  });
+  it('cheeses cap at 6 per category', () => {
+    const days: DayRow[] = Array.from({ length: 9 }, (_, i) => ({ day: `2026-02-0${i + 1}`, kind: 'coneixement', game: null, board: [row('a', 1)] }));
+    expect(seasons(days).cheeses.a).toEqual({ coneixement: 6, sensorial: 0 });
+  });
+});

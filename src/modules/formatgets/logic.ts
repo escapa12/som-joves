@@ -1,0 +1,282 @@
+// Formatgets: pure logic shared by the UI, the demo backend and the tests.
+// The Supabase backend (supabase/schema.sql, section tv_) mirrors: dayKind/dayGame, the sensorial generators'
+// ranges and every score formula. Keep both in sync.
+
+export type TvKind = 'coneixement' | 'sensorial';
+export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track';
+export type TvCat = 'lexic' | 'mates' | 'geo' | 'general';
+
+export const CHEESE = 6;                 // wedges per category
+export const SENS_ROUNDS = 3;            // rounds per sensorial day (same game)
+export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general'];
+export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track'];
+const EPOCH = Date.UTC(2026, 0, 1);
+
+export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: string }> = {
+  coneixement: { name: 'Coneixement', emoji: '🧠', color: '#5bc0ff' },
+  sensorial: { name: 'Capacitat sensorial', emoji: '👁️', color: '#ff8a5b' },
+};
+export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
+  ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant 5 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },
+  tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci.' },
+  angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Sense números!' },
+  split: { name: 'Split', emoji: '📏', how: 'Marca sobre la línia la fracció o el percentatge que et demanem, comptant des de l\'extrem indicat.' },
+  track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra.' },
+};
+export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
+  lexic: { name: 'Lèxic', emoji: '✍️' },
+  mates: { name: 'Matemàtiques', emoji: '🧮' },
+  geo: { name: 'Geografia', emoji: '🌍' },
+  general: { name: 'Cultura general', emoji: '📚' },
+};
+
+// ───────────── day plan ─────────────
+const dayNum = (day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - EPOCH) / 864e5);
+/** Days alternate: even → coneixement, odd → sensorial. */
+export const dayKind = (day: string): TvKind => (((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
+/** Sensorial days cycle through the 5 games. */
+export const dayGame = (day: string): TvGame | null =>
+  dayKind(day) === 'sensorial' ? GAMES[(((Math.floor(dayNum(day) / 2)) % GAMES.length) + GAMES.length) % GAMES.length] : null;
+export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS);
+
+// ───────────── scoring ─────────────
+/** Perceptle's shared formula: error 0 → 100, ½ tolerance → 88, 1 tolerance → 61, 2 → 14. */
+export const gauss = (err: number, tol: number) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.5 * (err / tol) ** 2))));
+export const TOL = { ovelles: 0.2, tempo: 60, angle: 8, split: 0.05, track: 60 } as const;
+export const TEMPO_TAPS = 8;
+export const TEMPO_REF = 4;
+export const TRACK_W = 800;
+export const TRACK_H = 500;
+
+/** Lowercase, no accents/punctuation/leading article — for typed country/capital answers. */
+export function norm(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[·.'’`´\-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
+    .replace(/^(el|la|les|els|l|the) /, '');
+}
+
+// ───────────── RNG ─────────────
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export type Rand = () => number;
+export const randInt = (r: Rand, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+export const pick = <T,>(r: Rand, a: readonly T[]) => a[Math.floor(r() * a.length)];
+export function shuffle<T>(r: Rand, a: readonly T[]): T[] {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+}
+
+// ───────────── sensorial games ─────────────
+export interface OvellesP { n: number; seed: number }
+export interface TempoP { bpm: number }
+export interface AngleP { target: number }
+export interface SplitP { label: string; from: 'left' | 'right'; target: number /* position from the left, 0..1 */ }
+export interface TrackP { x0: number; y0: number; vx: number; vy: number; g: number; T: number; hide: number; land: number }
+export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP;
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+export function genSensorial(game: TvGame, r: Rand): SensParams {
+  switch (game) {
+    case 'ovelles': return { n: randInt(r, 40, 120), seed: randInt(r, 1, 2 ** 31 - 1) };
+    case 'tempo': return { bpm: randInt(r, 80, 130) };
+    case 'angle': {
+      let t: number;
+      do t = randInt(r, 5, 355); while ([90, 180, 270].some((q) => Math.abs(t - q) < 4));
+      return { target: t };
+    }
+    case 'split': {
+      const from = r() < 0.5 ? 'left' : 'right';
+      let frac: number, label: string;
+      if (r() < 0.5) {
+        let p: number;
+        do p = randInt(r, 3, 97); while (p % 10 === 0 || p === 25 || p === 75);
+        frac = p / 100; label = p + '%';
+      } else {
+        let den: number, num: number;
+        do { den = pick(r, [3, 5, 6, 7, 8, 9, 11, 12]); num = randInt(r, 1, den - 1); } while (gcd(num, den) !== 1);
+        frac = num / den; label = `${num}/${den}`;
+      }
+      return { label, from, target: from === 'left' ? frac : 1 - frac };
+    }
+    case 'track': {
+      for (;;) {
+        const T = 1.5 + r() * 0.8, x0 = randInt(r, 30, 140), land = randInt(r, 300, 770), y0 = randInt(r, 40, 220), vy = randInt(r, 200, 420);
+        const g = (2 * (y0 + vy * T)) / (T * T);
+        if (y0 + (vy * vy) / (2 * g) > 470) continue;
+        return { x0, y0, vx: (land - x0) / T, vy, g, T, hide: T * (0.5 + r() * 0.15), land };
+      }
+    }
+  }
+}
+
+/** Position of the projectile at time t (units, y up from the landing line). */
+export const trackAt = (p: TrackP, t: number) => ({ x: p.x0 + p.vx * t, y: p.y0 + p.vy * t - (p.g * t * t) / 2 });
+
+export interface SensResult { score: number; err: number; expected: string }
+/**
+ * answer — ovelles: number guessed · tempo: TEMPO_TAPS tap times in ms after the last reference beat ·
+ * angle: degrees 0..360 (counterclockwise from →) · split: position from the left 0..1 · track: x in 0..TRACK_W.
+ */
+export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): SensResult {
+  switch (game) {
+    case 'ovelles': {
+      const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0));
+      const err = Math.abs(g - n) / n;
+      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} ovelles` };
+    }
+    case 'tempo': {
+      const { bpm } = p as TempoP, I = 60000 / bpm;
+      const taps = Array.isArray(answer) ? answer.map(Number).filter(Number.isFinite) : [];
+      if (taps.length < TEMPO_TAPS) return { score: 0, err: Infinity, expected: `Ritme de ${bpm} bpm (${Math.round(I)} ms)` };
+      const d = taps.slice(0, TEMPO_TAPS).map((t, k) => t - (k + 1) * I);
+      const mean = d.reduce((a, b) => a + b, 0) / d.length;
+      const sd = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / d.length);
+      const err = 0.6 * Math.abs(mean) + 0.4 * sd;
+      return { score: gauss(err, TOL.tempo), err, expected: `Ritme de ${bpm} bpm · anaves ${mean >= 0 ? 'tard' : 'avançat'} ${Math.abs(Math.round(mean))} ms de mitjana` };
+    }
+    case 'angle': {
+      const { target } = p as AngleP, a = (((Number(answer) || 0) % 360) + 360) % 360;
+      const d = Math.abs(a - target) % 360, err = Math.min(d, 360 - d);
+      return { score: gauss(err, TOL.angle), err, expected: `Objectiu ${target}° · has fet ${Math.round(a)}°` };
+    }
+    case 'split': {
+      const { target, from, label } = p as SplitP, x = Math.min(1.2, Math.max(-0.2, Number(answer) || 0));
+      const err = Math.abs(x - target);
+      const yours = Math.round((from === 'left' ? x : 1 - x) * 1000) / 10;
+      return { score: gauss(err, TOL.split), err, expected: `${label} = ${Math.round((from === 'left' ? target : 1 - target) * 1000) / 10}% · has marcat ${yours}%` };
+    }
+    case 'track': {
+      const { land } = p as TrackP, x = Number(answer) || 0;
+      const err = Math.abs(x - land);
+      return { score: gauss(err, TOL.track), err, expected: `Has fallat per ${Math.round(err)} (d'un camp de ${TRACK_W})` };
+    }
+  }
+}
+
+/** Deterministic sheep layout (normalized 0..1) with a minimum spacing, plus slow velocities. */
+export function sheepLayout(p: OvellesP) {
+  const r = rng(p.seed), pts: { x: number; y: number; vx: number; vy: number }[] = [];
+  const minD = Math.min(0.07, 0.55 / Math.sqrt(p.n));
+  let tries = 0;
+  while (pts.length < p.n && tries < 40000) {
+    tries++;
+    const x = 0.04 + r() * 0.92, y = 0.05 + r() * 0.9;
+    if (tries < 30000 && pts.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < minD * minD)) continue;
+    const a = r() * Math.PI * 2, v = 0.012 + r() * 0.02; // units per second
+    pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v });
+  }
+  return pts;
+}
+
+// ───────────── knowledge ─────────────
+export interface BankQ { id: number; q: string; a: string; w: string[] }
+export interface Place { iso: string; country: string; capital: string; country_alts: string[]; capital_alts: string[]; de: string }
+
+export type KnowItem =
+  | { cat: 'lexic' | 'general'; input: 'choice'; q: string; options: string[]; limit_s: number }
+  | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
+  | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number };
+export type KnowSecret = { answer: number } | { answer: number; num: true } | { accept: string[]; show: string };
+export const LIMIT = { choice: 15, number: 25, text: 20 } as const;
+/** Grace for network latency on top of the visible limit. */
+export const GRACE_MS = 2500;
+
+export function genChoice(r: Rand, cat: 'lexic' | 'general', b: BankQ): { item: KnowItem; secret: KnowSecret } {
+  const options = shuffle(r, [b.a, ...b.w]);
+  return { item: { cat, input: 'choice', q: b.q, options, limit_s: LIMIT.choice }, secret: { answer: options.indexOf(b.a) } };
+}
+
+export function genMath(r: Rand): { item: KnowItem; secret: KnowSecret } {
+  const t = randInt(r, 0, 4);
+  let q: string, ans: number;
+  if (t === 0) { const a = randInt(r, 12, 49), b = randInt(r, 12, 29); q = `${a} × ${b}`; ans = a * b; }
+  else if (t === 1) { const p = pick(r, [5, 15, 20, 25, 30, 35, 40, 45, 60, 65, 75, 85]), n = 20 * randInt(r, 3, 40); q = `${p}% de ${n}`; ans = (n * p) / 100; }
+  else if (t === 2) { const a = randInt(r, 13, 35); q = `${a}²`; ans = a * a; }
+  else if (t === 3) { const a = randInt(r, 120, 999), b = randInt(r, 120, 999), c = randInt(r, 100, a + b - 1); q = `${a} + ${b} − ${c}`; ans = a + b - c; }
+  else { const b = randInt(r, 6, 19), k = randInt(r, 12, 49); q = `${b * k} ÷ ${b}`; ans = k; }
+  return { item: { cat: 'mates', input: 'number', q: `Quant fa ${q}?`, limit_s: LIMIT.number }, secret: { answer: ans, num: true } };
+}
+
+const sameName = (p: Place) => norm(p.capital) === norm(p.country);
+export function genGeo(r: Rand, p: Place, type?: 0 | 1 | 2): { item: KnowItem; secret: KnowSecret } {
+  const t = type ?? (sameName(p) ? 1 : randInt(r, 0, 2));
+  const countryAcc = [p.country, ...p.country_alts].map(norm);
+  const capAcc = [p.capital, ...p.capital_alts].map(norm);
+  if (t === 0) return { item: { cat: 'geo', input: 'capital', q: `Quina és la capital ${p.de}?`, limit_s: LIMIT.text }, secret: { accept: capAcc, show: p.capital } };
+  if (t === 1) return { item: { cat: 'geo', input: 'country', q: 'De quin país és aquesta bandera?', flag: p.iso.toLowerCase(), limit_s: LIMIT.text }, secret: { accept: countryAcc, show: p.country } };
+  return { item: { cat: 'geo', input: 'country', q: `De quin país és capital ${p.capital}?`, limit_s: LIMIT.text }, secret: { accept: countryAcc, show: p.country } };
+}
+
+export function checkKnow(item: KnowItem, secret: KnowSecret, answer: unknown): { correct: boolean; expected: string } {
+  if (item.input === 'choice') {
+    const s = secret as { answer: number };
+    return { correct: Number(answer) === s.answer, expected: item.options[s.answer] };
+  }
+  if (item.input === 'number') {
+    const s = secret as { answer: number };
+    const v = Number(String(answer ?? '').replace(/\./g, '').replace(',', '.'));
+    return { correct: v === s.answer, expected: String(s.answer) };
+  }
+  const s = secret as { accept: string[]; show: string };
+  return { correct: s.accept.includes(norm(String(answer ?? ''))), expected: s.show };
+}
+
+// ───────────── winners & seasons ─────────────
+export interface BoardRow { member_id: string; score: number; ms: number; answered: number }
+export interface DayRow { day: string; kind: TvKind; game: TvGame | null; board: BoardRow[] }
+
+/** Sorted board: coneixement → more correct, then less total time; sensorial → higher total score. */
+export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
+  return [...board].sort((a, b) => (b.score - a.score) || (kind === 'coneixement' ? a.ms - b.ms : 0));
+}
+/** Winners of a day (ties share the cheese). Nobody wins with 0 points. */
+export function winners(kind: TvKind, board: BoardRow[]): string[] {
+  const s = rankBoard(kind, board);
+  if (!s.length || s[0].score <= 0) return [];
+  return s.filter((r) => r.score === s[0].score && (kind === 'sensorial' || r.ms === s[0].ms)).map((r) => r.member_id);
+}
+
+export interface Cheeses { coneixement: number; sensorial: number }
+export interface SeasonState {
+  season: number;               // 1-based, current
+  since: string | null;         // first day of the current season
+  cheeses: Record<string, Cheeses>;
+  champions: { season: number; day: string; members: string[] }[];
+  wins: Record<string, number>; // all-time day wins
+  dayWinners: Record<string, string[]>;
+}
+/**
+ * Replays the history (any order) and returns the current season. A season ends the day someone completes
+ * both cheeses (6 + 6); everybody who completes them that day is champion, and next day all cheeses reset.
+ */
+export function seasons(days: DayRow[]): SeasonState {
+  const st: SeasonState = { season: 1, since: null, cheeses: {}, champions: [], wins: {}, dayWinners: {} };
+  for (const d of [...days].sort((a, b) => a.day.localeCompare(b.day))) {
+    const w = winners(d.kind, d.board);
+    st.dayWinners[d.day] = w;
+    if (!st.since) st.since = d.day;
+    for (const m of w) {
+      st.wins[m] = (st.wins[m] ?? 0) + 1;
+      const c = (st.cheeses[m] ??= { coneixement: 0, sensorial: 0 });
+      c[d.kind] = Math.min(CHEESE, c[d.kind] + 1);
+    }
+    const champs = Object.entries(st.cheeses).filter(([, c]) => c.coneixement >= CHEESE && c.sensorial >= CHEESE).map(([m]) => m);
+    if (champs.length) {
+      st.champions.push({ season: st.season, day: d.day, members: champs });
+      st.season++; st.cheeses = {}; st.since = null;
+    }
+  }
+  return st;
+}
+
+export const fmtMs = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
