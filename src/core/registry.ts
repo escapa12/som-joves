@@ -19,4 +19,6 @@ export interface ModuleDef {
   useBadge?: () => string | null;
   /** Not listed on the home screen (still reachable by URL / its own shortcut). */
   hideOnHome?: boolean;
+  /** Retired game: not on the home screen, listed under "Jocs antics" (#/antics). */
+  legacy?: boolean;
 }

@@ -11,10 +11,10 @@ Vite + Preact + TypeScript. `src/core/` (api interface, `supabaseApi.ts`, `demoA
 
 Modules:
 - `assistencia`: attendance ranking (`att_` tables, points rules in `scoring.ts`, kids multiplier ×2^kids).
-- `tiers`: tier list game (`tier_`): guess hidden category + author.
-- `formatgets`: daily trivial (`tv_`). Days alternate 🧠 Coneixement (4 timed questions: lèxic, mates 12 s, geo, cultura general; server-side clock) / 👁️ Sentits (`kind = 'sensorial'`: 5 rounds, one of each Perceptle-style game in fixed order ovelles, tempo, angle, split=Fraccions, track; score /100 each = 100·exp(−½(err/tol)²)). Day winner(s) get a cheese wedge; 6 + 6 wins the season. Winners/seasons computed client-side in `logic.ts` from `tv_history()`. Question banks: `src/modules/formatgets/bank/*.json` → run `node scripts/gen-formatgets-sql.ts` to regenerate the `tv_bank` block in schema.sql. Entrena (practice) = 3 attempts/day per device (localStorage, not announced; then a 'putu tryhard' message). Demo mode has a 🧪 tool to switch today's challenge (Coneixement / Sentits).
+- `tiers`: tier list game (`tier_`): guess hidden category + author. **Legacy** (`legacy: true`): off the home screen, listed in #/antics ("🕹️ Jocs antics", footer link).
+- `formatgets`: daily trivial (`tv_`). Days alternate 🧠 Coneixement (4 timed questions: lèxic, mates 12 s, geo, cultura general; server-side clock) / 👁️ Sentits (`kind = 'sensorial'`: 6 rounds, one of each game in fixed order ovelles, tempo, angle, split=Fraccions, track, esquiva (drag to dodge accelerating balls, score 100·(1−e^(−s/5)) for s seconds survived); score /100 each = 100·exp(−½(err/tol)²)). Day winner(s) get a cheese wedge; 6 + 6 wins the season. Winners/seasons computed client-side in `logic.ts` from `tv_history()`. Question banks: `src/modules/formatgets/bank/*.json` → run `node scripts/gen-formatgets-sql.ts` to regenerate the `tv_bank` block in schema.sql. Entrena (practice) = 3 attempts/day per device (localStorage, not announced; then a 'putu tryhard' message). Demo mode has a 🧪 tool to switch today's challenge (Coneixement / Sentits).
 - `enquesta` (`eq_`, comments in `eq_comments`), `tierdia` (`td_`).
-- `nomateix` (No diguis el mateix) was removed from the app (Dec 2026); its `nm_` tables stay in the DB (additive rule).
+- `nomateix`: No diguis el mateix (`nm_`): 5 questions, lose if you match the creator. **Legacy**: only in #/antics.
 - Floating 😈 button (top right, every screen) = `FdpQuick` in `fdps`: overlay vote grid; the phone's back closes it.
 - `fdps`: Fill de puta o Subnormal (`fs_`): one 0–10 vote per person per day (10 = 😈 fill de puta, 0 = 🤪 subnormal, sub = 10 − fdp), public votes, split-bar ranking.
 

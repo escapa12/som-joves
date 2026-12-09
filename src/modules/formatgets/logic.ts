@@ -3,13 +3,13 @@
 // ranges and every score formula. Keep both in sync.
 
 export type TvKind = 'coneixement' | 'sensorial';
-export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track';
+export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva';
 export type TvCat = 'lexic' | 'mates' | 'geo' | 'general';
 
 export const CHEESE = 6;                 // wedges per category
-export const SENS_ROUNDS = 5;            // Sentits day: one round of each game (GAMES order)
 export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general'];
-export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track'];
+export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'];
+export const SENS_ROUNDS = GAMES.length;  // Sentits day: one round of each game (GAMES order)
 const EPOCH = Date.UTC(2026, 0, 1);
 
 export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: string }> = {
@@ -22,6 +22,7 @@ export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: strin
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números!' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció o el percentatge que et demanem, comptant des de l\'extrem indicat.' },
   track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra.' },
+  esquiva: { name: 'Esquiva', emoji: '☄️', how: 'Posa el dit a la pantalla i no l\'aixequis: arrossega\'l per esquivar les boles, que cada cop van més ràpid. Si et toquen o aixeques el dit, s\'ha acabat.' },
 };
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
   lexic: { name: 'Lèxic', emoji: '✍️' },
@@ -40,6 +41,9 @@ export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.l
 /** Perceptle's shared formula: error 0 → 100, ½ tolerance → 88, 1 tolerance → 61, 2 → 14. */
 export const gauss = (err: number, tol: number) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.5 * (err / tol) ** 2))));
 export const TOL = { ovelles: 0.2, tempo: 60, angle: 8, angleMulti: 14, split: 0.05, track: 60 } as const;
+/** Esquiva: 100·(1 − e^(−s/ESQ_TAU)) for s seconds survived → 5 s ≈ 63, 10 s ≈ 86, 15 s ≈ 95. */
+export const ESQ_TAU = 5;
+export const ESQ_MAX_MS = 60000;
 export const TEMPO_TAPS = 8;
 export const TEMPO_REF = 4;
 export const TRACK_W = 800;
@@ -78,7 +82,8 @@ export interface TempoP { bpm: number }
 export interface AngleP { target: number }
 export interface SplitP { label: string; from: 'left' | 'right'; target: number /* position from the left, 0..1 */ }
 export interface TrackP { x0: number; y0: number; vx: number; vy: number; g: number; T: number; hide: number; land: number }
-export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP;
+export interface EsquivaP { seed: number }
+export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP | EsquivaP;
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -86,6 +91,7 @@ export function genSensorial(game: TvGame, r: Rand): SensParams {
   switch (game) {
     case 'ovelles': return { n: randInt(r, 40, 120), seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'tempo': return { bpm: randInt(r, 80, 130) };
+    case 'esquiva': return { seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'angle': {
       // half of the rounds need more than one full turn (370°–1040°)
       const multi = r() < 0.5;
@@ -160,6 +166,10 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
       const goal = label.endsWith('%') ? label : `${label} = ${Math.round((from === 'left' ? target : 1 - target) * 1000) / 10}%`;
       return { score: gauss(err, TOL.split), err, expected: `Objectiu ${goal} · has marcat ${yours}%` };
     }
+    case 'esquiva': {
+      const ms = Math.min(ESQ_MAX_MS, Math.max(0, Number(answer) || 0)), s = ms / 1000;
+      return { score: Math.round(100 * (1 - Math.exp(-s / ESQ_TAU))), err: s, expected: `Has aguantat ${s.toFixed(1).replace('.', ',')} s` };
+    }
     case 'track': {
       const { land } = p as TrackP, x = Number(answer) || 0;
       const err = Math.abs(x - land);
@@ -181,6 +191,26 @@ export function sheepLayout(p: OvellesP) {
     pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v });
   }
   return pts;
+}
+
+/**
+ * Esquiva: the same ball schedule for everyone (from the seed). Field is 1 wide × ESQ_H tall.
+ * Speed and spawn rate ramp up hard so most people die before ~10 s.
+ */
+export const ESQ_H = 1.3, ESQ_PR = 0.035, ESQ_BR = 0.028;
+export interface EsqBall { t: number; x: number; y: number; vx: number; vy: number; r: number }
+export function esquivaBalls(p: EsquivaP): EsqBall[] {
+  const r = rng(p.seed), out: EsqBall[] = [];
+  let t = 0.6;
+  while (t < ESQ_MAX_MS / 1000) {
+    const speed = 0.26 + 0.12 * t + 0.006 * t * t;          // field widths per second
+    const side = Math.floor(r() * 4);
+    const x = side === 0 ? -0.05 : side === 1 ? 1.05 : r(), y = side === 2 ? -0.05 : side === 3 ? ESQ_H + 0.05 : r() * ESQ_H;
+    const tx = 0.15 + r() * 0.7, ty = ESQ_H * (0.15 + r() * 0.7), d = Math.hypot(tx - x, ty - y);
+    out.push({ t, x, y, vx: ((tx - x) / d) * speed, vy: ((ty - y) / d) * speed, r: ESQ_BR * (0.8 + r() * 0.6) });
+    t += Math.max(0.08, 0.62 * Math.exp(-t / 5)) * (0.7 + r() * 0.6);
+  }
+  return out;
 }
 
 // ───────────── knowledge ─────────────

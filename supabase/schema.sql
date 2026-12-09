@@ -1260,7 +1260,7 @@ grant execute on function eq_can_comment(date), eq_comments_list(date), eq_comme
 
 -- ───────────────────────── Formatgets (tv_) ─────────────────────────
 -- Daily trivial for the group. Each day (Europe/Madrid) is either 'coneixement' (4 timed questions: lèxic, mates,
--- geografia, cultura general) or 'sensorial' = Sentits (5 rounds, one of each Perceptle-style game). Days alternate.
+-- geografia, cultura general) or 'sensorial' = Sentits (6 rounds, one of each game). Days alternate.
 -- The day's winner(s) get a cheese wedge of that category; completing 6 + 6 wins the season.
 -- Winners/seasons are computed in the app (src/modules/formatgets/logic.ts) from tv_history().
 -- Mirrors logic.ts: dayKind, generators' ranges and score formulas.
@@ -1271,7 +1271,7 @@ alter table tv_places add column if not exists de text; -- 'de França', 'del Br
 create table if not exists tv_days (
   day date primary key,
   kind text not null check (kind in ('coneixement', 'sensorial')),
-  game text check (game in ('ovelles', 'tempo', 'angle', 'split', 'track')), -- unused (each item has its game)
+  game text, -- unused (each item has its game)
   created_at timestamptz not null default now()
 );
 create table if not exists tv_items (
@@ -1577,7 +1577,7 @@ language sql immutable as $fn$
   select case when (((p_day - date '2026-01-01') % 2) + 2) % 2 = 0 then 'coneixement' else 'sensorial' end
 $fn$;
 create or replace function tv_rounds(p_kind text) returns int
-language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 5 end $fn$;
+language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 6 end $fn$;
 create or replace function tv_gauss(p_err float8, p_tol float8) returns int
 language sql immutable as $fn$ select greatest(0, least(100, round(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int $fn$;
 create or replace function tv_rand(lo int, hi int) returns int
@@ -1642,9 +1642,10 @@ begin
       'geo:' || p.iso);
   else
     -- Sentits: one round of each game, always in this order
-    for i in 0..4 loop
-      v_game := (array['ovelles', 'tempo', 'angle', 'split', 'track'])[i + 1];
-      if v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646));
+    for i in 0..5 loop
+      v_game := (array['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'])[i + 1];
+      if v_game = 'esquiva' then v_params := jsonb_build_object('seed', tv_rand(1, 2147483646));
+      elsif v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646));
       elsif v_game = 'tempo' then v_params := jsonb_build_object('bpm', tv_rand(80, 130));
       elsif v_game = 'angle' then
         -- half of the rounds need more than one full turn (370°–1040°)
@@ -1782,6 +1783,10 @@ begin
       v_exp := 'Objectiu ' || (pr->>'label') || case when pr->>'label' like '%\%%' then '' else
         ' = ' || round((case when pr->>'from' = 'left' then (pr->>'target')::numeric else 1 - (pr->>'target')::numeric end) * 100, 1) || '%' end
         || ' · has marcat ' || round((case when pr->>'from' = 'left' then v_a::numeric else 1 - v_a::numeric end) * 100, 1) || '%';
+    elsif v_game = 'esquiva' then -- answer = ms survived (client-measured); 100·(1 − e^(−s/5))
+      v_a := least(60000, greatest(0, coalesce((p_answer #>> '{}')::float8, 0)));
+      v_err := v_a / 1000; v_score := round(100 * (1 - exp(-v_err / 5)));
+      v_exp := 'Has aguantat ' || replace(round(v_err::numeric, 1)::text, '.', ',') || ' s';
     elsif v_game = 'track' then
       v_a := coalesce((p_answer #>> '{}')::float8, 0);
       v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);

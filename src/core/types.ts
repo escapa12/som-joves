@@ -121,6 +121,23 @@ export interface AppData {
 }
 
 
+export interface NmMatch {
+  id: string;
+  items: { q: string; options: string[] }[];
+  created_at: string;
+  is_creator: boolean;
+  creator_id: string | null;      // only when I'm creator or finished
+  my_answers: number[] | null;
+  my_finished: boolean;
+  my_lost_at: number | null;
+  creator_answers: number[] | null; // only when I'm creator or finished
+  players: number;
+  winners: number;
+}
+export interface NmAnswer { same: boolean; creator_option: number; done: boolean; won: boolean }
+export interface NmResult { member_id: string; answers: number[]; lost_at: number | null; finished: boolean }
+export interface NmScore { member_id: string; points: number; wins: number; played: number; trapped: number }
+
 export interface FsVote { id: string; day: string; voter_id: string; target_id: string; fdp: number; sub: number; created_at: string }
 export interface FsRank { member_id: string; fdp_pct: number | null; sub_pct: number | null; votes: number }
 export interface FsVoteDraft { target: string; fdp: number; sub: number }

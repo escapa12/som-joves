@@ -1,6 +1,6 @@
 import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
-  Placements, RosterEntry, TierGame, TierScore,
+  Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
   FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued,
   TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay,
 } from './types';
@@ -41,6 +41,14 @@ export interface Api {
   tierCommentCounts(): Promise<Record<string, number>>;
   tierCommentAdd(gameId: string, body: string): Promise<string>;
   tierCommentDelete(id: string): Promise<void>;
+
+  // no diguis el mateix
+  nmMatches(): Promise<NmMatch[]>;
+  nmCreate(items: NmMatch['items'], answers: number[]): Promise<string>;
+  nmAnswer(matchId: string, q: number, option: number): Promise<NmAnswer>;
+  nmResults(matchId: string): Promise<NmResult[]>;
+  nmLeaderboard(): Promise<NmScore[]>;
+  nmDelete(matchId: string): Promise<void>;
 
   // fill de puta o subnormal
   fsRanking(from: string | null): Promise<FsRank[]>;

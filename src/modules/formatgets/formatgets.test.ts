@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkKnow, dayKind, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
+  checkKnow, dayKind, esquivaBalls, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
   seasons, sheepLayout, winners, type DayRow, type OvellesP, type TrackP, trackAt, TRACK_H,
 } from './logic';
 import lexic from './bank/lexic.json';
@@ -30,6 +30,9 @@ describe('scoring (Perceptle formula)', () => {
     expect(scoreSensorial('angle', { target: 90 }, 452).score).toBe(97);    // single-turn targets stay circular (2° off)
     expect(scoreSensorial('split', { label: '1/2', from: 'left', target: 0.5 }, 0.55).score).toBe(61);
     expect(scoreSensorial('track', { land: 500 } as TrackP, 440).score).toBe(61);
+    expect(scoreSensorial('esquiva', { seed: 1 }, 5000).score).toBe(63);
+    expect(scoreSensorial('esquiva', { seed: 1 }, 10000).score).toBe(86);
+    expect(scoreSensorial('esquiva', { seed: 1 }, 999999).score).toBe(100);
   });
 });
 
@@ -58,6 +61,14 @@ describe('generators', () => {
         for (let k = 0; k <= 20; k++) expect(trackAt(t, (t.T * k) / 20).y).toBeLessThanOrEqual(TRACK_H);
       }
     }
+  });
+  it('esquiva: same schedule for a seed, faster and denser over time', () => {
+    const a = esquivaBalls({ seed: 5 });
+    expect(esquivaBalls({ seed: 5 })).toEqual(a);
+    const sp = (b: { vx: number; vy: number }) => Math.hypot(b.vx, b.vy);
+    const early = a.filter((b) => b.t < 2), late = a.filter((b) => b.t > 8 && b.t < 10);
+    expect(late.length).toBeGreaterThan(early.length * 2);
+    expect(Math.min(...late.map(sp))).toBeGreaterThan(Math.max(...early.map(sp)));
   });
   it('sheep layout has exactly n sheep', () => {
     for (const n of [40, 87, 120]) expect(sheepLayout({ n, seed: 7 } as OvellesP)).toHaveLength(n);

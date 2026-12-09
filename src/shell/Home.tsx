@@ -27,7 +27,7 @@ export function Home() {
       <PushCard />
 
       <div class="modules">
-        {modules.filter((mod) => !mod.hideOnHome).map((mod) => (
+        {modules.filter((mod) => !mod.hideOnHome && !mod.legacy).map((mod) => (
           <a class="module-card" href={href(mod.id)}>
             <span class="emoji">{mod.Icon ? <mod.Icon /> : mod.emoji}</span>
             <div>
@@ -60,6 +60,7 @@ export function Home() {
       <nav class="footer-links">
         <a href={href('membres')}>👥 Membres</a>
         <a href={href('registre')}>📜 Registre de canvis</a>
+        <a href={href('antics')}>🕹️ Jocs antics</a>
       </nav>
     </div>
   );

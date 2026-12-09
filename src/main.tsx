@@ -7,6 +7,7 @@ import { Join } from './shell/Join';
 import { Home } from './shell/Home';
 import { MemberDetail, MembersList } from './shell/Members';
 import { Audit } from './shell/Audit';
+import { Legacy } from './shell/Legacy';
 import { FdpQuick } from './modules/fdps';
 import './ui/styles.css';
 
@@ -22,6 +23,7 @@ function App() {
     if (mod) page = <mod.Page path={rest} />;
     else if (root === 'membres') page = rest[0] ? <MemberDetail id={rest[0]} /> : <MembersList />;
     else if (root === 'registre') page = <Audit />;
+    else if (root === 'antics') page = <Legacy />;
     else page = <Home />;
   }
   return (

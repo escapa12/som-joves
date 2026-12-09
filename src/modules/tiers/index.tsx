@@ -316,7 +316,7 @@ function List() {
   const sorted = (lb ?? []).filter((s) => s.games_played + s.games_created > 0).sort((a, b) => b.points - a.points);
   return (
     <div class="page has-fab">
-      <Header title="Joc de tiers" back="" />
+      <Header title="Joc de tiers" back="antics" />
       <p class="muted small">Algú ordena el grup en tiers S–E segons una categoria secreta. Endevina la categoria (+3) i qui l'ha fet (+2).</p>
       {!games ? <p class="muted">Carregant…</p> : games.length === 0 ? <Empty emoji="🃏" text="Encara no hi ha cap llista. Fes la primera!" /> : (<>
         {groups.todo.length > 0 && <><h3 class="section-title">🕵️ Per endevinar ({groups.todo.length})</h3>{groups.todo.map(preview)}</>}
@@ -350,6 +350,7 @@ export const tiers: ModuleDef = {
   emoji: '🃏',
   description: 'Endevina la categoria secreta i qui ha fet la llista.',
   Page,
+  legacy: true,
   useBadge: () => {
     const g = useGames();
     const n = g?.filter((x) => !x.is_creator && x.my_category === null).length ?? 0;

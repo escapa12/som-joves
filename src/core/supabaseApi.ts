@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Api, MeetupDraft } from './api';
-import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay } from './types';
+import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay } from './types';
 
 function ok<T>(r: { data: T; error: any }): T {
   if (r.error) throw r.error;
@@ -167,6 +167,34 @@ export class SupabaseApi implements Api {
   }
 
 
+  async nmMatches(): Promise<NmMatch[]> {
+    const [matches, status] = await Promise.all([
+      this.sb.from('nm_matches').select('*').order('created_at', { ascending: false }),
+      this.sb.rpc('nm_my_matches'),
+    ]);
+    const st = new Map((ok(status) as any[]).map((s) => [s.match_id, s]));
+    return (ok(matches) as any[]).map((m) => {
+      const s: any = st.get(m.id) ?? {};
+      return { ...m, is_creator: !!s.is_creator, creator_id: s.creator_id ?? null, my_answers: s.my_answers ?? null,
+        my_finished: !!s.my_finished, my_lost_at: s.my_lost_at ?? null, creator_answers: s.creator_answers ?? null,
+        players: s.players ?? 0, winners: s.winners ?? 0 };
+    });
+  }
+  async nmCreate(items: any, answers: number[]) {
+    return ok(await this.sb.rpc('nm_create', { p_items: items, p_answers: answers })) as string;
+  }
+  async nmAnswer(matchId: string, q: number, option: number) {
+    return (ok(await this.sb.rpc('nm_answer', { p_match: matchId, p_q: q, p_option: option })) as any[])[0];
+  }
+  async nmResults(matchId: string) {
+    return ok(await this.sb.rpc('nm_results', { p_match: matchId })) as any;
+  }
+  async nmLeaderboard() {
+    return ok(await this.sb.rpc('nm_leaderboard')) as any;
+  }
+  async nmDelete(matchId: string) {
+    ok(await this.sb.rpc('nm_delete', { p_match: matchId }));
+  }
   async fsRanking(from: string | null) {
     return (ok(await this.sb.rpc('fs_ranking', { p_from: from })) as any[]).map((r) => ({
       member_id: r.member_id, votes: r.votes,

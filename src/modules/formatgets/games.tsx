@@ -2,6 +2,7 @@
 // and, when `result` is set, draws the solution on top of the player's answer.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+  esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
   type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
@@ -320,10 +321,98 @@ function Basketball({ x, y, rot }: { x: number; y: number; rot: number }) {
   );
 }
 
+// ───────────────────────── Esquiva ─────────────────────────
+export function Esquiva({ params, onSubmit, result, busy }: GameProps<EsquivaP>) {
+  const [phase, setPhase] = useState<'ready' | 'play' | 'dead'>(result ? 'dead' : 'ready');
+  const [why, setWhy] = useState('');
+  const [secs, setSecs] = useState(result ? Number(result.answer) / 1000 : 0);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const st = useRef({ px: 0.5, py: ESQ_H / 2, t0: 0, raf: 0, over: false });
+  const balls = useRef(esquivaBalls(params));
+
+  const size = () => { const c = cv.current!; return { w: c.clientWidth, h: c.clientWidth * ESQ_H }; };
+  const draw = (tSec: number, hitIdx = -1) => {
+    const c = cv.current; if (!c) return;
+    const { w, h } = size(), dpr = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = c.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    balls.current.forEach((b, i) => {
+      if (b.t > tSec) return;
+      const dt = tSec - b.t, x = b.x + b.vx * dt, y = b.y + b.vy * dt;
+      if (x < -0.2 || x > 1.2 || y < -0.2 || y > ESQ_H + 0.2) return;
+      g.beginPath(); g.arc(x * w, y * w, b.r * w, 0, Math.PI * 2);
+      g.fillStyle = i === hitIdx ? '#ff6b6b' : '#ff8a5b'; g.fill();
+    });
+    const s = st.current;
+    g.beginPath(); g.arc(s.px * w, s.py * w, ESQ_PR * w, 0, Math.PI * 2); g.fillStyle = '#5be3a8'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#0006'; g.stroke();
+  };
+  useEffect(() => { if (phase === 'ready') draw(0); }, [phase]);
+  useEffect(() => () => cancelAnimationFrame(st.current.raf), []);
+
+  const die = (reason: string) => {
+    const s = st.current;
+    if (s.over) return;
+    s.over = true; cancelAnimationFrame(s.raf);
+    const ms = Math.min(ESQ_MAX_MS, Math.round(performance.now() - s.t0));
+    setSecs(ms / 1000); setWhy(reason); setPhase('dead');
+    onSubmit(ms);
+  };
+  const loop = () => {
+    const s = st.current;
+    if (s.over) return;
+    const t = (performance.now() - s.t0) / 1000;
+    if (t * 1000 >= ESQ_MAX_MS) return die('Temps màxim!');
+    let hit = -1;
+    balls.current.forEach((b, i) => {
+      if (hit >= 0 || b.t > t) return;
+      const dt = t - b.t, x = b.x + b.vx * dt, y = b.y + b.vy * dt;
+      if (Math.hypot(x - s.px, y - s.py) < b.r + ESQ_PR * 0.85) hit = i;
+    });
+    draw(t, hit);
+    setSecs(t);
+    if (hit >= 0) return die('T\'han tocat 💥');
+    s.raf = requestAnimationFrame(loop);
+  };
+  const toField = (e: PointerEvent) => {
+    const r = cv.current!.getBoundingClientRect();
+    // the dot sits a bit above the finger (touch only) so the finger doesn't hide it
+    const lift = e.pointerType === 'touch' ? 0.09 : 0;
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(ESQ_H, Math.max(0, (e.clientY - r.top) / r.width - lift)) };
+  };
+  const down = (e: PointerEvent) => {
+    e.preventDefault();
+    if (phase !== 'ready' || result) return;
+    (e.currentTarget as any).setPointerCapture?.(e.pointerId);
+    const p = toField(e), s = st.current;
+    s.px = p.x; s.py = p.y; s.t0 = performance.now(); s.over = false;
+    setPhase('play'); s.raf = requestAnimationFrame(loop);
+  };
+  const move = (e: PointerEvent) => {
+    if (phase !== 'play') return;
+    e.preventDefault();
+    const p = toField(e); st.current.px = p.x; st.current.py = p.y;
+  };
+  const up = () => { if (phase === 'play') die('Has aixecat el dit ☝️'); };
+
+  return (
+    <div class="stack">
+      <div class="tv-esq-wrap">
+        <canvas ref={cv} class="tv-esq" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} />
+        {phase === 'ready' && <div class="tv-esq-hint">👆 Posa el dit aquí i no l'aixequis</div>}
+        {phase === 'play' && <div class="tv-esq-time">{secs.toFixed(1).replace('.', ',')} s</div>}
+        {phase === 'dead' && <div class="tv-esq-hint dead">{why || 'Fi'}<br /><b>{secs.toFixed(1).replace('.', ',')} s</b>{busy && ' …'}</div>}
+      </div>
+    </div>
+  );
+}
+
 export function Game({ game, ...p }: { game: TvGame } & GameProps<SensParams>) {
   if (game === 'ovelles') return <Ovelles {...(p as GameProps<OvellesP>)} />;
   if (game === 'tempo') return <Tempo {...(p as GameProps<TempoP>)} />;
   if (game === 'angle') return <Angle {...(p as GameProps<AngleP>)} />;
   if (game === 'split') return <Split {...(p as GameProps<SplitP>)} />;
+  if (game === 'esquiva') return <Esquiva {...(p as GameProps<EsquivaP>)} />;
   return <Track {...(p as GameProps<TrackP>)} />;
 }

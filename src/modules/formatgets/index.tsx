@@ -451,6 +451,7 @@ function roundLabel(game: TvGame, p: any): string {
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}`;
+  if (game === 'esquiva') return ' · segons aguantats';
   return '';
 }
 

@@ -109,7 +109,7 @@ input.pin { text-align: center; font-size: 1.8rem; letter-spacing: .6em; max-wid
 .face-stack { display: flex; align-items: center; }
 .face-stack > * { margin-left: -6px; }
 .face-stack .more { font-size: .75rem; color: var(--muted); margin-left: 4px; }
-.footer-links { display: flex; justify-content: center; gap: 1.2rem; color: var(--muted); font-size: .9rem; margin-top: .5rem; }
+.footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem 1.2rem; color: var(--muted); font-size: .9rem; margin-top: .5rem; }
 
 /* Ranking */
 .podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: .4rem; margin-top: .4rem; }
@@ -206,10 +206,31 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
   .fab { padding: .9rem 1.3rem; }
 }
 
+/* No diguis el mateix */
 .module-card:nth-child(3) { background: linear-gradient(135deg, #1f5a52, #1d2a3d); border-color: #2f7a6d; }
-.option.on { border-color: var(--accent); background: #ffcc3322; }
-.option:disabled { cursor: default; }
+.nm-q h2 { font-size: 1.35rem; }
+.nm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.nm-grid .option { min-height: 4.2rem; text-align: center; display: grid; place-items: center; }
+.nm-faces { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.nm-face { background: var(--card2); border: 2px solid var(--line); border-radius: 16px; padding: .7rem .3rem; display: flex; flex-direction: column; align-items: center; gap: .3rem; cursor: pointer; font-weight: 600; }
+.nm-face.on, .option.on { border-color: var(--accent); background: #ffcc3322; }
+.nm-face:disabled, .option:disabled { cursor: default; }
+.nm-dots { display: flex; gap: .4rem; justify-content: center; }
+.nm-dots > * { width: 12px; height: 12px; border-radius: 99px; background: var(--card2); border: 0; padding: 0; }
+.nm-dots .done { background: var(--green); }
+.nm-dots .cur { background: var(--accent); width: 28px; }
+.nm-flash { position: fixed; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--green); color: #062b1c; padding: .8rem 1.1rem; border-radius: 14px; font-weight: 600; z-index: 60; width: max-content; max-width: 92vw; animation: drop .2s; }
+.nm-flash .avatar { width: 24px !important; height: 24px !important; }
+.nm-pop { text-align: center; }
+.nm-pop .big, .nm-final .big { font-size: 3.5rem; }
+.nm-pop.lose { box-shadow: 0 0 0 3px var(--red); animation: shake .45s; }
+.nm-pop.win { box-shadow: 0 0 0 3px var(--green); }
 @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.nm-final.win { border-color: var(--green); }
+.nm-final.lose { border-color: var(--red); }
+.nm-same { background: #ff6b6b22; border-radius: 8px; }
+.nm-by { position: relative; flex: none; display: inline-grid; }
+.nm-by-badge { position: absolute; right: -6px; bottom: -4px; font-size: 1.05rem; filter: drop-shadow(0 1px 2px #000a); }
 
 /* Fill de puta o Subnormal */
 .module-card:nth-child(4) { background: linear-gradient(135deg, #6b4a1f, #2d1d3d); border-color: #8a6430; }
@@ -378,3 +399,9 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-taps .good { background: #5be3a833; color: var(--green); }
 .tv-taps .meh { background: #ffcc3333; color: var(--accent); }
 .tv-taps .bad, .tv-taps .miss { background: #ff6b6b33; color: var(--red); }
+.tv-esq-wrap { position: relative; width: 100%; max-width: 460px; align-self: center; }
+.tv-esq { display: block; width: 100%; aspect-ratio: 1 / 1.3; background: #1c2a44; border-radius: var(--radius); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tv-esq-hint { position: absolute; inset: auto 0 1rem; text-align: center; color: var(--text); font-weight: 700; pointer-events: none; text-shadow: 0 1px 4px #000; }
+.tv-esq-hint.dead { inset: 40% 0 auto; font-size: 1.2rem; }
+.tv-esq-hint.dead b { font-size: 2.2rem; color: var(--accent); }
+.tv-esq-time { position: absolute; top: .6rem; right: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
