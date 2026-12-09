@@ -56,7 +56,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
     const css = c.clientWidth, dpr = window.devicePixelRatio || 1;
     c.width = css * dpr; c.height = css * dpr; ctx.scale(dpr, dpr);
     const pts = sheepLayout(params).map((p) => ({ ...p }));
-    const fs = Math.max(16, css * 0.065);
+    const fs = Math.max(14, css * 0.052);
     const t0 = performance.now();
     let last = t0, raf = 0;
     const draw = (now: number) => {
