@@ -154,7 +154,14 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
       {phase === 'done' && !result && <p class="muted center-text">{busy ? 'Calculant…' : '…'}</p>}
       {mine && (
         <div class="card stack tight">
-          <span class="small muted">Els teus tocs vs. el ritme (verd = perfecte)</span>
+          <span class="small muted">Temps entre tocs vs. el ritme ({Math.round(I)} ms) — compta un 65 %</span>
+          <div class="tv-taps seven">
+            {mine.slice(1, TEMPO_TAPS).map((t, k) => {
+              const d = Math.round(t - mine[k] - I);
+              return <span class={Math.abs(d) < 25 ? 'good' : Math.abs(d) < 60 ? 'meh' : 'bad'}>{(d > 0 ? '+' : '') + d}</span>;
+            })}
+          </div>
+          <span class="small muted">Desfasament de cada toc respecte al cop — compta un 35 %</span>
           <div class="tv-taps">
             {Array.from({ length: TEMPO_TAPS }, (_, k) => {
               const t = mine[k];
@@ -162,7 +169,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
               return <span class={off === null ? 'miss' : Math.abs(off) < 40 ? 'good' : Math.abs(off) < 100 ? 'meh' : 'bad'}>{off === null ? '—' : (off > 0 ? '+' : '') + off}</span>;
             })}
           </div>
-          <span class="small muted">ms: + tard, − avançat</span>
+          <span class="small muted">ms · + lent/tard, − ràpid/avançat · verd = molt bé</span>
         </div>
       )}
     </div>
@@ -291,7 +298,7 @@ export function Track({ params, resumed, onSubmit, result, busy }: GameProps<Tra
     const [px] = svgPoint(svg.current!, e, TRACK_W, GY + 30);
     setX(Math.min(TRACK_W, Math.max(0, px)));
   };
-  const path = result ? Array.from({ length: 61 }, (_, i) => { const p = trackAt(params, (params.T * i) / 60); return `${p.x},${GY - p.y}`; }).join(' ') : '';
+  const path = result ? Array.from({ length: 121 }, (_, i) => { const p = trackAt(params, (params.T * i) / 120); return `${p.x},${GY - p.y}`; }).join(' ') : '';
   return (
     <div class="stack">
       <svg ref={svg} viewBox={`0 0 ${TRACK_W} ${GY + 30}`} class="tv-svg tv-track"
@@ -299,6 +306,7 @@ export function Track({ params, resumed, onSubmit, result, busy }: GameProps<Tra
         onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
         <rect x="0" y="0" width={TRACK_W} height={GY + 30} class="tv-sky" />
         <line x1="0" y1={GY} x2={TRACK_W} y2={GY} class="tv-ground" />
+        <line x1={TRACK_W - 3} y1="0" x2={TRACK_W - 3} y2={GY} class="tv-wall" />
         <circle cx={params.x0} cy={GY - params.y0} r={6} class="tv-launch" />
         {phase === 'count' && <foreignObject x="0" y="0" width={TRACK_W} height={GY}><Countdown onDone={() => setPhase('fly')} /></foreignObject>}
         {ball && <Basketball x={ball.x} y={GY - ball.y} rot={ball.x * 1.4} />}
@@ -314,7 +322,7 @@ export function Track({ params, resumed, onSubmit, result, busy }: GameProps<Tra
 
 function Basketball({ x, y, rot }: { x: number; y: number; rot: number }) {
   return (
-    <g transform={`translate(${x} ${y}) rotate(${rot}) scale(1.5)`} class="tv-ball">
+    <g transform={`translate(${x} ${y}) rotate(${rot}) scale(1.05)`} class="tv-ball">
       <circle r="15" fill="#e8762b" stroke="#2a1306" stroke-width="2" />
       <path d="M -15 0 H 15 M 0 -15 V 15 M -10.6 -10.6 Q -4 0 -10.6 10.6 M 10.6 -10.6 Q 4 0 10.6 10.6" fill="none" stroke="#2a1306" stroke-width="1.8" stroke-linecap="round" />
     </g>

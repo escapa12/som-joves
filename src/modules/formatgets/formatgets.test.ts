@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkKnow, dayKind, esquivaBalls, exactLabel, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
+  checkKnow, dayKind, esquivaBalls, exactLabel, tempoStats, gauss, genChoice, genGeo, genMath, genSensorial, GAMES, norm, rng, scoreSensorial,
   seasons, sheepLayout, winners, type DayRow, type OvellesP, type TrackP, trackAt, TRACK_H,
 } from './logic';
 import lexic from './bank/lexic.json';
@@ -14,12 +14,16 @@ describe('scoring (Perceptle formula)', () => {
     expect(gauss(8, 8)).toBe(61);
     expect(gauss(16, 8)).toBe(14);
   });
-  it('tempo: every tap 60 ms late → 84; alternating ±60 → 24 ms error', () => {
-    const I = 600;
-    const late = Array.from({ length: 8 }, (_, k) => (k + 1) * I + 60);
-    expect(scoreSensorial('tempo', { bpm: 100 }, late).score).toBe(84);
-    const alt = Array.from({ length: 8 }, (_, k) => (k + 1) * I + (k % 2 ? 60 : -60));
-    expect(scoreSensorial('tempo', { bpm: 100 }, alt).err).toBeCloseTo(24);
+  it('tempo: rhythm (65 %) + alignment (35 %)', () => {
+    const I = 600, taps = (f: (k: number) => number) => Array.from({ length: 8 }, (_, k) => (k + 1) * I + f(k));
+    const sc = (t: number[]) => scoreSensorial('tempo', { bpm: 100 }, t).score;
+    expect(sc(taps(() => 0))).toBe(100);
+    expect(sc(taps(() => 100))).toBe(90);                 // entered 100 ms late, then perfect rhythm
+    expect(sc(taps((k) => 150 + 25 * k))).toBeLessThan(60); // late AND slowing down
+    expect(sc(taps((k) => -30 * k))).toBeLessThan(75);     // on time but speeding up
+    expect(sc(taps((k) => (k % 2 ? 60 : -60)))).toBeLessThan(35); // all over the place
+    const s = tempoStats(100, taps((k) => 100 + 10 * k));
+    expect(s.meanIvl).toBeCloseTo(610); expect(s.ivlErr).toBeCloseTo(10); expect(s.align).toBeCloseTo(135);
     expect(scoreSensorial('tempo', { bpm: 100 }, [1, 2]).score).toBe(0);
   });
   it('count, angle (circular), split, track', () => {
@@ -42,8 +46,8 @@ describe('exact results', () => {
     expect(exactLabel('angle', { target: 450 }, 457)).toBe('ha fet 457° (+7°)');
     expect(exactLabel('angle', { target: 5 }, 355)).toBe('ha fet 355° (−10°)');
     expect(exactLabel('split', { label: '1/4', from: 'right', target: 0.75 }, 0.7)).toBe('ha marcat 30,0% (+5,0)');
-    expect(exactLabel('track', { land: 500 } as TrackP, 470)).toBe('30 curt');
-    expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('60 ms tard · irregular ±0 ms');
+    expect(exactLabel('track', { land: 500 } as TrackP, 470)).toBe("30 a l'esquerra");
+    expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('cada 600 ms (±0) · ±0 entre tocs · desfasat 60 ms');
     expect(exactLabel('esquiva', { seed: 1 }, 7400)).toBe('ha aguantat 7,4 s');
     expect(scoreSensorial('ovelles', { n: 87, seed: 1 }, 80).expected).toBe('Hi havia 87 ovelles · has dit 80');
   });
@@ -65,11 +69,13 @@ describe('generators', () => {
       const p: any = genSensorial(g, r);
       if (g === 'ovelles') expect(p.n).toBeGreaterThanOrEqual(40), expect(p.n).toBeLessThanOrEqual(120);
       if (g === 'angle') expect(p.target % 90 >= 4 && p.target % 90 <= 86 && p.target <= 1040).toBe(true);
-      if (g === 'split') expect(p.target > 0 && p.target < 1).toBe(true);
+      if (g === 'split') { expect(p.target > 0 && p.target < 1).toBe(true); expect(p.label).toMatch(/^\d+\/\d+$/); }
       if (g === 'track') {
         const t: TrackP = p;
         expect(trackAt(t, t.T).y).toBeCloseTo(0, 6);
         expect(trackAt(t, t.T).x).toBeCloseTo(t.land, 6);
+        expect(t.land).toBeGreaterThan(100); expect(t.land).toBeLessThanOrEqual(800);
+        for (let k = 0; k <= 20; k++) expect(trackAt(t, (t.T * k) / 20).x).toBeLessThanOrEqual(800);
         expect(t.hide).toBeLessThan(t.T);
         for (let k = 0; k <= 20; k++) expect(trackAt(t, (t.T * k) / 20).y).toBeLessThanOrEqual(TRACK_H);
       }

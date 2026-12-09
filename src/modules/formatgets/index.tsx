@@ -465,7 +465,7 @@ function roundLabel(game: TvGame, p: any): string {
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;
-  if (game === 'track') return ' · error on cau la pilota (camp de 800)';
+  if (game === 'track') return ` · error on cau la pilota (camp de 800)${p.x0 + p.vx * p.T > 800 ? ' · rebota a la paret' : ''}`;
   if (game === 'esquiva') return ' · qui aguanta més';
   return '';
 }

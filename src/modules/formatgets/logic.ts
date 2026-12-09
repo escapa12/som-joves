@@ -18,10 +18,10 @@ export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: str
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
   ovelles: { name: 'Contar ovelles', emoji: '🐑', how: 'Durant poc més de 3 segons veuràs un ramat d\'ovelles movent-se. Després, endevina quantes n\'hi havia.' },
-  tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci.' },
+  tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci. Compta sobretot mantenir el temps entre tocs (65 %) i també anar a sobre del cop (35 %).' },
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números!' },
-  split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció o el percentatge que et demanem, comptant des de l\'extrem indicat.' },
-  track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra.' },
+  split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat.' },
+  track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra. Compte: pot rebotar a la paret del fons.' },
   esquiva: { name: 'Esquiva', emoji: '☄️', how: 'Posa el dit a la pantalla i no l\'aixequis: arrossega\'l per esquivar les boles, que cada cop van més ràpid. Si et toquen o aixeques el dit, s\'ha acabat.' },
 };
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
@@ -40,7 +40,25 @@ export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.l
 // ───────────── scoring ─────────────
 /** Perceptle's shared formula: error 0 → 100, ½ tolerance → 88, 1 tolerance → 61, 2 → 14. */
 export const gauss = (err: number, tol: number) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.5 * (err / tol) ** 2))));
-export const TOL = { ovelles: 0.2, tempo: 60, angle: 8, angleMulti: 14, split: 0.05, track: 60 } as const;
+export const TOL = { ovelles: 0.2, angle: 8, angleMulti: 14, split: 0.05, track: 60 } as const;
+/**
+ * Tempo = 65 % rhythm + 35 % alignment:
+ *  - rhythm: mean |interval between your consecutive taps − beat interval| (7 intervals), tolerance 40 ms
+ *  - alignment: mean |tap − where the beat really falls| (8 taps), tolerance 120 ms
+ * So entering a bit late and then keeping the beat costs little; drifting (too fast/slow) costs a lot.
+ */
+export const TEMPO_W = 0.65, TEMPO_TOL_IVL = 40, TEMPO_TOL_ALIGN = 120;
+export function tempoStats(bpm: number, taps: number[]) {
+  const I = 60000 / bpm, t = taps.slice(0, TEMPO_TAPS);
+  const ivl = t.slice(1).map((v, i) => v - t[i]);
+  const meanIvl = ivl.reduce((a, v) => a + v, 0) / ivl.length;
+  const ivlErr = ivl.reduce((a, v) => a + Math.abs(v - I), 0) / ivl.length;
+  const off = t.map((v, k) => v - (k + 1) * I);
+  const align = off.reduce((a, v) => a + Math.abs(v), 0) / off.length;
+  const lateness = off.reduce((a, v) => a + v, 0) / off.length;
+  const score = Math.round(TEMPO_W * gauss(ivlErr, TEMPO_TOL_IVL) + (1 - TEMPO_W) * gauss(align, TEMPO_TOL_ALIGN));
+  return { I, meanIvl, ivlErr, align, lateness, score };
+}
 /** Esquiva: 100·(1 − e^(−s/ESQ_TAU)) for s seconds survived → 5 s ≈ 63, 10 s ≈ 86, 15 s ≈ 95. */
 export const ESQ_TAU = 5;
 export const ESQ_MAX_MS = 60000;
@@ -100,32 +118,31 @@ export function genSensorial(game: TvGame, r: Rand): SensParams {
       return { target: t };
     }
     case 'split': {
+      // always a fraction (never a percentage)
       const from = r() < 0.5 ? 'left' : 'right';
-      let frac: number, label: string;
-      if (r() < 0.5) {
-        let p: number;
-        do p = randInt(r, 3, 97); while (p % 10 === 0 || p === 25 || p === 75);
-        frac = p / 100; label = p + '%';
-      } else {
-        let den: number, num: number;
-        do { den = pick(r, [3, 5, 6, 7, 8, 9, 11, 12]); num = randInt(r, 1, den - 1); } while (gcd(num, den) !== 1);
-        frac = num / den; label = `${num}/${den}`;
-      }
+      let den: number, num: number;
+      do { den = pick(r, [3, 5, 6, 7, 8, 9, 11, 12]); num = randInt(r, 1, den - 1); } while (gcd(num, den) !== 1);
+      const frac = num / den, label = `${num}/${den}`;
       return { label, from, target: from === 'left' ? frac : 1 - frac };
     }
     case 'track': {
       for (;;) {
-        const T = 1.5 + r() * 0.8, x0 = randInt(r, 30, 140), land = randInt(r, 300, 770), y0 = randInt(r, 40, 220), vy = randInt(r, 200, 420);
+        // half of the rounds bounce off the right wall: the "unfolded" landing is past TRACK_W and gets mirrored
+        const bounce = r() < 0.5;
+        const T = 1.5 + r() * 0.8, x0 = randInt(r, 30, 140), unf = bounce ? randInt(r, 850, 1450) : randInt(r, 300, 770), y0 = randInt(r, 40, 220), vy = randInt(r, 200, 420);
         const g = (2 * (y0 + vy * T)) / (T * T);
         if (y0 + (vy * vy) / (2 * g) > 470) continue;
-        return { x0, y0, vx: (land - x0) / T, vy, g, T, hide: T * (0.5 + r() * 0.15), land };
+        return { x0, y0, vx: (unf - x0) / T, vy, g, T, hide: T * (0.5 + r() * 0.15), land: bounce ? 2 * TRACK_W - unf : unf };
       }
     }
   }
 }
 
-/** Position of the projectile at time t (units, y up from the landing line). */
-export const trackAt = (p: TrackP, t: number) => ({ x: p.x0 + p.vx * t, y: p.y0 + p.vy * t - (p.g * t * t) / 2 });
+/** Position of the projectile at time t (units, y up from the landing line); bounces off the right wall. */
+export const trackAt = (p: TrackP, t: number) => {
+  const x = p.x0 + p.vx * t;
+  return { x: x > TRACK_W ? 2 * TRACK_W - x : x, y: p.y0 + p.vy * t - (p.g * t * t) / 2 };
+};
 
 export interface SensResult { score: number; err: number; expected: string }
 /**
@@ -141,14 +158,11 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
       return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} ovelles · has dit ${g}` };
     }
     case 'tempo': {
-      const { bpm } = p as TempoP, I = 60000 / bpm;
+      const { bpm } = p as TempoP;
       const taps = Array.isArray(answer) ? answer.map(Number).filter(Number.isFinite) : [];
-      if (taps.length < TEMPO_TAPS) return { score: 0, err: Infinity, expected: `Ritme de ${bpm} bpm (${Math.round(I)} ms)` };
-      const d = taps.slice(0, TEMPO_TAPS).map((t, k) => t - (k + 1) * I);
-      const mean = d.reduce((a, b) => a + b, 0) / d.length;
-      const sd = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / d.length);
-      const err = 0.6 * Math.abs(mean) + 0.4 * sd;
-      return { score: gauss(err, TOL.tempo), err, expected: `Ritme de ${bpm} bpm · anaves ${mean >= 0 ? 'tard' : 'avançat'} ${Math.abs(Math.round(mean))} ms de mitjana` };
+      if (taps.length < TEMPO_TAPS) return { score: 0, err: Infinity, expected: `Només ${taps.length} de ${TEMPO_TAPS} tocs` };
+      const s = tempoStats(bpm, taps);
+      return { score: s.score, err: s.ivlErr, expected: `Objectiu: un toc cada ${Math.round(s.I)} ms · tu: cada ${Math.round(s.meanIvl)} ms, error entre tocs ±${Math.round(s.ivlErr)} ms · desfasament mitjà ${Math.round(s.align)} ms` };
     }
     case 'angle': {
       // > 360°: full accumulated angle (extra or missing turns count); otherwise shortest circular difference
@@ -174,7 +188,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     case 'track': {
       const { land } = p as TrackP, x = Number(answer) || 0;
       const err = Math.abs(x - land);
-      return { score: gauss(err, TOL.track), err, expected: `Has fallat per ${Math.round(err)} ${x < land ? 'curt' : 'llarg'} (d'un camp de ${TRACK_W})` };
+      return { score: gauss(err, TOL.track), err, expected: `Has marcat ${Math.round(err)} ${x < land ? 'massa a l\'esquerra' : 'massa a la dreta'} (d'un camp de ${TRACK_W})` };
     }
   }
 }
@@ -221,18 +235,17 @@ export function exactLabel(game: TvGame, p: SensParams, answer: unknown): string
   switch (game) {
     case 'ovelles': { const g = Math.round(Number(answer) || 0), n = (p as OvellesP).n; return `ha dit ${g} (${sign(g - n)})`; }
     case 'tempo': {
-      const I = 60000 / (p as TempoP).bpm, t = Array.isArray(answer) ? answer.map(Number) : [];
+      const t = Array.isArray(answer) ? answer.map(Number) : [];
       if (t.length < TEMPO_TAPS) return `només ${t.length} de ${TEMPO_TAPS} tocs`;
-      const d = t.slice(0, TEMPO_TAPS).map((v, k) => v - (k + 1) * I);
-      const mean = d.reduce((a, v) => a + v, 0) / d.length, sd = Math.sqrt(d.reduce((a, v) => a + (v - mean) ** 2, 0) / d.length);
-      return `${Math.abs(mean) < 5 ? 'clavat' : `${Math.abs(Math.round(mean))} ms ${mean > 0 ? 'tard' : 'avançat'}`} · irregular ±${Math.round(sd)} ms`;
+      const s = tempoStats((p as TempoP).bpm, t);
+      return `cada ${Math.round(s.meanIvl)} ms (${sign(Math.round(s.meanIvl - s.I))}) · ±${Math.round(s.ivlErr)} entre tocs · desfasat ${Math.round(s.align)} ms`;
     }
     case 'angle': { const a = Math.max(0, Number(answer) || 0), t = (p as AngleP).target; return `ha fet ${Math.round(a)}° (${sign(Math.round(t > 360 ? a - t : ((((a % 360) - t + 540) % 360) - 180)))}°)`; }
     case 'split': {
       const s = p as SplitP, x = Number(answer) || 0, yours = (s.from === 'left' ? x : 1 - x) * 100, goal = (s.from === 'left' ? s.target : 1 - s.target) * 100;
       return `ha marcat ${yours.toFixed(1).replace('.', ',')}% (${sign(yours - goal, 1)})`;
     }
-    case 'track': { const x = Number(answer) || 0, l = (p as TrackP).land; return `${Math.round(Math.abs(x - l))} ${x < l ? 'curt' : 'llarg'}`; }
+    case 'track': { const x = Number(answer) || 0, l = (p as TrackP).land; return `${Math.round(Math.abs(x - l))} ${x < l ? 'a l\'esquerra' : 'a la dreta'}`; }
     case 'esquiva': return `ha aguantat ${(Math.min(ESQ_MAX_MS, Math.max(0, Number(answer) || 0)) / 1000).toFixed(1).replace('.', ',')} s`;
   }
 }

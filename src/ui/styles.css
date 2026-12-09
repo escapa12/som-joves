@@ -387,6 +387,7 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-track { border-radius: var(--radius); }
 .tv-sky { fill: #1c2a44; }
 .tv-ground { stroke: var(--green); stroke-width: 6; }
+.tv-wall { stroke: var(--muted); stroke-width: 6; }
 .tv-launch { fill: var(--muted); }
 .tv-score small { font-size: .9rem; font-weight: 600; color: var(--muted); }
 .tv-path { fill: none; stroke: var(--green); stroke-width: 3; stroke-dasharray: 6 8; opacity: .8; }
@@ -395,6 +396,7 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-pad.beat { background: var(--accent); color: var(--accent-ink); transform: scale(1.08); }
 .tv-pad.flash { background: #5be3a8aa; transform: scale(.96); }
 .tv-taps { display: grid; grid-template-columns: repeat(8, 1fr); gap: .25rem; }
+.tv-taps.seven { grid-template-columns: repeat(7, 1fr); }
 .tv-taps span { text-align: center; font-size: .75rem; font-weight: 700; padding: .35rem 0; border-radius: 8px; background: var(--card2); font-variant-numeric: tabular-nums; }
 .tv-taps .good { background: #5be3a833; color: var(--green); }
 .tv-taps .meh { background: #ffcc3333; color: var(--accent); }

@@ -1660,22 +1660,20 @@ begin
         v_params := jsonb_build_object('target', v_t);
       elsif v_game = 'split' then
         v_from := case when random() < 0.5 then 'left' else 'right' end;
-        if random() < 0.5 then
-          loop v_t := tv_rand(3, 97); exit when v_t % 10 <> 0 and v_t not in (25, 75); end loop;
-          v_frac := v_t / 100.0; v_label := v_t || '%';
-        else
-          loop c := (array[3, 5, 6, 7, 8, 9, 11, 12])[tv_rand(1, 8)]; a := tv_rand(1, c - 1); exit when gcd(a, c) = 1; end loop;
-          v_frac := a::float8 / c; v_label := a || '/' || c;
-        end if;
+        -- always a fraction (never a percentage)
+        loop c := (array[3, 5, 6, 7, 8, 9, 11, 12])[tv_rand(1, 8)]; a := tv_rand(1, c - 1); exit when gcd(a, c) = 1; end loop;
+        v_frac := a::float8 / c; v_label := a || '/' || c;
         v_params := jsonb_build_object('label', v_label, 'from', v_from, 'target', case when v_from = 'left' then v_frac else 1 - v_frac end);
       else -- track
         loop
-          v_flight := 1.5 + random() * 0.8; v_x0 := tv_rand(30, 140); v_land := tv_rand(300, 770); v_y0 := tv_rand(40, 220); v_vy := tv_rand(200, 420);
+          -- half of the rounds bounce off the right wall (x = 800): unfolded landing 850–1450, mirrored
+          v_flight := 1.5 + random() * 0.8; v_x0 := tv_rand(30, 140); v_y0 := tv_rand(40, 220); v_vy := tv_rand(200, 420);
+          v_land := case when random() < 0.5 then tv_rand(850, 1450) else tv_rand(300, 770) end;
           v_g := 2 * (v_y0 + v_vy * v_flight) / (v_flight * v_flight);
           exit when v_y0 + v_vy * v_vy / (2 * v_g) <= 470;
         end loop;
         v_params := jsonb_build_object('x0', v_x0, 'y0', v_y0, 'vx', (v_land - v_x0) / v_flight, 'vy', v_vy, 'g', v_g, 'T', v_flight,
-          'hide', v_flight * (0.5 + random() * 0.15), 'land', v_land);
+          'hide', v_flight * (0.5 + random() * 0.15), 'land', case when v_land > 800 then 1600 - v_land else v_land end);
       end if;
       insert into tv_items(day, idx, data) values (p_day, i, jsonb_build_object('game', v_game, 'params', v_params));
     end loop;
@@ -1804,16 +1802,22 @@ begin
     elsif v_game = 'track' then
       v_a := coalesce((p_answer #>> '{}')::float8, 0);
       v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);
-      v_exp := 'Has fallat per ' || round(v_err::numeric) || case when v_a < (pr->>'land')::float8 then ' curt' else ' llarg' end || ' (d''un camp de 800)';
-    else -- tempo: 8 tap times (ms after the last reference beat)
+      v_exp := 'Has marcat ' || round(v_err::numeric) || case when v_a < (pr->>'land')::float8 then ' massa a l''esquerra' else ' massa a la dreta' end || ' (d''un camp de 800)';
+    else -- tempo: 8 tap times (ms after the last reference beat). Same as tempoStats() in logic.ts:
+         -- 65 % rhythm (mean |interval − beat|, tol 40 ms) + 35 % alignment (mean |tap − beat|, tol 120 ms)
       v_I := 60000.0 / (pr->>'bpm')::float8;
-      if jsonb_typeof(p_answer) <> 'array' or jsonb_array_length(p_answer) < 8 then v_score := 0; v_err := null;
+      if jsonb_typeof(p_answer) <> 'array' or jsonb_array_length(p_answer) < 8 then
+        v_score := 0; v_exp := 'Només ' || coalesce(jsonb_array_length(p_answer), 0) || ' de 8 tocs';
       else
-        select avg(t.v::float8 - t.k * v_I), stddev_pop(t.v::float8 - t.k * v_I) into v_mean, v_sd
-          from jsonb_array_elements_text(p_answer) with ordinality t(v, k) where t.k <= 8;
-        v_err := 0.6 * abs(v_mean) + 0.4 * v_sd; v_score := tv_gauss(v_err, 60);
+        with t as (select x.v::float8 v, x.k from jsonb_array_elements_text(p_answer) with ordinality x(v, k) where x.k <= 8),
+             i as (select v - lag(v) over (order by k) gap from t)
+        select (select avg(abs(gap - v_I)) from i where gap is not null), (select avg(gap) from i where gap is not null),
+               (select avg(abs(v - k * v_I)) from t)
+          into v_err, v_mean, v_sd;
+        v_score := round(0.65 * tv_gauss(v_err, 40) + 0.35 * tv_gauss(v_sd, 120));
+        v_exp := 'Objectiu: un toc cada ' || round(v_I::numeric) || ' ms · tu: cada ' || round(v_mean::numeric) || ' ms, error entre tocs ±'
+          || round(v_err::numeric) || ' ms · desfasament mitjà ' || round(v_sd::numeric) || ' ms';
       end if;
-      v_exp := 'Ritme de ' || (pr->>'bpm') || ' bpm' || coalesce(' · anaves ' || case when v_mean >= 0 then 'tard' else 'avançat' end || ' ' || round(abs(v_mean)::numeric) || ' ms de mitjana', '');
     end if;
   end if;
 
