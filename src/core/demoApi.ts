@@ -2,7 +2,7 @@
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
-import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow } from './types';
+import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow, TvRoundRow } from './types';
 import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, KNOW_CATS, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
@@ -642,6 +642,18 @@ export class DemoApi implements Api {
       acc.set(key, r);
     }
     return [...acc.values()];
+  }
+  async tvRounds(): Promise<TvRoundRow[]> {
+    const today = this.madrid();
+    await this.tvSeed(today);
+    const out: TvRoundRow[] = [];
+    for (const p of this.tvP) {
+      if (p.day >= today || p.answered === null) continue;
+      const d = this.tvD.find((x) => x.day === p.day), data = d?.items[p.idx]?.data as any;
+      if (!d || !data) continue;
+      out.push({ member_id: p.member_id, day: p.day, kind: d.kind, cat: data.cat ?? data.game, data, answer: p.answer, score: p.score ?? 0, correct: p.correct, ms: p.ms });
+    }
+    return out;
   }
   /** Demo only: switch today's challenge (Seny / Rauxa) and wipe my plays of today. */
   async tvDemoForce(kind: TvKind) {

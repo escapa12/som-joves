@@ -1,7 +1,7 @@
 // Seny i Rauxa stats page ("NBA" style): per-member numbers and the awards ("el que en sap més de…").
 // Pure: built from tv_stats() rows (per member × category/game) and tv_history() boards (per day).
-import { GAMES, KNOW_CATS, rankBoard, SENS_ROUNDS, winners, type DayRow, type TvGame, type TvKind } from './logic';
-import type { TvStatRow } from '../../core/types';
+import { GAMES, KNOW_CATS, rankBoard, scoreSensorial, SENS_ROUNDS, winners, type DayRow, type SensParams, type TvGame, type TvKind } from './logic';
+import type { TvPlay, TvRoundRow, TvStatRow } from '../../core/types';
 
 export interface CatStat { n: number; score: number; correct: number; msCorrect: number; best: number | null }
 export interface MemberStats {
@@ -94,3 +94,68 @@ export function awards(stats: MemberStats[]): Award[] {
 
 export const SENY_COLS = KNOW_CATS;
 export const RAUXA_COLS: TvGame[] = GAMES;
+
+// ───────────── detailed stats of one prova (a Seny category or a Rauxa game) ─────────────
+export interface ProvaStat {
+  member_id: string;
+  n: number;            // rounds played
+  avg: number;          // Seny: % hits · Rauxa: mean /100
+  best: number;         // best /100 (Rauxa)
+  correct: number;      // Seny: hits
+  avgMs: number | null; // Seny: mean time of a hit
+  bestMs: number | null;// Seny: fastest hit
+  streak: number;       // Seny: longest run of hits in a row
+  blank: number;        // Seny: «No ho sé» / out of time
+  nailed: number;       // Rauxa: rounds ≥ 90
+  err: number | null;   // Rauxa: mean error in the game's own unit (esquiva: mean seconds)
+  bestErr: number | null; // Rauxa: smallest error (esquiva: longest seconds)
+  sd: number | null;    // Rauxa: spread of the /100 (lower = more regular)
+}
+
+/** Error of one Rauxa round in the game's own unit (polles, ms, °, % points, px; esquiva: seconds survived). */
+export function naturalErr(game: TvGame, params: SensParams, answer: unknown): number | null {
+  const r = scoreSensorial(game, params, answer);
+  if (!Number.isFinite(r.err)) return null;
+  if (game === 'ovelles') return Math.round(r.err * (params as { n: number }).n);
+  if (game === 'split') return r.err * 100;
+  return r.err;
+}
+
+export function buildProva(rows: TvRoundRow[], kind: TvKind, cat: string): ProvaStat[] {
+  const by = new Map<string, TvRoundRow[]>();
+  for (const r of rows) if (r.kind === kind && r.cat === cat) (by.get(r.member_id) ?? by.set(r.member_id, []).get(r.member_id)!).push(r);
+  return [...by.entries()].map(([member_id, rs]) => {
+    rs.sort((a, b) => a.day.localeCompare(b.day));
+    const n = rs.length, scores = rs.map((r) => r.score);
+    const mean = scores.reduce((a, v) => a + v, 0) / n;
+    const s: ProvaStat = { member_id, n, avg: mean, best: Math.max(...scores), correct: 0, avgMs: null, bestMs: null, streak: 0, blank: 0, nailed: 0, err: null, bestErr: null, sd: null };
+    if (kind === 'coneixement') {
+      const hits = rs.filter((r) => r.correct), ms = hits.map((r) => r.ms).filter((v): v is number => v !== null);
+      s.correct = hits.length; s.avg = (100 * hits.length) / n;
+      s.avgMs = ms.length ? ms.reduce((a, v) => a + v, 0) / ms.length : null;
+      s.bestMs = ms.length ? Math.min(...ms) : null;
+      let run = 0; for (const r of rs) { run = r.correct ? run + 1 : 0; s.streak = Math.max(s.streak, run); }
+      s.blank = rs.filter((r) => r.answer === null || r.answer === undefined).length;
+    } else {
+      s.nailed = scores.filter((v) => v >= 90).length;
+      s.sd = n > 1 ? Math.sqrt(scores.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : null;
+      const errs = rs.map((r) => { const d = r.data as { game: TvGame; params: SensParams }; return naturalErr(d.game, d.params, r.answer); }).filter((v): v is number => v !== null);
+      if (errs.length) {
+        s.err = errs.reduce((a, v) => a + v, 0) / errs.length;
+        s.bestErr = cat === 'esquiva' ? Math.max(...errs) : Math.min(...errs);
+      }
+    }
+    return s;
+  });
+}
+
+/** One round's answers, best first: Rauxa by /100; Seny hits first and then the fastest. Not answered goes last. */
+export function roundOrder(ids: string[], play: (m: string) => TvPlay | undefined, kind: TvKind): string[] {
+  const key = (m: string): [number, number] => {
+    const p = play(m);
+    if (!p?.answered) return [-2, 0];
+    if (kind === 'sensorial') return [p.score ?? 0, 0];
+    return [p.correct ? 1 : p.answer === null ? -1 : 0, -(p.ms ?? Infinity)];
+  };
+  return [...ids].sort((a, b) => { const x = key(a), y = key(b); return y[0] - x[0] || y[1] - x[1]; });
+}

@@ -2,7 +2,7 @@ import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
   Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
   FsRank, FsVote, FsVoteDraft, FsVoteFilter, EqState, EqResult, EqDay, EqQueued, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued,
-  TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvStatRow,
+  TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvStatRow, TvRoundRow,
 } from './types';
 
 export type MeetupDraft = Omit<Meetup, 'id' | 'created_at' | 'created_by' | 'deleted_at' | 'attendance'> & { id?: string };
@@ -96,6 +96,8 @@ export interface Api {
   tvHistory(limit: number): Promise<TvDay[]>;
   /** Per member × category/game totals over closed days (stats page). */
   tvStats(): Promise<TvStatRow[]>;
+  /** Every answered round of closed days, for the detailed per-prova stats. */
+  tvRounds(): Promise<TvRoundRow[]>;
   /** Totals of one day (no answers): today's table is visible before playing. */
   tvBoard(day: string): Promise<TvDay['board']>;
 

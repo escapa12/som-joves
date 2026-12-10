@@ -1886,6 +1886,19 @@ language sql stable security definer set search_path = public, extensions as $fn
 $fn$;
 grant execute on function tv_stats() to authenticated;
 
+-- Every answered round of closed days (detailed per-prova stats; computed in the app, src/modules/formatgets/stats.ts).
+create or replace function tv_rounds()
+returns table(member_id uuid, day date, kind text, cat text, data jsonb, answer jsonb, score numeric, correct boolean, ms int)
+language sql stable security definer set search_path = public, extensions as $fn$
+  select p.member_id, p.day, d.kind, coalesce(i.data->>'cat', i.data->>'game'), i.data, p.answer, p.score, p.correct, p.ms
+  from tv_plays p
+  join tv_days d on d.day = p.day
+  join tv_items i on i.day = p.day and i.idx = p.idx
+  where p.day < eq_today_date() and p.answered_at is not null and is_member()
+  order by p.day, p.idx
+$fn$;
+grant execute on function tv_rounds() to authenticated;
+
 -- Board of one day (totals only, no answers), any day up to today: lets everyone see today's table before playing.
 create or replace function tv_board(p_day date) returns jsonb
 language sql stable security definer set search_path = public, extensions as $fn$

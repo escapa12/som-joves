@@ -13,7 +13,7 @@ import { Game } from './games';
 import { Quiz } from './Quiz';
 import { Stats } from './Stats';
 import { Flag } from './Flag';
-import { awards, buildStats } from './stats';
+import { awards, buildStats, roundOrder } from './stats';
 
 // Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
 // that category's cheese. First to complete both cheeses (6 + 6) wins the season.
@@ -470,7 +470,7 @@ function Day({ day }: { day: string }) {
                 </>
               ) : <b class="small">{GAME_INFO[d.game as TvGame].emoji} {GAME_INFO[d.game as TvGame].name}{roundLabel(d.game, d.params)}</b>}
               <div class="stack tight tv-answers">
-                {ids.map((m) => {
+                {roundOrder(ids, (m) => playOf(m, it.idx), kind).map((m) => {
                   const p = playOf(m, it.idx);
                   const ans = !p?.answered ? '—' : kind === 'coneixement'
                     ? (d.input === 'choice' ? (p.answer === null ? '⏰' : d.options[Number(p.answer)] ?? '?') : String(p.answer ?? '⏰'))

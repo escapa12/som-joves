@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { api, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
 import { href } from '../../core/router';
-import type { TvDay, TvStatRow } from '../../core/types';
+import type { TvDay, TvRoundRow, TvStatRow } from '../../core/types';
 import { Avatar, Header, Segmented } from '../../ui/components';
-import { CAT_INFO, GAME_INFO, KIND_INFO, SENS_ROUNDS, type TvKind } from './logic';
-import { awards, buildStats, catValue, RAUXA_COLS, SENY_COLS, type MemberStats } from './stats';
+import { CAT_INFO, GAME_INFO, KIND_INFO, SENS_ROUNDS, type TvGame, type TvKind } from './logic';
+import { awards, buildProva, buildStats, catValue, RAUXA_COLS, SENY_COLS, type MemberStats, type ProvaStat } from './stats';
 
-interface Col { key: string; label: string; title: string; get: (m: MemberStats) => number | null; fmt: (v: number) => string; low?: boolean }
+interface Col<R = MemberStats> { key: string; label: string; title: string; get: (m: R) => number | null; fmt: (v: number) => string; low?: boolean }
 const f1 = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
 const pct = (v: number) => Math.round(v) + '%';
 
@@ -33,69 +33,125 @@ function columns(kind: TvKind): Col[] {
   ];
 }
 
+/** Unit of each Rauxa game's error (esquiva: seconds survived, higher is better). */
+const ERR: Record<TvGame, { label: string; title: string; fmt: (v: number) => string }> = {
+  ovelles: { label: 'Error', title: 'Error mitjà (polles de diferència)', fmt: (v) => '±' + f1(v) },
+  tempo: { label: 'Error', title: 'Error mitjà entre tocs (ms)', fmt: (v) => '±' + Math.round(v) + 'ms' },
+  angle: { label: 'Error', title: 'Error mitjà (graus)', fmt: (v) => '±' + f1(v) + '°' },
+  split: { label: 'Error', title: 'Error mitjà (punts de %)', fmt: (v) => '±' + f1(v) + '%' },
+  track: { label: 'Error', title: "Error mitjà (d'un camp de 800)", fmt: (v) => '±' + Math.round(v) },
+  esquiva: { label: 'Temps', title: 'Temps mitjà aguantat', fmt: (v) => f1(v) + 's' },
+};
+
+function provaColumns(kind: TvKind, cat: string): Col<ProvaStat>[] {
+  if (kind === 'coneixement') return [
+    { key: 'n', label: 'Preg.', title: 'Preguntes respostes', get: (r) => r.n, fmt: String },
+    { key: 'correct', label: '✅', title: 'Encerts', get: (r) => r.correct, fmt: String },
+    { key: 'avg', label: '%', title: "Percentatge d'encert", get: (r) => r.avg, fmt: pct },
+    { key: 'avgMs', label: '⏱️', title: 'Temps mitjà per encert', get: (r) => r.avgMs, fmt: (v) => f1(v / 1000) + 's', low: true },
+    { key: 'bestMs', label: '⚡', title: 'Encert més ràpid', get: (r) => r.bestMs, fmt: (v) => f1(v / 1000) + 's', low: true },
+    { key: 'streak', label: '🔥', title: "Ratxa més llarga d'encerts seguits", get: (r) => r.streak, fmt: String },
+    { key: 'blank', label: '🤷', title: 'No ho sé o sense temps', get: (r) => r.blank, fmt: String, low: true },
+  ];
+  const e = ERR[cat as TvGame], esq = cat === 'esquiva';
+  return [
+    { key: 'n', label: 'R', title: 'Rondes jugades', get: (r) => r.n, fmt: String },
+    { key: 'avg', label: 'Mitj.', title: 'Nota mitjana /100', get: (r) => r.avg, fmt: (v) => String(Math.round(v)) },
+    { key: 'best', label: 'Màx', title: 'Millor nota /100', get: (r) => r.best, fmt: (v) => String(Math.round(v)) },
+    { key: 'nailed', label: '🎯', title: 'Rondes de 90 o més', get: (r) => r.nailed, fmt: String },
+    { key: 'err', label: e.label, title: e.title, get: (r) => r.err, fmt: e.fmt, low: !esq },
+    { key: 'bestErr', label: esq ? 'Rècord' : 'Millor', title: esq ? 'Rècord (segons aguantats)' : 'Error més petit en una ronda', get: (r) => r.bestErr, fmt: e.fmt, low: !esq },
+    { key: 'sd', label: 'σ', title: 'Regularitat: desviació de la nota (com més baixa, més regular)', get: (r) => r.sd, fmt: (v) => String(Math.round(v)), low: true },
+  ];
+}
+
+/** Sortable table (sticky player column, leader of each column highlighted). */
+function SortTable<R extends { member_id: string }>({ rows, cols, def, meId }: { rows: R[]; cols: Col<R>[]; def: string; meId: string | null }) {
+  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: def, desc: true });
+  const col = cols.find((c) => c.key === sort.key) ?? cols.find((c) => c.key === def)!;
+  const list = [...rows].sort((a, b) => {
+    const x = col.get(a), y = col.get(b);
+    if (x === null) return 1; if (y === null) return -1;
+    return (sort.desc !== !!col.low ? y - x : x - y) || ((b as any).n ?? 0) - ((a as any).n ?? 0) || a.member_id.localeCompare(b.member_id);
+  });
+  const leader = (c: Col<R>) => {
+    const vs = list.map(c.get).filter((v): v is number => v !== null);
+    return vs.length ? (c.low ? Math.min(...vs) : Math.max(...vs)) : null;
+  };
+  return (
+    <>
+      <div class="tv-st-wrap">
+        <table class="tv-st">
+          <thead>
+            <tr>
+              <th class="sticky">Jugador</th>
+              {cols.map((c) => (
+                <th title={c.title} class={col.key === c.key ? 'on' : ''} onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
+                  {c.label}{col.key === c.key ? (sort.desc !== !!c.low ? '↓' : '↑') : ''}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((m) => (
+              <tr class={m.member_id === meId ? 'me' : ''}>
+                <td class="sticky"><a class="row small-gap" href={href('formatgets/p/' + m.member_id)}><Avatar m={memberById(m.member_id)} size={24} /><span class="tv-st-name">{memberById(m.member_id)?.nickname ?? '?'}</span></a></td>
+                {cols.map((c) => {
+                  const v = c.get(m), best = leader(c);
+                  return <td class={v !== null && v === best && list.length > 1 ? 'lead' : ''}>{v === null ? '—' : c.fmt(v)}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small" style={{ margin: 0 }}>{cols.map((c) => { const t = c.title.charAt(0).toLowerCase() + c.title.slice(1); return t.startsWith(c.label.toLowerCase()) ? c.title : `${c.label} ${t}`; }).join(' · ')}. En groc, el millor de cada columna. Només dies tancats.</p>
+    </>
+  );
+}
+
 export function Stats() {
   const { data, meId } = useStore();
   const [kind, setKind] = useState<TvKind>('coneixement');
   const [rows, setRows] = useState<TvStatRow[] | null>(null);
   const [days, setDays] = useState<TvDay[] | null>(null);
-  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: 'avg', desc: true });
+  const [rounds, setRounds] = useState<TvRoundRow[] | null>(null);
+  const [cat, setCat] = useState<string>(SENY_COLS[0]);
   useEffect(() => {
     api.tvStats().then(setRows).catch((e) => { toast(humanError(e), 'err'); setRows([]); });
+    api.tvRounds().then(setRounds).catch(() => setRounds([]));
     api.tvHistory(2000).then(setDays).catch(() => setDays([]));
   }, []);
   const ids = data.members.filter((m) => m.active).map((m) => m.id);
   const stats = useMemo(() => (rows && days ? buildStats(ids, rows, days) : null), [rows, days, ids.join()]);
   const cols = columns(kind);
   const played = (m: MemberStats) => (kind === 'coneixement' ? m.seny.days : m.rauxa.days) > 0;
-  const col = cols.find((c) => c.key === sort.key) ?? cols[3];
-  const list = (stats ?? []).filter(played).sort((a, b) => {
-    const x = col.get(a), y = col.get(b);
-    if (x === null) return 1; if (y === null) return -1;
-    return sort.desc !== !!col.low ? y - x : x - y;
-  });
-  const leader = (c: Col) => {
-    const vs = list.map(c.get).filter((v): v is number => v !== null);
-    return vs.length ? (c.low ? Math.min(...vs) : Math.max(...vs)) : null;
-  };
+  const list = (stats ?? []).filter(played);
+  const prova = useMemo(() => (rounds ? buildProva(rounds, kind, cat).filter((r) => ids.includes(r.member_id)) : null), [rounds, kind, cat, ids.join()]);
+  const cats: [string, string][] = kind === 'coneixement' ? SENY_COLS.map((c) => [c, `${CAT_INFO[c].emoji} ${CAT_INFO[c].name}`]) : RAUXA_COLS.map((g) => [g, `${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`]);
   const aw = stats ? awards(stats.filter(played)).filter((a) => a.kind === kind) : [];
   const info = KIND_INFO[kind];
 
   return (
     <div class="page">
       <Header title="📊 Estadístiques" back="formatgets" />
-      <Segmented value={kind} onChange={(k) => { setKind(k); setSort({ key: 'avg', desc: true }); }}
+      <Segmented value={kind} onChange={(k) => { setKind(k); setCat(k === 'coneixement' ? SENY_COLS[0] : RAUXA_COLS[0]); }}
         options={[['coneixement', `${KIND_INFO.coneixement.emoji} Seny`], ['sensorial', `${KIND_INFO.sensorial.emoji} Rauxa`]]} />
 
       {!stats ? <p class="muted">Carregant…</p> : list.length === 0 ? <p class="muted small">Encara no hi ha cap dia de {info.name} tancat.</p> : (
         <>
           <section class="stack tight">
-            <h3 class="section-title">Taula ({list.length} jugadors · toca una columna per ordenar)</h3>
-            <div class="tv-st-wrap" key={kind}>
-              <table class="tv-st">
-                <thead>
-                  <tr>
-                    <th class="sticky">Jugador</th>
-                    {cols.map((c) => (
-                      <th title={c.title} class={sort.key === c.key ? 'on' : ''} onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
-                        {c.label}{sort.key === c.key ? (sort.desc !== !!c.low ? '↓' : '↑') : ''}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((m) => (
-                    <tr class={m.member_id === meId ? 'me' : ''}>
-                      <td class="sticky"><a class="row small-gap" href={href('formatgets/p/' + m.member_id)}><Avatar m={memberById(m.member_id)} size={24} /><span class="tv-st-name">{memberById(m.member_id)?.nickname ?? '?'}</span></a></td>
-                      {cols.map((c) => {
-                        const v = c.get(m), best = leader(c);
-                        return <td class={v !== null && v === best && list.length > 1 ? 'lead' : ''}>{v === null ? '—' : c.fmt(v)}</td>;
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <h3 class="section-title">General ({list.length} jugadors · toca una columna per ordenar)</h3>
+            <SortTable key={kind} rows={list} cols={cols} def="avg" meId={meId} />
+          </section>
+
+          <section class="stack tight">
+            <h3 class="section-title">🔍 Per prova</h3>
+            <div class="chips">
+              {cats.map(([c, l]) => <button class={'chip' + (c === cat ? ' on' : '')} onClick={() => setCat(c)}>{l}</button>)}
             </div>
-            <p class="muted small" style={{ margin: 0 }}>{cols.map((c) => `${c.label} ${c.title.toLowerCase()}`).join(' · ')}. En groc, el millor de cada columna. Només dies tancats.</p>
+            {!prova ? <p class="muted">Carregant…</p> : prova.length === 0 ? <p class="muted small">Encara ningú no ho ha jugat en un dia tancat.</p>
+              : <SortTable key={kind + cat} rows={prova} cols={provaColumns(kind, cat)} def="avg" meId={meId} />}
           </section>
 
           <section class="stack">
