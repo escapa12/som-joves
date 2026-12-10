@@ -78,3 +78,13 @@ describe('per-prova stats', () => {
     expect(roundOrder(['a', 'b', 'c'], (m) => rx[m], 'sensorial')).toEqual(['b', 'a', 'c']);
   });
 });
+
+describe('awards tie-break', () => {
+  it('Seny: same % → the faster on average wins', () => {
+    const r = (m: string, ms: number): TvStatRow => ({ member_id: m, kind: 'coneixement', cat: 'geo', n: 4, score: 3, correct: 3, ms_correct: ms, best: null });
+    const st = buildStats(['a', 'b'], [r('a', 15000), r('b', 9000)], []);
+    const geo = awards(st).find((x) => x.id === 'coneixement:geo')!;
+    expect(geo.winner).toBe('b');
+    expect(geo.value).toBe("75% d'encerts · 3 s per encert");
+  });
+});

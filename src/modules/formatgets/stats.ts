@@ -56,17 +56,18 @@ export interface Award { id: string; kind: TvKind; title: string; emoji: string;
 export const MIN_SAMPLE = 3; // rounds in that category to qualify (falls back to anyone if nobody has that many)
 
 const fmt1 = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
-interface AwardDef { id: string; kind: TvKind; title: string; emoji: string; what: string; get: (m: MemberStats) => number | null; n: (m: MemberStats) => number; lowWins?: boolean; show: (v: number) => string }
+interface AwardDef { id: string; kind: TvKind; title: string; emoji: string; what: string; get: (m: MemberStats) => number | null; n: (m: MemberStats) => number; lowWins?: boolean; show: (v: number) => string; /** tie-break: lower wins (Seny: mean ms per hit) */ tie?: (m: MemberStats) => number | null }
 
 const catDef = (kind: TvKind, cat: string, title: string, emoji: string, what: string): AwardDef => ({
   id: kind + ':' + cat, kind, title, emoji, what,
   get: (m) => catValue(m, kind, cat),
   n: (m) => (kind === 'coneixement' ? m.seny.cats : m.rauxa.cats)[cat]?.n ?? 0,
   show: (v) => (kind === 'coneixement' ? `${Math.round(v)}% d'encerts` : `${fmt1(v)}/100 de mitjana`),
+  tie: kind === 'coneixement' ? (m) => { const c = m.seny.cats[cat]; return c?.correct ? c.msCorrect / c.correct : null; } : undefined,
 });
 
 export const AWARDS: AwardDef[] = [
-  { id: 'seny:mvp', kind: 'coneixement', title: 'El Cervell', emoji: '🧠', what: 'millor mitjana diària de Seny', get: (m) => m.seny.dailyAvg, n: (m) => m.seny.days, show: (v) => `${fmt1(v)}/4 per dia` },
+  { id: 'seny:mvp', kind: 'coneixement', title: 'El Cervell', emoji: '🧠', what: 'millor mitjana diària de Seny', get: (m) => m.seny.dailyAvg, n: (m) => m.seny.days, tie: (m) => m.seny.avgMsHit, show: (v) => `${fmt1(v)}/4 per dia` },
   catDef('coneixement', 'lexic', 'El Pompeu Fabra', '✍️', 'el que en sap més de lèxic'),
   catDef('coneixement', 'mates', 'La Calculadora', '🧮', 'el que en sap més de mates'),
   catDef('coneixement', 'geo', 'El Geògraf', '🌍', 'el que en sap més de geografia'),
@@ -86,9 +87,12 @@ export function awards(stats: MemberStats[]): Award[] {
   return AWARDS.map((a) => {
     const cand = stats.map((m) => ({ m, v: a.get(m), n: a.n(m) })).filter((x) => x.v !== null && x.n > 0) as { m: MemberStats; v: number; n: number }[];
     const pool = cand.some((x) => x.n >= MIN_SAMPLE) ? cand.filter((x) => x.n >= MIN_SAMPLE) : cand;
-    pool.sort((x, y) => (a.lowWins ? x.v - y.v : y.v - x.v) || y.n - x.n);
+    const t = (m: MemberStats) => a.tie?.(m) ?? Infinity;
+    pool.sort((x, y) => (a.lowWins ? x.v - y.v : y.v - x.v) || (a.tie ? t(x.m) - t(y.m) : 0) || y.n - x.n);
     const w = pool[0];
-    return { id: a.id, kind: a.kind, title: a.title, emoji: a.emoji, what: a.what, winner: w?.m.member_id ?? null, value: w ? a.show(w.v) : '—' };
+    const tie = w && a.tie ? a.tie(w.m) : null;
+    return { id: a.id, kind: a.kind, title: a.title, emoji: a.emoji, what: a.what, winner: w?.m.member_id ?? null,
+      value: w ? a.show(w.v) + (tie !== null ? ` · ${fmt1(tie / 1000)} s per encert` : '') : '—' };
   });
 }
 
