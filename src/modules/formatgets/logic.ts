@@ -56,8 +56,9 @@ export function tempoStats(bpm: number, taps: number[]) {
   const off = t.map((v, k) => v - (k + 1) * I);
   const align = off.reduce((a, v) => a + Math.abs(v), 0) / off.length;
   const lateness = off.reduce((a, v) => a + v, 0) / off.length;
-  const score = Math.round(TEMPO_W * gauss(ivlErr, TEMPO_TOL_IVL) + (1 - TEMPO_W) * gauss(align, TEMPO_TOL_ALIGN));
-  return { I, meanIvl, ivlErr, align, lateness, score };
+  const rhythmScore = gauss(ivlErr, TEMPO_TOL_IVL), alignScore = gauss(align, TEMPO_TOL_ALIGN);
+  const score = Math.round(TEMPO_W * rhythmScore + (1 - TEMPO_W) * alignScore);
+  return { I, meanIvl, ivlErr, align, lateness, rhythmScore, alignScore, score };
 }
 /** Esquiva: 100·(1 − e^(−s/ESQ_TAU)) for s seconds survived → 5 s ≈ 63, 10 s ≈ 86, 15 s ≈ 95. */
 export const ESQ_TAU = 5;

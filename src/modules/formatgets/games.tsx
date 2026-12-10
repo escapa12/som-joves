@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
-  sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
+  sheepLayout, tempoStats, trackAt, TEMPO_REF, TEMPO_TAPS, TEMPO_W, TRACK_H, TRACK_W,
   type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
 
@@ -150,6 +150,8 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   });
 
   const mine = result && Array.isArray(result.answer) ? (result.answer as number[]) : null;
+  const sub = mine && mine.length >= TEMPO_TAPS ? tempoStats(params.bpm, mine) : null;
+  const pct = (w: number) => Math.round(w * 100) + ' %';
   return (
     <div class="stack">
       {phase === 'ready' && (
@@ -169,14 +171,14 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
       {phase === 'done' && !result && <p class="muted center-text">{busy ? 'Calculant…' : '…'}</p>}
       {mine && (
         <div class="card stack tight">
-          <span class="small muted">Temps entre tocs vs. el ritme ({Math.round(I)} ms) — compta un 65 %</span>
+          <div class="row small-gap"><span class="small muted grow">Temps entre tocs vs. el ritme ({Math.round(I)} ms) — compta un {pct(TEMPO_W)}</span>{sub && <b class="tv-pts">{sub.rhythmScore}/100</b>}</div>
           <div class="tv-taps seven">
             {mine.slice(1, TEMPO_TAPS).map((t, k) => {
               const d = Math.round(t - mine[k] - I);
               return <span class={Math.abs(d) < 25 ? 'good' : Math.abs(d) < 60 ? 'meh' : 'bad'}>{(d > 0 ? '+' : '') + d}</span>;
             })}
           </div>
-          <span class="small muted">Desfasament de cada toc respecte al cop — compta un 35 %</span>
+          <div class="row small-gap"><span class="small muted grow">Desfasament de cada toc respecte al cop — compta un {pct(1 - TEMPO_W)}</span>{sub && <b class="tv-pts">{sub.alignScore}/100</b>}</div>
           <div class="tv-taps">
             {Array.from({ length: TEMPO_TAPS }, (_, k) => {
               const t = mine[k];
