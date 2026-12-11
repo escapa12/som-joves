@@ -171,6 +171,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
       {phase === 'done' && !result && <p class="muted center-text">{busy ? 'Calculant…' : '…'}</p>}
       {mine && (
         <div class="card stack tight">
+          <TempoChart taps={mine} I={I} />
           <div class="row small-gap"><span class="small muted grow">Temps entre tocs vs. el ritme ({Math.round(I)} ms) — compta un {pct(TEMPO_W)}</span>{sub && <b class="tv-pts">{sub.rhythmScore}/100</b>}</div>
           <div class="tv-taps seven">
             {mine.slice(1, TEMPO_TAPS).map((t, k) => {
@@ -190,6 +191,35 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Each tap's offset from its beat (up = late, down = early). Lines = time between taps (rhythm), dots = offset from the beat. */
+const q = (v: number, a: number, b: number) => (Math.abs(v) < a ? 'good' : Math.abs(v) < b ? 'meh' : 'bad');
+export function TempoChart({ taps, I }: { taps: number[]; I: number }) {
+  const n = Math.min(taps.length, TEMPO_TAPS);
+  const off = Array.from({ length: n }, (_, k) => taps[k] - (k + 1) * I);
+  const M = Math.max(150, Math.ceil(Math.max(...off.map(Math.abs)) / 50) * 50);
+  const L = 46, Rx = 330, T = 14, B = 150, mid = (T + B) / 2;
+  const x = (k: number) => L + 10 + (k * (Rx - L - 20)) / (TEMPO_TAPS - 1);
+  const y = (v: number) => mid - (Math.max(-M, Math.min(M, v)) / M) * ((B - T) / 2);
+  const band = 40;
+  return (
+    <svg class="tv-tchart" viewBox="0 0 340 182" role="img" aria-label="El teu desfasament a cada toc">
+      <rect x={L} y={y(band)} width={Rx - L} height={y(-band) - y(band)} class="band" />
+      <line x1={L} x2={Rx} y1={mid} y2={mid} class="zero" />
+      <line x1={L} x2={L} y1={T} y2={B} class="axis" />
+      <text x={L - 6} y={y(M) + 4} class="lab" text-anchor="end">+{M}</text>
+      <text x={L - 6} y={mid + 4} class="lab" text-anchor="end">0</text>
+      <text x={L - 6} y={y(-M) + 4} class="lab" text-anchor="end">−{M}</text>
+      <text x={L + 6} y={T + 10} class="lab">⬆ tard</text>
+      <text x={L + 6} y={B - 4} class="lab">⬇ avançat</text>
+      <text x={Rx - 4} y={y(-band) - 4} class="lab good" text-anchor="end">molt bé</text>
+      {off.slice(1).map((v, k) => <line x1={x(k)} y1={y(off[k])} x2={x(k + 1)} y2={y(v)} class={'seg ' + q(v - off[k], 25, 60)} />)}
+      {off.map((v, k) => <circle cx={x(k)} cy={y(v)} r={6} class={'dot ' + q(v, 40, 100)} />)}
+      {Array.from({ length: TEMPO_TAPS }, (_, k) => <text x={x(k)} y={B + 14} class="lab" text-anchor="middle">{k + 1}</text>)}
+      <text x={(L + Rx) / 2} y={B + 30} class="lab" text-anchor="middle">Punts: desfasament de cada toc · Línies: temps entre tocs</text>
+    </svg>
   );
 }
 
