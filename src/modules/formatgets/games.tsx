@@ -94,6 +94,28 @@ function Bar({ ms }: { ms: number }) {
   return <div class="tv-timer"><span style={{ animationDuration: ms + 'ms' }} class="run" /></div>;
 }
 
+/** Angle and Fraccions: 20 s to answer; at 0 whatever is on screen is sent (nothing touched = no answer). The server checks it too. */
+export const TIME_MS = 20000;
+function TimeLimit({ onEnd }: { onEnd: () => void }) {
+  const [left, setLeft] = useState(TIME_MS / 1000);
+  const end = useRef(onEnd); end.current = onEnd;
+  useEffect(() => {
+    const t0 = performance.now();
+    const iv = setInterval(() => {
+      const l = Math.max(0, Math.ceil((TIME_MS - (performance.now() - t0)) / 1000));
+      setLeft(l);
+      if (l === 0) { clearInterval(iv); end.current(); }
+    }, 200);
+    return () => clearInterval(iv);
+  }, []);
+  return (
+    <div class="row small-gap tv-limit">
+      <div class="tv-timer grow"><span style={{ animationDuration: TIME_MS + 'ms' }} class={'run' + (left <= 5 ? ' hurry' : '')} /></div>
+      <b class={left <= 5 ? 'hurry' : ''}>{left} s</b>
+    </div>
+  );
+}
+
 // ───────────────────────── Tempo ─────────────────────────
 function click(ctx: AudioContext, at: number, accent: boolean) {
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -252,9 +274,11 @@ export function Angle({ params, onSubmit, result, busy }: GameProps<AngleP>) {
   };
   const [hx, hy] = pt(a);
   const [tx, ty] = pt(params.target, R + 14);
+  const send = () => onSubmit(moved ? Math.round(acc * 10) / 10 : null);
   return (
     <div class="stack">
       <p class="tv-ask">Fes un angle de <b>{params.target}°</b></p>
+      {!result && !busy && <TimeLimit onEnd={send} />}
       <svg ref={svg} viewBox={`0 0 ${S} ${S}`} class="tv-svg tv-angle"
         onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
         <circle cx={C} cy={C} r={R} class="tv-ring" />
@@ -268,7 +292,7 @@ export function Angle({ params, onSubmit, result, busy }: GameProps<AngleP>) {
         {result && <><line x1={C} y1={C} x2={tx} y2={ty} class="tv-target" /><circle cx={tx} cy={ty} r={6} class="tv-target-dot" /></>}
       </svg>
       {!result && <p class="muted small center-text" style={{ margin: 0 }}>Arrossega la bola. 0° és la línia de la dreta i es compta en sentit antihorari ↺{params.target > 360 ? '. Les voltes senceres compten!' : ''}</p>}
-      {!result && <button class="btn primary block" disabled={busy || !moved} onClick={() => onSubmit(Math.round(acc * 10) / 10)}>{busy ? '…' : 'Enviar'}</button>}
+      {!result && <button class="btn primary block" disabled={busy || !moved} onClick={send}>{busy ? '…' : 'Enviar'}</button>}
     </div>
   );
 }
@@ -286,9 +310,11 @@ export function Split({ params, onSubmit, result, busy }: GameProps<SplitP>) {
   };
   const toX = (f: number) => X0 + f * (X1 - X0);
   const left = params.from === 'left';
+  const send = () => onSubmit(x === null ? null : Math.round(x * 10000) / 10000);
   return (
     <div class="stack">
       <p class="tv-ask">Marca <b>{params.label}</b> des de l'extrem <b>{left ? 'esquerre ⬅️' : 'dret ➡️'}</b></p>
+      {!result && !busy && <TimeLimit onEnd={send} />}
       <svg ref={svg} viewBox={`0 0 ${SW} 90`} class="tv-svg tv-split"
         onPointerDown={(e) => { drag.current = true; (e.currentTarget as any).setPointerCapture?.(e.pointerId); move(e); }}
         onPointerMove={move} onPointerUp={() => { drag.current = false; }}>
@@ -303,7 +329,7 @@ export function Split({ params, onSubmit, result, busy }: GameProps<SplitP>) {
         {result && <><line x1={toX(params.target)} y1={LY - 16} x2={toX(params.target)} y2={LY + 16} class="tv-target" /></>}
       </svg>
       {!result && <p class="muted small center-text" style={{ margin: 0 }}>Toca o arrossega sobre la línia.</p>}
-      {!result && <button class="btn primary block" disabled={busy || x === null} onClick={() => onSubmit(Math.round(x! * 10000) / 10000)}>{busy ? '…' : 'Enviar'}</button>}
+      {!result && <button class="btn primary block" disabled={busy || x === null} onClick={send}>{busy ? '…' : 'Enviar'}</button>}
     </div>
   );
 }

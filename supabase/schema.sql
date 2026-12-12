@@ -1820,6 +1820,8 @@ begin
           || round(v_err::numeric) || ' ms';
       end if;
     end if;
+    -- angle and fraccions: 20 s to answer (TIME_MS in games.tsx; the app sends what you have at 20 s, + 2.5 s grace for the network)
+    if v_game in ('angle', 'split') and v_ms > 22500 then v_score := 0; v_exp := 'Temps esgotat (20 s)'; end if;
   end if;
 
   update tv_plays set answered_at = clock_timestamp(), answer = p_answer, correct = v_correct, score = v_score, ms = v_ms

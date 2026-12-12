@@ -349,6 +349,7 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-timer > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .1s linear; }
 .tv-timer > span.hurry { background: var(--red); }
 .tv-timer > span.run { width: 100%; animation: tv-shrink linear forwards; }
+.tv-limit b { min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; } .tv-limit b.hurry { color: var(--red); }
 @keyframes tv-shrink { to { width: 0; } }
 .tv-flag { width: min(220px, 70%); align-self: center; border-radius: 6px; box-shadow: 0 4px 16px #0008; }
 .tv-flag.small { width: 90px; align-self: flex-start; }

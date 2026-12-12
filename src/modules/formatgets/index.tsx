@@ -347,7 +347,7 @@ function Play() {
     setBusy(false);
   };
   const submit = async (answer: unknown) => {
-    if (!cur || res) return;
+    if (!cur || res || busy) return;
     setBusy(true);
     try { const r = await api.tvAnswer(cur.idx, answer); setRes({ answer, r }); } catch (e) { toast(humanError(e), 'err'); }
     await loadState();
