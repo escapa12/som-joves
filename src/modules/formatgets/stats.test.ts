@@ -88,3 +88,24 @@ describe('awards tie-break', () => {
     expect(geo.value).toBe("75% d'encerts · 3 s per encert");
   });
 });
+
+import { trainLimit, TRAIN_DEFAULT } from './stats';
+describe('Entrena attempts = position in the last Rauxa', () => {
+  const b = (m: string, score: number) => ({ member_id: m, score, ms: 0, answered: 6 });
+  const days = [
+    { day: '2026-12-10', kind: 'sensorial' as const, game: null, board: [b('a', 400), b('b', 500)] },
+    { day: '2026-12-11', kind: 'coneixement' as const, game: null, board: [b('a', 4)] },
+    { day: '2026-12-12', kind: 'sensorial' as const, game: null, board: [b('a', 450), b('b', 520), b('c', 450), b('d', 300)] },
+  ];
+  it('1st → 1, ties share the better position, last → n', () => {
+    expect(trainLimit(days, 'b', '2026-12-13')).toEqual({ max: 1, pos: 1 });
+    expect(trainLimit(days, 'a', '2026-12-13')).toEqual({ max: 2, pos: 2 });
+    expect(trainLimit(days, 'c', '2026-12-13')).toEqual({ max: 2, pos: 2 });
+    expect(trainLimit(days, 'd', '2026-12-13')).toEqual({ max: 4, pos: 4 });
+  });
+  it('the Rauxa of today does not count yet; not played → default', () => {
+    expect(trainLimit(days, 'a', '2026-12-12')).toEqual({ max: 2, pos: 2 }); // uses 2026-12-10
+    expect(trainLimit(days, 'zz', '2026-12-13')).toEqual({ max: TRAIN_DEFAULT, pos: null });
+    expect(trainLimit([], 'a', '2026-12-13')).toEqual({ max: TRAIN_DEFAULT, pos: null });
+  });
+});

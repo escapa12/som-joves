@@ -13,7 +13,7 @@ import { Game } from './games';
 import { Quiz } from './Quiz';
 import { Stats } from './StatsPage';
 import { Flag } from './Flag';
-import { awards, buildStats, roundOrder } from './stats';
+import { awards, buildStats, roundOrder, trainLimit } from './stats';
 
 // Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
 // that category's cheese. First to complete both cheeses (6 + 6) wins the season.
@@ -659,9 +659,10 @@ function Person({ id }: { id: string }) {
 }
 
 // ───────────────────────── Practice ─────────────────────────
-// 3 attempts per day in total (this device), counted when an attempt starts. The limit is not announced:
-// once it's used up the player just gets mocked.
-const TRAIN_MAX = api.demo ? Infinity : 3; // demo (npm run dev): unlimited practice
+// Attempts per day in total (this device), counted when an attempt starts = your position in the last Rauxa
+// (`trainLimit`: 1st → 1, 2nd → 2…; didn't play → 3). Not announced: once used up the player gets mocked.
+// Demo (npm run dev): unlimited.
+const ord = (n: number) => n + (n === 1 ? 'r' : n === 2 ? 'n' : n === 3 ? 'r' : n === 4 ? 't' : 'è');
 const TRAIN_KEY = 'somjoves-entrena';
 const madridDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 function trainUsed(): number {
@@ -689,10 +690,11 @@ function useChampion(game: TvGame): string | null {
   return id;
 }
 
-function Tryhard({ game }: { game: TvGame }) {
+function Tryhard({ game, lim }: { game: TvGame; lim: { max: number; pos: number | null } }) {
   const champ = memberById(useChampion(game));
+  const why = lim.pos ? ` Com que vas quedar ${ord(lim.pos)} a l'últim Rauxa, tens ${lim.max} ${lim.max === 1 ? 'entrenament' : 'entrenaments'} al dia.` : '';
   return (
-    <Empty emoji="🤓" text={`Ei, putu tryhard. Ja has entrenat prou per avui: no et tornaràs bo a última hora. Ves a fer una birra amb el campió de la secció${champ ? ` (${champ.nickname})` : ''} i torna demà.`}>
+    <Empty emoji="🤓" text={`Ei, putu tryhard. Ja has entrenat prou per avui: no et tornaràs bo a última hora.${why} Ves a fer una birra amb el campió de la secció${champ ? ` (${champ.nickname})` : ''} i torna demà.`}>
       {champ && (
         <div class="stack tight center-text tv-champ">
           <Avatar m={champ} size={88} ring />
@@ -706,18 +708,22 @@ function Tryhard({ game }: { game: TvGame }) {
 
 function Train({ game }: { game?: string }) {
   const g = GAMES.includes(game as TvGame) ? (game as TvGame) : null;
+  const days = useHistory();
+  const { meId } = useStore();
+  const lim = api.demo ? { max: Infinity, pos: null } : days ? trainLimit(days, meId, madridDay()) : null;
   const [n, setN] = useState(0);
-  const [blocked, setBlocked] = useState(() => !!g && trainUsed() >= TRAIN_MAX);
+  const [blocked, setBlocked] = useState(false);
   const params = useMemo<SensParams | null>(() => {
-    if (!g || trainUsed() >= TRAIN_MAX) return null;
+    if (!g || !lim || trainUsed() >= lim.max) return null;
     trainCount();
     return genSensorial(g, Math.random);
-  }, [g, n]);
+  }, [g, n, lim?.max]);
   const [res, setRes] = useState<{ answer: unknown; score: number; expected: string } | null>(null);
-  if (g && (blocked || !params)) return (
+  if (g && !lim) return <div class="page"><Header title={`${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`} back="formatgets" /><p class="muted">Carregant…</p></div>;
+  if (g && lim && (blocked || !params)) return (
     <div class="page">
       <Header title={`${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`} back="formatgets" />
-      <Tryhard game={g} />
+      <Tryhard game={g} lim={lim} />
     </div>
   );
   if (!g || !params) return (
@@ -735,7 +741,7 @@ function Train({ game }: { game?: string }) {
       {res && (
         <div class={'card stack tv-result ' + (res.score >= 80 ? 'good' : res.score >= 40 ? 'meh' : 'bad')}>
           <div class="row small-gap"><span class="tv-score">{res.score}<small>/100</small></span><div class="grow small">{res.expected}</div></div>
-          <button class="btn primary block" onClick={() => { setRes(null); if (trainUsed() >= TRAIN_MAX) setBlocked(true); else setN(n + 1); }}>Una altra</button>
+          <button class="btn primary block" onClick={() => { setRes(null); if (trainUsed() >= (lim?.max ?? 0)) setBlocked(true); else setN(n + 1); }}>Una altra</button>
         </div>
       )}
     </div>

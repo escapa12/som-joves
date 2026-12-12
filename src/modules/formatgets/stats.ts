@@ -1,7 +1,7 @@
 // Seny i Rauxa stats page ("NBA" style): per-member numbers and the awards ("el que en sap més de…").
 // Pure: built from tv_stats() rows (per member × category/game) and tv_history() boards (per day).
 import { GAMES, KNOW_CATS, rankBoard, scoreSensorial, SENS_ROUNDS, winners, type DayRow, type SensParams, type TvGame, type TvKind } from './logic';
-import type { TvPlay, TvRoundRow, TvStatRow } from '../../core/types';
+import type { TvDay, TvPlay, TvRoundRow, TvStatRow } from '../../core/types';
 
 export interface CatStat { n: number; score: number; correct: number; msCorrect: number; best: number | null }
 export interface MemberStats {
@@ -162,4 +162,17 @@ export function roundOrder(ids: string[], play: (m: string) => TvPlay | undefine
     return [p.correct ? 1 : p.answer === null ? -1 : 0, -(p.ms ?? Infinity)];
   };
   return [...ids].sort((a, b) => { const x = key(a), y = key(b); return y[0] - x[0] || y[1] - x[1]; });
+}
+
+/**
+ * Entrena attempts per day = your position in the last closed Rauxa day (1st → 1, 2nd → 2, …; ties share the
+ * better position). Didn't play it (or no Rauxa yet) → TRAIN_DEFAULT.
+ */
+export const TRAIN_DEFAULT = 3;
+export function trainLimit(days: TvDay[], meId: string | null, today: string): { max: number; pos: number | null } {
+  const last = days.filter((d) => d.kind === 'sensorial' && d.day < today && d.board.length).sort((a, b) => b.day.localeCompare(a.day))[0];
+  const mine = last?.board.find((r) => r.member_id === meId);
+  if (!last || !mine) return { max: TRAIN_DEFAULT, pos: null };
+  const pos = 1 + last.board.filter((r) => r.score > mine.score).length;
+  return { max: pos, pos };
 }
