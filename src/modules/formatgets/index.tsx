@@ -11,7 +11,7 @@ import {
 } from './logic';
 import { Game } from './games';
 import { Quiz } from './Quiz';
-import { Stats } from './Stats';
+import { Stats } from './StatsPage';
 import { Flag } from './Flag';
 import { awards, buildStats, roundOrder } from './stats';
 
