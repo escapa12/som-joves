@@ -38,8 +38,11 @@ export const dayKind = (day: string): TvKind => (((dayNum(day) % 2) + 2) % 2 ===
 export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS);
 
 // ───────────── scoring ─────────────
-/** Perceptle's shared formula: error 0 → 100, ½ tolerance → 88, 1 tolerance → 61, 2 → 14. */
-export const gauss = (err: number, tol: number) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.5 * (err / tol) ** 2))));
+/**
+ * Perceptle's shared formula: error 0 → 100, ½ tolerance → 88, 1 tolerance → 60, 2 → 13.
+ * Only a perfect answer gets 100: any error (measured at the precision shown to the player) is at most 99, rounded down.
+ */
+export const gauss = (err: number, tol: number) => (err < 1e-9 ? 100 : Math.max(0, Math.min(99, Math.floor(100 * Math.exp(-0.5 * (err / tol) ** 2)))));
 export const TOL = { ovelles: 0.2, angle: 8, angleMulti: 14, split: 0.05, track: 60 } as const;
 /**
  * Tempo = rhythm only: mean |interval − beat interval| over 8 intervals, tolerance 40 ms.
@@ -52,7 +55,7 @@ export function tempoStats(bpm: number, taps: number[]) {
   const ivl = t.map((v, i) => v - (i ? t[i - 1] : 0)); // the 1st one from the last reference beat
   const meanIvl = ivl.reduce((a, v) => a + v, 0) / ivl.length;
   const ivlErr = ivl.reduce((a, v) => a + Math.abs(v - I), 0) / ivl.length;
-  return { I, meanIvl, ivlErr, ivl, score: gauss(ivlErr, TEMPO_TOL_IVL) };
+  return { I, meanIvl, ivlErr, ivl, score: gauss(Math.round(ivlErr), TEMPO_TOL_IVL) }; // to the ms, as shown
 }
 /** Esquiva: 100·(1 − e^(−s/ESQ_TAU)) for s seconds survived → 5 s ≈ 63, 10 s ≈ 86, 15 s ≈ 95. */
 export const ESQ_TAU = 5;
@@ -161,7 +164,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     }
     case 'angle': {
       // > 360°: full accumulated angle (extra or missing turns count); otherwise shortest circular difference
-      const { target } = p as AngleP, raw = Math.max(0, Number(answer) || 0);
+      const { target } = p as AngleP, raw = Math.max(0, Math.round(Number(answer) || 0)); // whole degrees, as shown
       if (target > 360) {
         const err = Math.abs(raw - target);
         return { score: gauss(err, TOL.angleMulti), err, expected: `Objectiu ${target}° · has fet ${Math.round(raw)}°` };
@@ -171,7 +174,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     }
     case 'split': {
       const { target, from, label } = p as SplitP, x = Math.min(1.2, Math.max(-0.2, Number(answer) || 0));
-      const err = Math.abs(x - target);
+      const err = Math.round(Math.abs(x - target) * 1000) / 1000; // to 0.1 %, as shown
       const yours = Math.round((from === 'left' ? x : 1 - x) * 1000) / 10;
       const goal = label.endsWith('%') ? label : `${label} = ${Math.round((from === 'left' ? target : 1 - target) * 1000) / 10}%`;
       return { score: gauss(err, TOL.split), err, expected: `Objectiu ${goal} · has marcat ${yours}%` };
@@ -182,7 +185,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     }
     case 'track': {
       const { land } = p as TrackP, x = Number(answer) || 0;
-      const err = Math.abs(x - land);
+      const err = Math.round(Math.abs(x - land)); // whole units, as shown
       return { score: gauss(err, TOL.track), err, expected: `Has marcat ${Math.round(err)} ${x < land ? 'massa a l\'esquerra' : 'massa a la dreta'} (d'un camp de ${TRACK_W})` };
     }
   }

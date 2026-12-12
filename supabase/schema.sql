@@ -1580,8 +1580,10 @@ create or replace function tv_rounds(p_kind text) returns int
 language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 6 end $fn$;
 create or replace function tv_gauss(p_err float8, p_tol float8) returns int
 language sql immutable as $fn$
-  -- beyond 10 tolerances the score is 0 anyway (and exp() would underflow → error)
-  select case when p_err is null or abs(p_err / p_tol) > 10 then 0 else greatest(0, least(100, round(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int end
+  -- beyond 10 tolerances the score is 0 anyway (and exp() would underflow → error).
+  -- Only a perfect answer gets 100: any error is at most 99, rounded down (same as gauss() in logic.ts).
+  select case when p_err is null or abs(p_err / p_tol) > 10 then 0 when abs(p_err) < 1e-9 then 100
+              else greatest(0, least(99, floor(100 * exp(-0.5 * (p_err / p_tol) ^ 2))))::int end
 $fn$;
 create or replace function tv_rand(lo int, hi int) returns int
 language sql volatile as $fn$ select lo + floor(random() * (hi - lo + 1))::int $fn$;
@@ -1782,7 +1784,7 @@ begin
       v_exp := 'Hi havia ' || (pr->>'n') || ' polles · has dit ' || v_a::int;
     elsif v_game = 'angle' then
       -- > 360°: full accumulated angle (extra/missing turns count, tolerance 14°); otherwise circular difference (8°)
-      v_a := greatest(0, coalesce((p_answer #>> '{}')::float8, 0));
+      v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0))); -- whole degrees, as shown
       if (pr->>'target')::float8 > 360 then
         v_err := abs(v_a - (pr->>'target')::float8); v_score := tv_gauss(v_err, 14);
       else
@@ -1791,7 +1793,7 @@ begin
       v_exp := 'Objectiu ' || (pr->>'target') || '° · has fet ' || round(v_a::numeric) || '°';
     elsif v_game = 'split' then
       v_a := least(1.2, greatest(-0.2, coalesce((p_answer #>> '{}')::float8, 0)));
-      v_err := abs(v_a - (pr->>'target')::float8); v_score := tv_gauss(v_err, 0.05);
+      v_err := round(abs(v_a - (pr->>'target')::float8)::numeric, 3); v_score := tv_gauss(v_err, 0.05); -- to 0.1 %, as shown
       v_exp := 'Objectiu ' || (pr->>'label') || case when pr->>'label' like '%\%%' then '' else
         ' = ' || round((case when pr->>'from' = 'left' then (pr->>'target')::numeric else 1 - (pr->>'target')::numeric end) * 100, 1) || '%' end
         || ' · has marcat ' || round((case when pr->>'from' = 'left' then v_a::numeric else 1 - v_a::numeric end) * 100, 1) || '%';
@@ -1801,7 +1803,7 @@ begin
       v_exp := 'Has aguantat ' || replace(round(v_err::numeric, 1)::text, '.', ',') || ' s';
     elsif v_game = 'track' then
       v_a := coalesce((p_answer #>> '{}')::float8, 0);
-      v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);
+      v_err := round(abs(v_a - (pr->>'land')::float8)); v_score := tv_gauss(v_err, 60); -- whole units, as shown
       v_exp := 'Has marcat ' || round(v_err::numeric) || case when v_a < (pr->>'land')::float8 then ' massa a l''esquerra' else ' massa a la dreta' end || ' (d''un camp de 800)';
     else -- tempo: 8 tap times (ms after the last reference beat). Same as tempoStats() in logic.ts:
          -- rhythm only: mean |interval − beat| over 8 intervals (the 1st from the last reference beat, t = 0), tol 40 ms
@@ -1813,7 +1815,7 @@ begin
                    union all select x.v::float8, x.k from jsonb_array_elements_text(p_answer) with ordinality x(v, k) where x.k <= 8),
              i as (select v - lag(v) over (order by k) gap from t)
         select avg(abs(gap - v_I)), avg(gap) into v_err, v_mean from i where gap is not null;
-        v_score := tv_gauss(v_err, 40);
+        v_score := tv_gauss(round(v_err), 40); -- to the ms, as shown
         v_exp := 'Objectiu: un toc cada ' || round(v_I::numeric) || ' ms · tu: cada ' || round(v_mean::numeric) || ' ms, error entre tocs ±'
           || round(v_err::numeric) || ' ms';
       end if;

@@ -11,15 +11,16 @@ describe('scoring (Perceptle formula)', () => {
   it('matches the reference values', () => {
     expect(gauss(0, 8)).toBe(100);
     expect(gauss(4, 8)).toBe(88);
-    expect(gauss(8, 8)).toBe(61);
-    expect(gauss(16, 8)).toBe(14);
+    expect(gauss(8, 8)).toBe(60);
+    expect(gauss(16, 8)).toBe(13);
+    expect(gauss(0.5, 8)).toBe(99); // any error → at most 99
   });
   it('tempo: only the 8 intervals (the 1st from the last reference beat)', () => {
     const I = 600, taps = (f: (k: number) => number) => Array.from({ length: 8 }, (_, k) => (k + 1) * I + f(k));
     const sc = (t: number[]) => scoreSensorial('tempo', { bpm: 100 }, t).score;
     expect(sc(taps(() => 0))).toBe(100);
-    expect(sc(taps(() => 100))).toBe(95);                  // entered 100 ms late, then perfect rhythm: one bad interval
-    expect(sc(taps((k) => (k === 3 ? 150 : 0)))).toBe(64); // one tap off the beat: two bad intervals
+    expect(sc(taps(() => 100))).toBe(94);                  // entered 100 ms late, then perfect rhythm: one bad interval
+    expect(sc(taps((k) => (k === 3 ? 150 : 0)))).toBe(63); // one tap off the beat: two bad intervals
     expect(sc(taps((k) => 25 * (k + 1)))).toBe(82);        // a bit slow all along
     expect(sc(taps((k) => (k % 2 ? 60 : -60)))).toBeLessThan(5); // all over the place
     const s = tempoStats(100, taps((k) => 100 + 10 * k));
@@ -32,9 +33,12 @@ describe('scoring (Perceptle formula)', () => {
     expect(scoreSensorial('angle', { target: 2 }, 358).score).toBe(88);
     expect(scoreSensorial('angle', { target: 450 }, 457).score).toBe(88);   // 7° off, tolerance 14
     expect(scoreSensorial('angle', { target: 450 }, 90).score).toBe(0);     // a full turn short
-    expect(scoreSensorial('angle', { target: 90 }, 452).score).toBe(97);    // single-turn targets stay circular (2° off)
-    expect(scoreSensorial('split', { label: '1/2', from: 'left', target: 0.5 }, 0.55).score).toBe(61);
-    expect(scoreSensorial('track', { land: 500 } as TrackP, 440).score).toBe(61);
+    expect(scoreSensorial('angle', { target: 90 }, 452).score).toBe(96);
+    expect(scoreSensorial('angle', { target: 136 }, 135).score).toBe(99);   // 1° off: no longer 100
+    expect(scoreSensorial('angle', { target: 136 }, 136.3).score).toBe(100); // shown as 136°: perfect
+    expect(scoreSensorial('angle', { target: 500 }, 499).score).toBe(99);    // single-turn targets stay circular (2° off)
+    expect(scoreSensorial('split', { label: '1/2', from: 'left', target: 0.5 }, 0.55).score).toBe(60);
+    expect(scoreSensorial('track', { land: 500 } as TrackP, 440).score).toBe(60);
     expect(scoreSensorial('esquiva', { seed: 1 }, 5000).score).toBe(63);
     expect(scoreSensorial('esquiva', { seed: 1 }, 10000).score).toBe(86);
     expect(scoreSensorial('esquiva', { seed: 1 }, 999999).score).toBe(100);
