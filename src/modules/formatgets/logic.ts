@@ -18,7 +18,7 @@ export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: str
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
   ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles passejant. Després, endevina quantes n\'hi havia.' },
-  tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci. Compta sobretot mantenir el temps entre tocs (65 %) i també anar a sobre del cop (35 %).' },
+  tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci. Només compta el temps entre tocs: ha de ser igual que el del ritme. El primer es compta des de l’últim cop que sona, així que entrar tard també resta.' },
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números!' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat.' },
   track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra. Compte: pot rebotar a la paret del fons.' },
@@ -42,23 +42,17 @@ export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.l
 export const gauss = (err: number, tol: number) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.5 * (err / tol) ** 2))));
 export const TOL = { ovelles: 0.2, angle: 8, angleMulti: 14, split: 0.05, track: 60 } as const;
 /**
- * Tempo = 65 % rhythm + 35 % alignment:
- *  - rhythm: mean |interval between your consecutive taps − beat interval| (7 intervals), tolerance 40 ms
- *  - alignment: mean |tap − where the beat really falls| (8 taps), tolerance 120 ms
- * So entering a bit late and then keeping the beat costs little; drifting (too fast/slow) costs a lot.
+ * Tempo = rhythm only: mean |interval − beat interval| over 8 intervals, tolerance 40 ms.
+ * The 1st interval runs from the last reference beat (t = 0) to your 1st tap, so a late entry costs once
+ * and an off-beat tap costs twice (the interval into it and the one out of it).
  */
-export const TEMPO_W = 0.65, TEMPO_TOL_IVL = 40, TEMPO_TOL_ALIGN = 120;
+export const TEMPO_TOL_IVL = 40;
 export function tempoStats(bpm: number, taps: number[]) {
   const I = 60000 / bpm, t = taps.slice(0, TEMPO_TAPS);
-  const ivl = t.slice(1).map((v, i) => v - t[i]);
+  const ivl = t.map((v, i) => v - (i ? t[i - 1] : 0)); // the 1st one from the last reference beat
   const meanIvl = ivl.reduce((a, v) => a + v, 0) / ivl.length;
   const ivlErr = ivl.reduce((a, v) => a + Math.abs(v - I), 0) / ivl.length;
-  const off = t.map((v, k) => v - (k + 1) * I);
-  const align = off.reduce((a, v) => a + Math.abs(v), 0) / off.length;
-  const lateness = off.reduce((a, v) => a + v, 0) / off.length;
-  const rhythmScore = gauss(ivlErr, TEMPO_TOL_IVL), alignScore = gauss(align, TEMPO_TOL_ALIGN);
-  const score = Math.round(TEMPO_W * rhythmScore + (1 - TEMPO_W) * alignScore);
-  return { I, meanIvl, ivlErr, align, lateness, rhythmScore, alignScore, score };
+  return { I, meanIvl, ivlErr, ivl, score: gauss(ivlErr, TEMPO_TOL_IVL) };
 }
 /** Esquiva: 100·(1 − e^(−s/ESQ_TAU)) for s seconds survived → 5 s ≈ 63, 10 s ≈ 86, 15 s ≈ 95. */
 export const ESQ_TAU = 5;
@@ -163,7 +157,7 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
       const taps = Array.isArray(answer) ? answer.map(Number).filter(Number.isFinite) : [];
       if (taps.length < TEMPO_TAPS) return { score: 0, err: Infinity, expected: `Només ${taps.length} de ${TEMPO_TAPS} tocs` };
       const s = tempoStats(bpm, taps);
-      return { score: s.score, err: s.ivlErr, expected: `Objectiu: un toc cada ${Math.round(s.I)} ms · tu: cada ${Math.round(s.meanIvl)} ms, error entre tocs ±${Math.round(s.ivlErr)} ms · desfasament mitjà ${Math.round(s.align)} ms` };
+      return { score: s.score, err: s.ivlErr, expected: `Objectiu: un toc cada ${Math.round(s.I)} ms · tu: cada ${Math.round(s.meanIvl)} ms, error entre tocs ±${Math.round(s.ivlErr)} ms` };
     }
     case 'angle': {
       // > 360°: full accumulated angle (extra or missing turns count); otherwise shortest circular difference
@@ -239,7 +233,7 @@ export function exactLabel(game: TvGame, p: SensParams, answer: unknown): string
       const t = Array.isArray(answer) ? answer.map(Number) : [];
       if (t.length < TEMPO_TAPS) return `només ${t.length} de ${TEMPO_TAPS} tocs`;
       const s = tempoStats((p as TempoP).bpm, t);
-      return `cada ${Math.round(s.meanIvl)} ms (${sign(Math.round(s.meanIvl - s.I))}) · ±${Math.round(s.ivlErr)} entre tocs · desfasat ${Math.round(s.align)} ms`;
+      return `cada ${Math.round(s.meanIvl)} ms (${sign(Math.round(s.meanIvl - s.I))}) · ±${Math.round(s.ivlErr)} entre tocs`;
     }
     case 'angle': { const a = Math.max(0, Number(answer) || 0), t = (p as AngleP).target; return `ha fet ${Math.round(a)}° (${sign(Math.round(t > 360 ? a - t : ((((a % 360) - t + 540) % 360) - 180)))}°)`; }
     case 'split': {

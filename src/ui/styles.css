@@ -406,7 +406,8 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-tchart .zero { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
 .tv-tchart .axis { stroke: var(--line); stroke-width: 1; }
 .tv-tchart .lab { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
-.tv-tchart .lab.good { fill: var(--green); }
+.tv-tchart .lab.good, .tv-tchart .good { fill: var(--green); }
+.tv-tchart .path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; opacity: .6; }
 .tv-tchart .seg { stroke-width: 3; stroke-linecap: round; }
 .tv-tchart .seg.good { stroke: var(--green); } .tv-tchart .seg.meh { stroke: var(--accent); } .tv-tchart .seg.bad { stroke: var(--red); }
 .tv-tchart .dot { stroke: var(--card); stroke-width: 2.5; }

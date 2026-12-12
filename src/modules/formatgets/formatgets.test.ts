@@ -14,16 +14,17 @@ describe('scoring (Perceptle formula)', () => {
     expect(gauss(8, 8)).toBe(61);
     expect(gauss(16, 8)).toBe(14);
   });
-  it('tempo: rhythm (65 %) + alignment (35 %)', () => {
+  it('tempo: only the 8 intervals (the 1st from the last reference beat)', () => {
     const I = 600, taps = (f: (k: number) => number) => Array.from({ length: 8 }, (_, k) => (k + 1) * I + f(k));
     const sc = (t: number[]) => scoreSensorial('tempo', { bpm: 100 }, t).score;
     expect(sc(taps(() => 0))).toBe(100);
-    expect(sc(taps(() => 100))).toBe(90);                 // entered 100 ms late, then perfect rhythm
-    expect(sc(taps((k) => 150 + 25 * k))).toBeLessThan(60); // late AND slowing down
-    expect(sc(taps((k) => -30 * k))).toBeLessThan(75);     // on time but speeding up
-    expect(sc(taps((k) => (k % 2 ? 60 : -60)))).toBeLessThan(35); // all over the place
+    expect(sc(taps(() => 100))).toBe(95);                  // entered 100 ms late, then perfect rhythm: one bad interval
+    expect(sc(taps((k) => (k === 3 ? 150 : 0)))).toBe(64); // one tap off the beat: two bad intervals
+    expect(sc(taps((k) => 25 * (k + 1)))).toBe(82);        // a bit slow all along
+    expect(sc(taps((k) => (k % 2 ? 60 : -60)))).toBeLessThan(5); // all over the place
     const s = tempoStats(100, taps((k) => 100 + 10 * k));
-    expect(s.meanIvl).toBeCloseTo(610); expect(s.ivlErr).toBeCloseTo(10); expect(s.align).toBeCloseTo(135);
+    expect(s.ivl).toEqual([700, 610, 610, 610, 610, 610, 610, 610]);
+    expect(s.meanIvl).toBeCloseTo(621.25); expect(s.ivlErr).toBeCloseTo(21.25);
     expect(scoreSensorial('tempo', { bpm: 100 }, [1, 2]).score).toBe(0);
   });
   it('count, angle (circular), split, track', () => {
@@ -47,7 +48,7 @@ describe('exact results', () => {
     expect(exactLabel('angle', { target: 5 }, 355)).toBe('ha fet 355° (−10°)');
     expect(exactLabel('split', { label: '1/4', from: 'right', target: 0.75 }, 0.7)).toBe('ha marcat 30,0% (+5,0)');
     expect(exactLabel('track', { land: 500 } as TrackP, 470)).toBe("30 a l'esquerra");
-    expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('cada 600 ms (±0) · ±0 entre tocs · desfasat 60 ms');
+    expect(exactLabel('tempo', { bpm: 100 }, Array.from({ length: 8 }, (_, k) => (k + 1) * 600 + 60))).toBe('cada 608 ms (+8) · ±8 entre tocs');
     expect(exactLabel('esquiva', { seed: 1 }, 7400)).toBe('ha aguantat 7,4 s');
     expect(scoreSensorial('ovelles', { n: 87, seed: 1 }, 80).expected).toBe('Hi havia 87 polles · has dit 80');
   });

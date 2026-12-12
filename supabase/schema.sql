@@ -1804,19 +1804,18 @@ begin
       v_err := abs(v_a - (pr->>'land')::float8); v_score := tv_gauss(v_err, 60);
       v_exp := 'Has marcat ' || round(v_err::numeric) || case when v_a < (pr->>'land')::float8 then ' massa a l''esquerra' else ' massa a la dreta' end || ' (d''un camp de 800)';
     else -- tempo: 8 tap times (ms after the last reference beat). Same as tempoStats() in logic.ts:
-         -- 65 % rhythm (mean |interval − beat|, tol 40 ms) + 35 % alignment (mean |tap − beat|, tol 120 ms)
+         -- rhythm only: mean |interval − beat| over 8 intervals (the 1st from the last reference beat, t = 0), tol 40 ms
       v_I := 60000.0 / (pr->>'bpm')::float8;
       if jsonb_typeof(p_answer) <> 'array' or jsonb_array_length(p_answer) < 8 then
         v_score := 0; v_exp := 'Només ' || coalesce(jsonb_array_length(p_answer), 0) || ' de 8 tocs';
       else
-        with t as (select x.v::float8 v, x.k from jsonb_array_elements_text(p_answer) with ordinality x(v, k) where x.k <= 8),
+        with t as (select 0::float8 v, 0::bigint k
+                   union all select x.v::float8, x.k from jsonb_array_elements_text(p_answer) with ordinality x(v, k) where x.k <= 8),
              i as (select v - lag(v) over (order by k) gap from t)
-        select (select avg(abs(gap - v_I)) from i where gap is not null), (select avg(gap) from i where gap is not null),
-               (select avg(abs(v - k * v_I)) from t)
-          into v_err, v_mean, v_sd;
-        v_score := round(0.65 * tv_gauss(v_err, 40) + 0.35 * tv_gauss(v_sd, 120));
+        select avg(abs(gap - v_I)), avg(gap) into v_err, v_mean from i where gap is not null;
+        v_score := tv_gauss(v_err, 40);
         v_exp := 'Objectiu: un toc cada ' || round(v_I::numeric) || ' ms · tu: cada ' || round(v_mean::numeric) || ' ms, error entre tocs ±'
-          || round(v_err::numeric) || ' ms · desfasament mitjà ' || round(v_sd::numeric) || ' ms';
+          || round(v_err::numeric) || ' ms';
       end if;
     end if;
   end if;

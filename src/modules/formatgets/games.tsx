@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
-  sheepLayout, tempoStats, trackAt, TEMPO_REF, TEMPO_TAPS, TEMPO_W, TRACK_H, TRACK_W,
+  sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
   type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
 
@@ -150,8 +150,8 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   });
 
   const mine = result && Array.isArray(result.answer) ? (result.answer as number[]) : null;
-  const sub = mine && mine.length >= TEMPO_TAPS ? tempoStats(params.bpm, mine) : null;
-  const pct = (w: number) => Math.round(w * 100) + ' %';
+  // every interval vs the beat; the 1st one runs from the last beat you heard (t = 0) to your 1st tap
+  const dev = mine ? mine.slice(0, TEMPO_TAPS).map((t, k) => Math.round(t - (k ? mine[k - 1] : 0) - I)) : [];
   return (
     <div class="stack">
       {phase === 'ready' && (
@@ -171,54 +171,43 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
       {phase === 'done' && !result && <p class="muted center-text">{busy ? 'Calculant…' : '…'}</p>}
       {mine && (
         <div class="card stack tight">
-          <TempoChart taps={mine} I={I} />
-          <div class="row small-gap"><span class="small muted grow">Temps entre tocs vs. el ritme ({Math.round(I)} ms) — compta un {pct(TEMPO_W)}</span>{sub && <b class="tv-pts">{sub.rhythmScore}/100</b>}</div>
-          <div class="tv-taps seven">
-            {mine.slice(1, TEMPO_TAPS).map((t, k) => {
-              const d = Math.round(t - mine[k] - I);
-              return <span class={Math.abs(d) < 25 ? 'good' : Math.abs(d) < 60 ? 'meh' : 'bad'}>{(d > 0 ? '+' : '') + d}</span>;
-            })}
-          </div>
-          <div class="row small-gap"><span class="small muted grow">Desfasament de cada toc respecte al cop — compta un {pct(1 - TEMPO_W)}</span>{sub && <b class="tv-pts">{sub.alignScore}/100</b>}</div>
+          <TempoChart dev={dev} />
+          <span class="small muted">Temps entre tocs vs. el ritme ({Math.round(I)} ms). El 1r es compta des de l'últim cop que sona.</span>
           <div class="tv-taps">
             {Array.from({ length: TEMPO_TAPS }, (_, k) => {
-              const t = mine[k];
-              const off = t === undefined ? null : Math.round(t - (k + 1) * I);
-              return <span class={off === null ? 'miss' : Math.abs(off) < 40 ? 'good' : Math.abs(off) < 100 ? 'meh' : 'bad'}>{off === null ? '—' : (off > 0 ? '+' : '') + off}</span>;
+              const d = dev[k];
+              return <span class={d === undefined ? 'miss' : q(d, 25, 60)}>{d === undefined ? '—' : (d > 0 ? '+' : '') + d}</span>;
             })}
           </div>
-          <span class="small muted">ms · + lent/tard, − ràpid/avançat · verd = molt bé</span>
+          <span class="small muted">ms · + lent, − ràpid · verd = molt bé</span>
         </div>
       )}
     </div>
   );
 }
 
-/** Each tap's offset from its beat (up = late, down = early). Lines = time between taps (rhythm), dots = offset from the beat. */
+/** How far each interval between taps was from the beat (+ slow, − fast): the only thing Tempo scores. */
 const q = (v: number, a: number, b: number) => (Math.abs(v) < a ? 'good' : Math.abs(v) < b ? 'meh' : 'bad');
-export function TempoChart({ taps, I }: { taps: number[]; I: number }) {
-  const n = Math.min(taps.length, TEMPO_TAPS);
-  const off = Array.from({ length: n }, (_, k) => taps[k] - (k + 1) * I);
-  const M = Math.max(150, Math.ceil(Math.max(...off.map(Math.abs)) / 50) * 50);
+export function TempoChart({ dev }: { dev: number[] }) {
+  const M = Math.max(100, Math.ceil((Math.max(0, ...dev.map(Math.abs)) * 1.15) / 50) * 50); // headroom: points never touch the edge
   const L = 46, Rx = 330, T = 14, B = 150, mid = (T + B) / 2;
-  const x = (k: number) => L + 10 + (k * (Rx - L - 20)) / (TEMPO_TAPS - 1);
+  const x = (k: number) => L + 14 + (k * (Rx - L - 28)) / (TEMPO_TAPS - 1);
   const y = (v: number) => mid - (Math.max(-M, Math.min(M, v)) / M) * ((B - T) / 2);
-  const band = 40;
+  const band = 25;
   return (
-    <svg class="tv-tchart" viewBox="0 0 340 182" role="img" aria-label="El teu desfasament a cada toc">
+    <svg class="tv-tchart" viewBox="0 0 340 182" role="img" aria-label="Error de cada interval entre tocs">
       <rect x={L} y={y(band)} width={Rx - L} height={y(-band) - y(band)} class="band" />
       <line x1={L} x2={Rx} y1={mid} y2={mid} class="zero" />
       <line x1={L} x2={L} y1={T} y2={B} class="axis" />
       <text x={L - 6} y={y(M) + 4} class="lab" text-anchor="end">+{M}</text>
       <text x={L - 6} y={mid + 4} class="lab" text-anchor="end">0</text>
       <text x={L - 6} y={y(-M) + 4} class="lab" text-anchor="end">−{M}</text>
-      <text x={L + 6} y={T + 10} class="lab">⬆ tard</text>
-      <text x={L + 6} y={B - 4} class="lab">⬇ avançat</text>
-      <text x={Rx - 4} y={y(-band) - 4} class="lab good" text-anchor="end">molt bé</text>
-      {off.slice(1).map((v, k) => <line x1={x(k)} y1={y(off[k])} x2={x(k + 1)} y2={y(v)} class={'seg ' + q(v - off[k], 25, 60)} />)}
-      {off.map((v, k) => <circle cx={x(k)} cy={y(v)} r={6} class={'dot ' + q(v, 40, 100)} />)}
-      {Array.from({ length: TEMPO_TAPS }, (_, k) => <text x={x(k)} y={B + 14} class="lab" text-anchor="middle">{k + 1}</text>)}
-      <text x={(L + Rx) / 2} y={B + 30} class="lab" text-anchor="middle">Punts: desfasament de cada toc · Línies: temps entre tocs</text>
+      <text x={L - 6} y={y(M) + 17} class="lab" text-anchor="end">lent</text>
+      <text x={L - 6} y={y(-M) - 9} class="lab" text-anchor="end">ràpid</text>
+      {dev.length > 1 && <polyline points={dev.map((v, k) => x(k) + ',' + y(v)).join(' ')} class="path" />}
+      {dev.map((v, k) => <circle cx={x(k)} cy={y(v)} r={6} class={'dot ' + q(v, 25, 60)} />)}
+      {Array.from({ length: TEMPO_TAPS }, (_, k) => <text x={x(k)} y={B + 14} class="lab" text-anchor="middle">{k === 0 ? '♪→1' : k + '→' + (k + 1)}</text>)}
+      <text x={(L + Rx) / 2} y={B + 30} class="lab" text-anchor="middle">♪ = últim cop que sona · <tspan class="good">franja verda = molt bé</tspan></text>
     </svg>
   );
 }
