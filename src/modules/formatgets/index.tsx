@@ -125,6 +125,7 @@ function Main() {
   return (
     <div class="page">
       <Header title="Seny i Rauxa" back="" right={<HelpButton />} />
+      {days && st && <DailyPopup days={days} today={st.day} meId={meId} />}
       <TodayCard st={st} />
       {api.demo && <DemoTools />}
 
@@ -291,6 +292,72 @@ function DemoTools() {
         <button class="btn small" onClick={() => set('sensorial')}>{KIND_INFO.sensorial.emoji} {KIND_INFO.sensorial.name}</button>
       </div>
     </details>
+  );
+}
+
+// ───────────────────────── Daily pop-up: yesterday's champion + what's new ─────────────────────────
+// Shown once a day per device (the first time you open Seny i Rauxa). «Novetats» shows until seen once.
+const POPUP_KEY = 'somjoves-tv-popup';
+const NEWS_KEY = 'somjoves-tv-novetats';
+const NEWS_ID = '2026-12-12';
+const NEWS: [string, string][] = [
+  ['🥁', 'Tempo: ara només compta el temps entre tocs. El primer es compta des de l’últim cop que sona, o sigui que entrar tard també resta. Al resultat hi ha una gràfica amb l’error de cada interval.'],
+  ['⏱️', 'Angle i Fraccions: tens 20 segons. Quan s’acaba el temps s’envia el que tinguis marcat.'],
+  ['💯', 'Només una resposta perfecta treu 100: un grau o una polla de diferència ja és un 99.'],
+];
+const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+
+function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId: string | null }) {
+  const last = useMemo(() => days.filter((d) => d.day < today && d.board.length).sort((a, b) => b.day.localeCompare(a.day))[0] ?? null, [days, today]);
+  const champs = last ? winners(last.kind, last.board) : [];
+  const news = lsGet(NEWS_KEY) !== NEWS_ID;
+  const [open, setOpen] = useState(() => lsGet(POPUP_KEY) !== today && (champs.length > 0 || news));
+  if (!open) return null;
+  const close = () => { lsSet(POPUP_KEY, today); lsSet(NEWS_KEY, NEWS_ID); setOpen(false); };
+  const board = last ? rankBoard(last.kind, last.board) : [];
+  const rounds = last?.kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS;
+  const yesterday = new Date(new Date(today + 'T12:00:00').getTime() - 864e5).toISOString().slice(0, 10);
+  const when = last?.day === yesterday ? "d'ahir" : last ? `del ${fmtDate(last.day)}` : '';
+  return (
+    <Sheet open onClose={close} title={champs.length ? (champs.length > 1 ? `🏆 Els campions ${when}` : `🏆 El campió ${when}`) : '🆕 Novetats'}>
+      <div class="stack">
+        {champs.length > 0 && last && (
+          <>
+            <div class="tv-champs">
+              {champs.map((id) => {
+                const m = memberById(id), row = board.find((r) => r.member_id === id)!;
+                return (
+                  <div class="tv-champ">
+                    <div class="tv-crowned"><span class="tv-crown" aria-hidden="true">👑</span><Avatar m={m} size={champs.length > 1 ? 84 : 112} /></div>
+                    <b class="tv-champ-name">{m?.nickname ?? '?'}{id === meId ? ' (tu!)' : ''}</b>
+                    <span class="small muted">{KIND_INFO[last.kind].emoji} {KIND_INFO[last.kind].name} · {fmtScore(last.kind, row, rounds)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            {champs.includes(meId ?? '') && <p class="center-text" style={{ margin: 0 }}>🎉 Ets el campió! T'has endut un tros de formatge.</p>}
+            <div class="stack tight tv-mini">
+              {board.slice(0, 6).map((r, i) => (
+                <div class={'row small-gap' + (r.member_id === meId ? ' me' : '')}>
+                  <Pos i={i} /><Avatar m={memberById(r.member_id)} size={24} />
+                  <span class="grow small">{memberById(r.member_id)?.nickname ?? '?'}</span>
+                  <span class="small">{fmtScore(last.kind, r, rounds)}</span>
+                </div>
+              ))}
+              {board.length > 6 && <a class="small muted center-text" href={href('formatgets/d/' + last.day)} onClick={close}>i {board.length - 6} més · veure el dia ›</a>}
+            </div>
+          </>
+        )}
+        {news && (
+          <div class="card stack tight tv-news">
+            <b>🆕 Novetats</b>
+            {NEWS.map(([e, t]) => <div class="row small-gap" style={{ alignItems: 'flex-start' }}><span>{e}</span><span class="small">{t}</span></div>)}
+          </div>
+        )}
+        <button class="btn primary block" onClick={close}>Som-hi!</button>
+      </div>
+    </Sheet>
   );
 }
 

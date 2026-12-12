@@ -453,3 +453,16 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-champ { align-items: center; margin: .4rem 0 1rem; }
 .tv-flag-emoji { font-size: 6rem; line-height: 1; align-self: center; }
 .tv-flag-emoji.small { font-size: 2.6rem; align-self: flex-start; }
+
+/* Seny i Rauxa: daily pop-up (yesterday's champion) */
+.tv-champs { display: flex; justify-content: center; gap: 1.2rem; flex-wrap: wrap; padding-top: 1.4rem; }
+.tv-champ { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
+.tv-crowned { position: relative; display: inline-block; border-radius: 50%; box-shadow: 0 0 0 4px var(--accent), 0 0 28px #ffcc3388; animation: tv-glow 2.4s ease-in-out infinite; }
+.tv-crown { position: absolute; left: 50%; top: 0; transform: translate(-50%, -62%) rotate(-12deg); font-size: 2.4rem; filter: drop-shadow(0 3px 4px #0009); animation: tv-bob 2.4s ease-in-out infinite; }
+.tv-champ-name { font-size: 1.25rem; margin-top: .35rem; }
+.tv-mini { background: var(--card2); border-radius: 12px; padding: .6rem .8rem; }
+.tv-mini .me { color: var(--accent); }
+.tv-news { background: var(--card2); }
+@keyframes tv-glow { 50% { box-shadow: 0 0 0 4px var(--accent), 0 0 40px #ffcc33bb; } }
+@keyframes tv-bob { 50% { transform: translate(-50%, -70%) rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .tv-crowned, .tv-crown { animation: none; } }
