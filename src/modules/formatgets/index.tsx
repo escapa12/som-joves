@@ -594,7 +594,7 @@ function Person({ id }: { id: string }) {
 // ───────────────────────── Practice ─────────────────────────
 // 3 attempts per day in total (this device), counted when an attempt starts. The limit is not announced:
 // once it's used up the player just gets mocked.
-const TRAIN_MAX = 3;
+const TRAIN_MAX = api.demo ? Infinity : 3; // demo (npm run dev): unlimited practice
 const TRAIN_KEY = 'somjoves-entrena';
 const madridDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 function trainUsed(): number {
