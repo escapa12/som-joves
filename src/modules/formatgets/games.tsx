@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
-  type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
+  OV_NOUN, ovTheme, type OvTheme, type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
 
 export interface GameProps<P> {
@@ -45,6 +45,21 @@ function drawDoodle(g: CanvasRenderingContext2D, s: number) {
   g.beginPath(); g.lineWidth = Math.max(1, s * 0.045); g.arc(0.18 * s, 0.02 * s, 0.07 * s, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
 }
 
+function drawPits(g: CanvasRenderingContext2D, s: number) { // pair; nipples = eyes, little smile
+  g.lineWidth=Math.max(1.2,s*0.07);g.strokeStyle='#5a2b1c';
+  for(const dy of[-0.25,0.25]){g.fillStyle='#f2b28f';g.beginPath();g.arc(0,dy*s,0.27*s,0,Math.PI*2);g.fill();g.stroke();
+    g.fillStyle='#d9776a';g.beginPath();g.arc(0.06*s,dy*s,0.085*s,0,Math.PI*2);g.fill();
+    g.fillStyle='#3a1a10';g.beginPath();g.arc(0.07*s,dy*s,0.035*s,0,Math.PI*2);g.fill();}
+}
+function drawCony(g: CanvasRenderingContext2D, s: number) { // almond with a hair fan at the -x end
+  g.lineWidth=Math.max(1.2,s*0.07);g.strokeStyle='#5a2b1c';
+  g.fillStyle='#f2b28f';g.beginPath();g.moveTo(-0.5*s,0);g.quadraticCurveTo(0,-0.55*s,0.5*s,0);g.quadraticCurveTo(0,0.55*s,-0.5*s,0);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#e07a86';g.beginPath();g.moveTo(-0.33*s,0);g.quadraticCurveTo(0,-0.22*s,0.35*s,0);g.quadraticCurveTo(0,0.22*s,-0.33*s,0);g.closePath();g.fill();
+  g.beginPath();g.lineWidth=Math.max(1,s*0.05);g.moveTo(-0.33*s,0);g.lineTo(0.35*s,0);g.stroke();
+  g.fillStyle='#a8323f';g.beginPath();g.arc(-0.2*s,0,0.045*s,0,Math.PI*2);g.fill();
+}
+const DRAW: Record<OvTheme, (g: CanvasRenderingContext2D, s: number) => void> = { polles: drawDoodle, pits: drawPits, conys: drawCony };
+
 export const SHOW_MS = 3350; // 33% less than Perceptle-ish 5 s
 export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<OvellesP>) {
   const [phase, setPhase] = useState<'count' | 'show' | 'input'>(resumed || result ? 'input' : 'count');
@@ -56,6 +71,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
     const css = c.clientWidth, dpr = window.devicePixelRatio || 1;
     c.width = css * dpr; c.height = css * dpr; ctx.scale(dpr, dpr);
     const pts = sheepLayout(params).map((p) => ({ ...p }));
+    const draw1 = DRAW[ovTheme(params)];
     const fs = Math.max(14, css * 0.052);
     const t0 = performance.now();
     let last = t0, raf = 0;
@@ -66,7 +82,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.x < 0.03 || p.x > 0.97) p.vx *= -1;
         if (p.y < 0.04 || p.y > 0.96) p.vy *= -1;
-        ctx.save(); ctx.translate(p.x * css, p.y * css); ctx.rotate(Math.atan2(p.vy, p.vx)); drawDoodle(ctx, fs); ctx.restore();
+        ctx.save(); ctx.translate(p.x * css, p.y * css); ctx.rotate(Math.atan2(p.vy, p.vx)); draw1(ctx, fs); ctx.restore();
       }
       if (now - t0 < SHOW_MS) raf = requestAnimationFrame(draw); else setPhase('input');
     };
@@ -81,7 +97,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
       {phase === 'input' && (
         <form class="card stack" onSubmit={send}>
           {resumed && !result && <p class="muted small" style={{ margin: 0 }}>Ja les havies vist: digues quantes n'hi havia.</p>}
-          <label>Quantes polles hi havia?</label>
+          <label>{OV_NOUN[ovTheme(params)].q}</label>
           <input type="number" inputMode="numeric" min={0} value={result ? String(result.answer) : guess} disabled={!!result} autoFocus onInput={(e) => setGuess(e.currentTarget.value)} placeholder="Ex: 73" />
           {!result && <button class="btn primary block" disabled={busy || !guess.trim()}>{busy ? '…' : 'Enviar'}</button>}
         </form>

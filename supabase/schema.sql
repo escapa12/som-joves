@@ -1650,7 +1650,8 @@ begin
     for i in 0..5 loop
       v_game := (array['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'])[i + 1];
       if v_game = 'esquiva' then v_params := jsonb_build_object('seed', tv_rand(1, 2147483646));
-      elsif v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646));
+      elsif v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646),
+        'theme', (array['polles', 'pits', 'conys'])[tv_rand(1, 3)]); -- theme from 2026-12-15
       elsif v_game = 'tempo' then v_params := jsonb_build_object('bpm', tv_rand(80, 130));
       elsif v_game = 'angle' then
         -- half of the rounds need more than one full turn (370°–1040°)
@@ -1781,7 +1782,8 @@ begin
     elsif v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
-      v_exp := 'Hi havia ' || (pr->>'n') || ' polles · has dit ' || v_a::int;
+      v_exp := 'Hi havia ' || (pr->>'n') || ' ' || case coalesce(pr->>'theme', 'polles') when 'pits' then 'parells de pits' when 'conys' then 'conys' else 'polles' end
+        || ' · has dit ' || v_a::int;
     elsif v_game = 'angle' then
       -- > 360°: full accumulated angle (extra/missing turns count, tolerance 14°); otherwise circular difference (8°)
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0))); -- whole degrees, as shown

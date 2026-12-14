@@ -6,7 +6,7 @@ import { go, href } from '../../core/router';
 import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } from '../../core/types';
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
-  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA,
+  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game } from './games';
@@ -562,7 +562,7 @@ function Day({ day }: { day: string }) {
 }
 
 function roundLabel(game: TvGame, p: any): string {
-  if (game === 'ovelles') return ` · ${p.n} polles`;
+  if (game === 'ovelles') return ` · ${p.n} ${OV_NOUN[ovTheme(p)].many}`;
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;

@@ -17,7 +17,7 @@ export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: str
   sensorial: { name: 'Rauxa', emoji: '🔥', color: '#ff8a5b' },     // sentits / percepció
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
-  ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles passejant. Després, endevina quantes n\'hi havia.' },
+  ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles (o de pits, o de conys: cada dia toca una cosa) passejant. Després, endevina quants n\'hi havia.' },
   tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci. Només compta el temps entre tocs: ha de ser igual que el del ritme. El primer es compta des de l’últim cop que sona, així que entrar tard també resta.' },
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números! Tens 20 segons.' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat. Tens 20 segons.' },
@@ -93,7 +93,17 @@ export function shuffle<T>(r: Rand, a: readonly T[]): T[] {
 }
 
 // ───────────── sensorial games ─────────────
-export interface OvellesP { n: number; seed: number }
+/** theme: what runs around (from 2026-12-15; older days have none → polles). Same for everyone that day. */
+export type OvTheme = 'polles' | 'pits' | 'conys';
+export interface OvellesP { n: number; seed: number; theme?: OvTheme }
+export const OV_THEMES: OvTheme[] = ['polles', 'pits', 'conys'];
+/** Plural noun for the count: "Hi havia 87 …", "Quant(e)s … hi havia?" */
+export const OV_NOUN: Record<OvTheme, { many: string; q: string }> = {
+  polles: { many: 'polles', q: 'Quantes polles hi havia?' },
+  pits: { many: 'parells de pits', q: 'Quants parells de pits hi havia?' },
+  conys: { many: 'conys', q: 'Quants conys hi havia?' },
+};
+export const ovTheme = (p: OvellesP): OvTheme => (p.theme && OV_THEMES.includes(p.theme) ? p.theme : 'polles');
 export interface TempoP { bpm: number }
 export interface AngleP { target: number }
 export interface SplitP { label: string; from: 'left' | 'right'; target: number /* position from the left, 0..1 */ }
@@ -105,7 +115,7 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 export function genSensorial(game: TvGame, r: Rand): SensParams {
   switch (game) {
-    case 'ovelles': return { n: randInt(r, 40, 120), seed: randInt(r, 1, 2 ** 31 - 1) };
+    case 'ovelles': return { n: randInt(r, 40, 120), seed: randInt(r, 1, 2 ** 31 - 1), theme: pick(r, OV_THEMES) };
     case 'tempo': return { bpm: randInt(r, 80, 130) };
     case 'esquiva': return { seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'angle': {
@@ -151,9 +161,9 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
   if (answer === null || answer === undefined) return { score: 0, err: Infinity, expected: 'Sense resposta' };
   switch (game) {
     case 'ovelles': {
-      const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0));
+      const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0)), noun = OV_NOUN[ovTheme(p as OvellesP)].many;
       const err = Math.abs(g - n) / n;
-      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} polles · has dit ${g}` };
+      return { score: gauss(err, TOL.ovelles), err, expected: `Hi havia ${n} ${noun} · has dit ${g}` };
     }
     case 'tempo': {
       const { bpm } = p as TempoP;
