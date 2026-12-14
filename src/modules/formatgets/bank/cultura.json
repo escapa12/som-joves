@@ -1,0 +1,522 @@
+[
+{
+"id": 1,
+"q": "Quin grup canta «Bohemian Rhapsody»?",
+"a": "Queen",
+"w": [
+"The Beatles",
+"Pink Floyd",
+"The Rolling Stones"
+]
+},
+{
+"id": 2,
+"q": "Qui va dirigir «Pulp Fiction»?",
+"a": "Quentin Tarantino",
+"w": [
+"Martin Scorsese",
+"Steven Spielberg",
+"Guy Ritchie"
+]
+},
+{
+"id": 3,
+"q": "Quin grup canta «Boig per tu»?",
+"a": "Sau",
+"w": [
+"Els Pets",
+"Txarango",
+"Manel"
+]
+},
+{
+"id": 4,
+"q": "Com es diu la cançó d'Adele per a James Bond que va guanyar l'Oscar?",
+"a": "Skyfall",
+"w": [
+"Spectre",
+"No Time to Die",
+"Casino Royale"
+]
+},
+{
+"id": 5,
+"q": "Qui va escriure «El petit príncep»?",
+"a": "Antoine de Saint-Exupéry",
+"w": [
+"Jules Verne",
+"Victor Hugo",
+"Albert Camus"
+]
+},
+{
+"id": 6,
+"q": "Qui canta «Thriller»?",
+"a": "Michael Jackson",
+"w": [
+"Prince",
+"Stevie Wonder",
+"Lionel Richie"
+]
+},
+{
+"id": 7,
+"q": "Qui va dirigir «Titanic»?",
+"a": "James Cameron",
+"w": [
+"Steven Spielberg",
+"Ridley Scott",
+"Christopher Nolan"
+]
+},
+{
+"id": 8,
+"q": "Quin grup canta «Smells Like Teen Spirit»?",
+"a": "Nirvana",
+"w": [
+"Pearl Jam",
+"Soundgarden",
+"Foo Fighters"
+]
+},
+{
+"id": 9,
+"q": "De quina ciutat eren els Beatles?",
+"a": "Liverpool",
+"w": [
+"Manchester",
+"Londres",
+"Birmingham"
+]
+},
+{
+"id": 10,
+"q": "Qui canta «Like a Prayer»?",
+"a": "Madonna",
+"w": [
+"Cyndi Lauper",
+"Whitney Houston",
+"Kylie Minogue"
+]
+},
+{
+"id": 11,
+"q": "Quin actor fa de Jack Sparrow a «Pirates del Carib»?",
+"a": "Johnny Depp",
+"w": [
+"Orlando Bloom",
+"Brad Pitt",
+"Javier Bardem"
+]
+},
+{
+"id": 12,
+"q": "Qui va escriure la saga de «Harry Potter»?",
+"a": "J. K. Rowling",
+"w": [
+"J. R. R. Tolkien",
+"Roald Dahl",
+"C. S. Lewis"
+]
+},
+{
+"id": 13,
+"q": "Qui va escriure «Romeu i Julieta»?",
+"a": "William Shakespeare",
+"w": [
+"Charles Dickens",
+"Oscar Wilde",
+"Christopher Marlowe"
+]
+},
+{
+"id": 14,
+"q": "Quin grup canta «Bon dia»?",
+"a": "Els Pets",
+"w": [
+"Sopa de Cabra",
+"Lax'n'Busto",
+"Obrint Pas"
+]
+},
+{
+"id": 15,
+"q": "Quin grup canta «L'Empordà»?",
+"a": "Sopa de Cabra",
+"w": [
+"Els Pets",
+"Sau",
+"Lax'n'Busto"
+]
+},
+{
+"id": 16,
+"q": "Qui va compondre «L'Estaca»?",
+"a": "Lluís Llach",
+"w": [
+"Raimon",
+"Joan Manuel Serrat",
+"Pau Riba"
+]
+},
+{
+"id": 17,
+"q": "Qui canta «Al vent»?",
+"a": "Raimon",
+"w": [
+"Lluís Llach",
+"Joan Manuel Serrat",
+"Maria del Mar Bonet"
+]
+},
+{
+"id": 18,
+"q": "De quin poble és Rosalía?",
+"a": "Sant Esteve Sesrovires",
+"w": [
+"Sabadell",
+"Terrassa",
+"Martorell"
+]
+},
+{
+"id": 19,
+"q": "En quin disc de Rosalía hi ha «Malamente»?",
+"a": "El mal querer",
+"w": [
+"Motomami",
+"Los Ángeles",
+"Lux"
+]
+},
+{
+"id": 20,
+"q": "Quin grup canta «Pa amb oli i sal»?",
+"a": "Blaumut",
+"w": [
+"Manel",
+"Txarango",
+"Els Catarres"
+]
+},
+{
+"id": 21,
+"q": "Quin grup canta «Benvolgut»?",
+"a": "Manel",
+"w": [
+"Els Amics de les Arts",
+"Blaumut",
+"Mishima"
+]
+},
+{
+"id": 22,
+"q": "Qui va dirigir «Pa negre»?",
+"a": "Agustí Villaronga",
+"w": [
+"Isabel Coixet",
+"Carla Simón",
+"Bigas Luna"
+]
+},
+{
+"id": 23,
+"q": "Amb quina pel·lícula va guanyar Carla Simón l'Os d'Or de Berlín (2022)?",
+"a": "Alcarràs",
+"w": [
+"Estiu 1993",
+"Romería",
+"Pa negre"
+]
+},
+{
+"id": 24,
+"q": "De quina pel·lícula és la frase «I'll be back»?",
+"a": "Terminator",
+"w": [
+"Rambo",
+"Robocop",
+"Predator"
+]
+},
+{
+"id": 25,
+"q": "De quina saga és la frase «Que la Força t'acompanyi»?",
+"a": "Star Wars",
+"w": [
+"Star Trek",
+"Dune",
+"Matrix"
+]
+},
+{
+"id": 26,
+"q": "Quin estudi va fer «Toy Story»?",
+"a": "Pixar",
+"w": [
+"DreamWorks",
+"Illumination",
+"Blue Sky"
+]
+},
+{
+"id": 27,
+"q": "Qui va dirigir «El Padrí»?",
+"a": "Francis Ford Coppola",
+"w": [
+"Martin Scorsese",
+"Brian De Palma",
+"Sergio Leone"
+]
+},
+{
+"id": 28,
+"q": "Quina pel·lícula coreana va guanyar l'Oscar a la millor pel·lícula?",
+"a": "Paràsits",
+"w": [
+"Old Boy",
+"Burning",
+"Train to Busan"
+]
+},
+{
+"id": 29,
+"q": "Amb quina pel·lícula va guanyar Leonardo DiCaprio el seu primer Oscar?",
+"a": "The Revenant",
+"w": [
+"Titanic",
+"El llop de Wall Street",
+"Origen"
+]
+},
+{
+"id": 30,
+"q": "Quin grup canta «Hey Jude»?",
+"a": "The Beatles",
+"w": [
+"The Rolling Stones",
+"The Who",
+"The Kinks"
+]
+},
+{
+"id": 31,
+"q": "Quin grup canta «Wonderwall»?",
+"a": "Oasis",
+"w": [
+"Blur",
+"Radiohead",
+"Coldplay"
+]
+},
+{
+"id": 32,
+"q": "Qui canta «Shape of You»?",
+"a": "Ed Sheeran",
+"w": [
+"Justin Bieber",
+"Sam Smith",
+"Harry Styles"
+]
+},
+{
+"id": 33,
+"q": "Qui canta «Shake It Off»?",
+"a": "Taylor Swift",
+"w": [
+"Katy Perry",
+"Lady Gaga",
+"Ariana Grande"
+]
+},
+{
+"id": 34,
+"q": "On va néixer Freddie Mercury?",
+"a": "Zanzíbar",
+"w": [
+"Índia",
+"Londres",
+"Egipte"
+]
+},
+{
+"id": 35,
+"q": "De quin país era Bob Marley?",
+"a": "Jamaica",
+"w": [
+"Cuba",
+"Trinitat i Tobago",
+"Barbados"
+]
+},
+{
+"id": 36,
+"q": "Qui canta «Despacito» amb Daddy Yankee?",
+"a": "Luis Fonsi",
+"w": [
+"Enrique Iglesias",
+"J Balvin",
+"Ricky Martin"
+]
+},
+{
+"id": 37,
+"q": "Qui canta «Macarena»?",
+"a": "Los del Río",
+"w": [
+"Los Chunguitos",
+"Camela",
+"King África"
+]
+},
+{
+"id": 38,
+"q": "Quin actor fa de Màxim a «Gladiator» (2000)?",
+"a": "Russell Crowe",
+"w": [
+"Mel Gibson",
+"Brad Pitt",
+"Gerard Butler"
+]
+},
+{
+"id": 39,
+"q": "Quin actor fa de Forrest Gump?",
+"a": "Tom Hanks",
+"w": [
+"Kevin Costner",
+"Robin Williams",
+"Jim Carrey"
+]
+},
+{
+"id": 40,
+"q": "Qui va escriure «El Senyor dels Anells»?",
+"a": "J. R. R. Tolkien",
+"w": [
+"C. S. Lewis",
+"George R. R. Martin",
+"J. K. Rowling"
+]
+},
+{
+"id": 41,
+"q": "Com es diu el pare de Simba a «El rei lleó»?",
+"a": "Mufasa",
+"w": [
+"Scar",
+"Rafiki",
+"Zazu"
+]
+},
+{
+"id": 42,
+"q": "Qui va dirigir «Jurassic Park»?",
+"a": "Steven Spielberg",
+"w": [
+"George Lucas",
+"James Cameron",
+"Robert Zemeckis"
+]
+},
+{
+"id": 43,
+"q": "Quin cotxe fa servir el Doc a «Retorn al futur»?",
+"a": "DeLorean",
+"w": [
+"Ford Mustang",
+"Cadillac",
+"Chevrolet Camaro"
+]
+},
+{
+"id": 44,
+"q": "De quin país són els Daft Punk?",
+"a": "França",
+"w": [
+"Alemanya",
+"Bèlgica",
+"Països Baixos"
+]
+},
+{
+"id": 45,
+"q": "De quin país és el grup ABBA?",
+"a": "Suècia",
+"w": [
+"Noruega",
+"Dinamarca",
+"Finlàndia"
+]
+},
+{
+"id": 46,
+"q": "De quin país és el grup U2?",
+"a": "Irlanda",
+"w": [
+"Escòcia",
+"Anglaterra",
+"Gal·les"
+]
+},
+{
+"id": 47,
+"q": "A qui anomenaven «el Rei del rock and roll»?",
+"a": "Elvis Presley",
+"w": [
+"Chuck Berry",
+"Little Richard",
+"Jerry Lee Lewis"
+]
+},
+{
+"id": 48,
+"q": "Qui canta «Mediterráneo»?",
+"a": "Joan Manuel Serrat",
+"w": [
+"Joaquín Sabina",
+"Lluís Llach",
+"Miguel Ríos"
+]
+},
+{
+"id": 49,
+"q": "De quina ciutat són els Estopa?",
+"a": "Cornellà de Llobregat",
+"w": [
+"L'Hospitalet de Llobregat",
+"Badalona",
+"Sabadell"
+]
+},
+{
+"id": 50,
+"q": "Quina pel·lícula d'Almodóvar va guanyar l'Oscar a la millor pel·lícula estrangera (2000)?",
+"a": "Todo sobre mi madre",
+"w": [
+"Volver",
+"Hable con ella",
+"Mujeres al borde de un ataque de nervios"
+]
+},
+{
+"id": 51,
+"q": "Amb quina pel·lícula va guanyar Javier Bardem l'Oscar?",
+"a": "No és país per a vells",
+"w": [
+"Mar adentro",
+"Biutiful",
+"Skyfall"
+]
+},
+{
+"id": 52,
+"q": "Qui canta «Rolling in the Deep»?",
+"a": "Adele",
+"w": [
+"Amy Winehouse",
+"Duffy",
+"Florence + The Machine"
+]
+}
+]

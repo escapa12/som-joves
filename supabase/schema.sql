@@ -1266,6 +1266,8 @@ grant execute on function eq_can_comment(date), eq_comments_list(date), eq_comme
 -- Mirrors logic.ts: dayKind, generators' ranges and score formulas.
 create table if not exists tv_lexic (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_general (id int primary key, q text not null, a text not null, w text[] not null);
+create table if not exists tv_esports (id int primary key, q text not null, a text not null, w text[] not null);
+create table if not exists tv_cultura (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_places (iso text primary key, country text not null, capital text not null, country_acc text[] not null, capital_acc text[] not null);
 alter table tv_places add column if not exists de text; -- 'de França', 'del Brasil', "d'Itàlia"…
 create table if not exists tv_days (
@@ -1298,11 +1300,13 @@ create table if not exists tv_plays (
 );
 alter table tv_lexic enable row level security;
 alter table tv_general enable row level security;
+alter table tv_esports enable row level security;
+alter table tv_cultura enable row level security;
 alter table tv_places enable row level security;
 alter table tv_days enable row level security;
 alter table tv_items enable row level security;
 alter table tv_plays enable row level security;
-revoke all on tv_lexic, tv_general, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
+revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
 
 -- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)
 insert into tv_lexic(id, q, a, w) values
@@ -1435,6 +1439,115 @@ insert into tv_general(id, q, a, w) values
   (67, 'Qui va compondre «Les quatre estacions»?', 'Antonio Vivaldi', array['Johann Sebastian Bach', 'Georg Friedrich Händel', 'Wolfgang Amadeus Mozart']::text[]),
   (68, 'Quin és l''únic mamífer capaç de volar (no planar)?', 'El ratpenat', array['L''esquirol volador', 'El colibrí', 'El petaure']::text[]),
   (69, 'Quantes Copes del Món de futbol ha guanyat el Brasil?', '5', array['4', '6', '3']::text[])
+on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
+insert into tv_esports(id, q, a, w) values
+  (1, 'On va guanyar el Barça la seva primera Copa d''Europa, el 1992?', 'Wembley', array['Estadi Olímpic de Roma', 'San Siro', 'Parc dels Prínceps']::text[]),
+  (2, 'On entrenava Hansi Flick just abans d''arribar al Barça?', 'La selecció alemanya', array['Bayern de Munic', 'Borussia Dortmund', 'Bayer Leverkusen']::text[]),
+  (3, 'Qui té el rècord de més punts en un sol partit de l''NBA (100)?', 'Wilt Chamberlain', array['Kobe Bryant', 'Michael Jordan', 'LeBron James']::text[]),
+  (4, 'De quin poble és Marc Márquez?', 'Cervera', array['Tàrrega', 'Balaguer', 'Mollerussa']::text[]),
+  (5, 'En quin esport es parla d''un «albatros»?', 'Golf', array['Tennis', 'Surf', 'Vela']::text[]),
+  (6, 'Qui va marcar el gol de la final de Wembley 1992?', 'Ronald Koeman', array['Hristo Stoichkov', 'Michael Laudrup', 'José Mari Bakero']::text[]),
+  (7, 'Contra quin equip va jugar el Barça la final de Wembley 1992?', 'Sampdoria', array['Juventus', 'AC Milan', 'Benfica']::text[]),
+  (8, 'En quin any es va fundar el FC Barcelona?', '1899', array['1898', '1902', '1910']::text[]),
+  (9, 'Qui va fundar el FC Barcelona?', 'Joan Gamper', array['Josep Sunyol', 'Agustí Montal', 'Josep Lluís Núñez']::text[]),
+  (10, 'Contra quin equip va guanyar el Barça la final de la Champions de Roma 2009?', 'Manchester United', array['Arsenal', 'Chelsea', 'Liverpool']::text[]),
+  (11, 'Contra quin equip va guanyar el Barça la final de la Champions de París 2006?', 'Arsenal', array['AC Milan', 'Manchester United', 'Liverpool']::text[]),
+  (12, 'Contra quin equip va guanyar el Barça la final de la Champions de Berlín 2015?', 'Juventus', array['Bayern de Munic', 'AC Milan', 'Inter de Milà']::text[]),
+  (13, 'Qui va entrenar el Barça del primer triplet (2009)?', 'Pep Guardiola', array['Frank Rijkaard', 'Luis Enrique', 'Tito Vilanova']::text[]),
+  (14, 'Qui NO va marcar a la final de la Champions de Berlín 2015?', 'Leo Messi', array['Ivan Rakitić', 'Luis Suárez', 'Neymar']::text[]),
+  (15, 'Quantes Pilotes d''Or ha guanyat Leo Messi?', '8', array['6', '7', '9']::text[]),
+  (16, 'En quin any va debutar Lamine Yamal amb el primer equip del Barça?', '2023', array['2021', '2022', '2024']::text[]),
+  (17, 'On va jugar el Barça mentre es feien obres al Camp Nou (2023-2025)?', 'Estadi Olímpic Lluís Companys', array['Estadi Johan Cruyff', 'Mini Estadi', 'RCDE Stadium']::text[]),
+  (18, 'Quina jugadora del Barça va guanyar la Pilota d''Or el 2021 i el 2022?', 'Alexia Putellas', array['Aitana Bonmatí', 'Mapi León', 'Patri Guijarro']::text[]),
+  (19, 'En quin any es va inaugurar el Camp Nou?', '1957', array['1922', '1969', '1982']::text[]),
+  (20, 'Com es deia l''estadi del Barça abans del Camp Nou?', 'Les Corts', array['Montjuïc', 'Sarrià', 'La Bombonera']::text[]),
+  (21, 'Qui entrenava el «Dream Team» del Barça dels anys 90?', 'Johan Cruyff', array['Bobby Robson', 'Louis van Gaal', 'Terry Venables']::text[]),
+  (22, 'Quin jugador va marxar del Barça al PSG el 2017 per 222 milions?', 'Neymar', array['Leo Messi', 'Luis Suárez', 'Ousmane Dembélé']::text[]),
+  (23, 'A quin club entrenava Xavi Hernández abans de tornar al Barça?', 'Al-Sadd', array['Al-Hilal', 'Al-Nassr', 'Al-Ittihad']::text[]),
+  (24, 'Qui va tornar a ser president del Barça el 2021?', 'Joan Laporta', array['Josep Maria Bartomeu', 'Sandro Rosell', 'Víctor Font']::text[]),
+  (25, 'Quants anells de l''NBA va guanyar Michael Jordan?', '6', array['4', '5', '7']::text[]),
+  (26, 'En quin equip va jugar Kobe Bryant tota la carrera?', 'Los Angeles Lakers', array['Boston Celtics', 'Chicago Bulls', 'Philadelphia 76ers']::text[]),
+  (27, 'Amb quin equip va guanyar Pau Gasol els seus anells de l''NBA?', 'Los Angeles Lakers', array['Memphis Grizzlies', 'San Antonio Spurs', 'Chicago Bulls']::text[]),
+  (28, 'Quin va ser el primer equip de Pau Gasol a l''NBA?', 'Memphis Grizzlies', array['Los Angeles Lakers', 'Chicago Bulls', 'Toronto Raptors']::text[]),
+  (29, 'Amb quin equip va guanyar l''anell de l''NBA Marc Gasol (2019)?', 'Toronto Raptors', array['Memphis Grizzlies', 'Los Angeles Lakers', 'Milwaukee Bucks']::text[]),
+  (30, 'Qui és el màxim anotador de la història de l''NBA?', 'LeBron James', array['Kareem Abdul-Jabbar', 'Michael Jordan', 'Kobe Bryant']::text[]),
+  (31, 'De quin equip eren els «Splash Brothers» (Curry i Thompson)?', 'Golden State Warriors', array['Houston Rockets', 'Cleveland Cavaliers', 'Boston Celtics']::text[]),
+  (32, 'Quant dura un quart en un partit de l''NBA?', '12 minuts', array['10 minuts', '15 minuts', '20 minuts']::text[]),
+  (33, 'Contra quina selecció va guanyar el «Dream Team» dels EUA la final de bàsquet de Barcelona 92?', 'Croàcia', array['Lituània', 'Espanya', 'Equip Unificat (ex-URSS)']::text[]),
+  (34, 'Qui va encendre el peveter olímpic de Barcelona 92 amb una fletxa?', 'Antonio Rebollo', array['Fermín Cacho', 'Epi', 'Miguel Induráin']::text[]),
+  (35, 'En quina prova va guanyar l''or Fermín Cacho a Barcelona 92?', '1.500 metres', array['800 metres', '5.000 metres', 'Marató']::text[]),
+  (36, 'En quin esport és una llegenda Toni Bou?', 'Trial', array['Motocròs', 'Ral·lis', 'Enduro']::text[]),
+  (37, 'En quin esport és famós Kilian Jornet?', 'Curses de muntanya', array['Escalada', 'Esquí alpí', 'Ciclisme']::text[]),
+  (38, 'On és el circuit on es corre el Gran Premi de F1 a Catalunya?', 'Montmeló', array['Castellolí', 'Sitges', 'Granollers']::text[]),
+  (39, 'Quin va ser el primer equip de Ricky Rubio a l''NBA?', 'Minnesota Timberwolves', array['Utah Jazz', 'Phoenix Suns', 'Cleveland Cavaliers']::text[]),
+  (40, 'Quantes vegades va guanyar Rafa Nadal Roland Garros?', '14', array['11', '12', '13']::text[]),
+  (41, 'Quin esport practica Carolina Marín?', 'Bàdminton', array['Tennis', 'Esquaix', 'Pàdel']::text[]),
+  (42, 'Quants jugadors té cada equip a la pista en hoquei sobre patins (porter inclòs)?', '5', array['4', '6', '7']::text[]),
+  (43, 'Quin mallot porta el millor escalador del Tour de França?', 'Blanc amb punts vermells', array['Groc', 'Verd', 'Blanc']::text[]),
+  (44, 'Quina distància té una marató?', '42,195 km', array['40 km', '41,5 km', '45 km']::text[]),
+  (45, 'Quin club té més Copes del Rei?', 'FC Barcelona', array['Athletic Club', 'València', 'Sevilla']::text[]),
+  (46, 'Qui entrenava el Barça quan va guanyar la Champions del 2015?', 'Luis Enrique', array['Pep Guardiola', 'Tito Vilanova', 'Gerardo Martino']::text[]),
+  (47, 'Contra quin equip va marcar Messi el seu primer gol oficial amb el Barça (2005)?', 'Albacete', array['Espanyol', 'Osasuna', 'Getafe']::text[]),
+  (48, 'Quin jugador ha jugat més partits oficials amb el Barça?', 'Leo Messi', array['Xavi Hernández', 'Andrés Iniesta', 'Sergio Busquets']::text[]),
+  (49, 'Qui entrenava el Barça quan va guanyar la Lliga 2024-25?', 'Hansi Flick', array['Xavi Hernández', 'Ronald Koeman', 'Ernesto Valverde']::text[]),
+  (50, 'Quin jugador va ser el número 1 del draft de l''NBA del 2003?', 'LeBron James', array['Carmelo Anthony', 'Dwyane Wade', 'Chris Bosh']::text[]),
+  (51, 'Quants anells de l''NBA va guanyar Shaquille O''Neal?', '4', array['2', '3', '5']::text[]),
+  (52, 'Quin jugador de l''NBA era conegut com «The Black Mamba»?', 'Kobe Bryant', array['Michael Jordan', 'Allen Iverson', 'Kevin Durant']::text[]),
+  (53, 'Quina selecció va guanyar el primer Mundial de futbol (1930)?', 'Uruguai', array['Brasil', 'Argentina', 'Itàlia']::text[])
+on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
+insert into tv_cultura(id, q, a, w) values
+  (1, 'Quin grup canta «Bohemian Rhapsody»?', 'Queen', array['The Beatles', 'Pink Floyd', 'The Rolling Stones']::text[]),
+  (2, 'Qui va dirigir «Pulp Fiction»?', 'Quentin Tarantino', array['Martin Scorsese', 'Steven Spielberg', 'Guy Ritchie']::text[]),
+  (3, 'Quin grup canta «Boig per tu»?', 'Sau', array['Els Pets', 'Txarango', 'Manel']::text[]),
+  (4, 'Com es diu la cançó d''Adele per a James Bond que va guanyar l''Oscar?', 'Skyfall', array['Spectre', 'No Time to Die', 'Casino Royale']::text[]),
+  (5, 'Qui va escriure «El petit príncep»?', 'Antoine de Saint-Exupéry', array['Jules Verne', 'Victor Hugo', 'Albert Camus']::text[]),
+  (6, 'Qui canta «Thriller»?', 'Michael Jackson', array['Prince', 'Stevie Wonder', 'Lionel Richie']::text[]),
+  (7, 'Qui va dirigir «Titanic»?', 'James Cameron', array['Steven Spielberg', 'Ridley Scott', 'Christopher Nolan']::text[]),
+  (8, 'Quin grup canta «Smells Like Teen Spirit»?', 'Nirvana', array['Pearl Jam', 'Soundgarden', 'Foo Fighters']::text[]),
+  (9, 'De quina ciutat eren els Beatles?', 'Liverpool', array['Manchester', 'Londres', 'Birmingham']::text[]),
+  (10, 'Qui canta «Like a Prayer»?', 'Madonna', array['Cyndi Lauper', 'Whitney Houston', 'Kylie Minogue']::text[]),
+  (11, 'Quin actor fa de Jack Sparrow a «Pirates del Carib»?', 'Johnny Depp', array['Orlando Bloom', 'Brad Pitt', 'Javier Bardem']::text[]),
+  (12, 'Qui va escriure la saga de «Harry Potter»?', 'J. K. Rowling', array['J. R. R. Tolkien', 'Roald Dahl', 'C. S. Lewis']::text[]),
+  (13, 'Qui va escriure «Romeu i Julieta»?', 'William Shakespeare', array['Charles Dickens', 'Oscar Wilde', 'Christopher Marlowe']::text[]),
+  (14, 'Quin grup canta «Bon dia»?', 'Els Pets', array['Sopa de Cabra', 'Lax''n''Busto', 'Obrint Pas']::text[]),
+  (15, 'Quin grup canta «L''Empordà»?', 'Sopa de Cabra', array['Els Pets', 'Sau', 'Lax''n''Busto']::text[]),
+  (16, 'Qui va compondre «L''Estaca»?', 'Lluís Llach', array['Raimon', 'Joan Manuel Serrat', 'Pau Riba']::text[]),
+  (17, 'Qui canta «Al vent»?', 'Raimon', array['Lluís Llach', 'Joan Manuel Serrat', 'Maria del Mar Bonet']::text[]),
+  (18, 'De quin poble és Rosalía?', 'Sant Esteve Sesrovires', array['Sabadell', 'Terrassa', 'Martorell']::text[]),
+  (19, 'En quin disc de Rosalía hi ha «Malamente»?', 'El mal querer', array['Motomami', 'Los Ángeles', 'Lux']::text[]),
+  (20, 'Quin grup canta «Pa amb oli i sal»?', 'Blaumut', array['Manel', 'Txarango', 'Els Catarres']::text[]),
+  (21, 'Quin grup canta «Benvolgut»?', 'Manel', array['Els Amics de les Arts', 'Blaumut', 'Mishima']::text[]),
+  (22, 'Qui va dirigir «Pa negre»?', 'Agustí Villaronga', array['Isabel Coixet', 'Carla Simón', 'Bigas Luna']::text[]),
+  (23, 'Amb quina pel·lícula va guanyar Carla Simón l''Os d''Or de Berlín (2022)?', 'Alcarràs', array['Estiu 1993', 'Romería', 'Pa negre']::text[]),
+  (24, 'De quina pel·lícula és la frase «I''ll be back»?', 'Terminator', array['Rambo', 'Robocop', 'Predator']::text[]),
+  (25, 'De quina saga és la frase «Que la Força t''acompanyi»?', 'Star Wars', array['Star Trek', 'Dune', 'Matrix']::text[]),
+  (26, 'Quin estudi va fer «Toy Story»?', 'Pixar', array['DreamWorks', 'Illumination', 'Blue Sky']::text[]),
+  (27, 'Qui va dirigir «El Padrí»?', 'Francis Ford Coppola', array['Martin Scorsese', 'Brian De Palma', 'Sergio Leone']::text[]),
+  (28, 'Quina pel·lícula coreana va guanyar l''Oscar a la millor pel·lícula?', 'Paràsits', array['Old Boy', 'Burning', 'Train to Busan']::text[]),
+  (29, 'Amb quina pel·lícula va guanyar Leonardo DiCaprio el seu primer Oscar?', 'The Revenant', array['Titanic', 'El llop de Wall Street', 'Origen']::text[]),
+  (30, 'Quin grup canta «Hey Jude»?', 'The Beatles', array['The Rolling Stones', 'The Who', 'The Kinks']::text[]),
+  (31, 'Quin grup canta «Wonderwall»?', 'Oasis', array['Blur', 'Radiohead', 'Coldplay']::text[]),
+  (32, 'Qui canta «Shape of You»?', 'Ed Sheeran', array['Justin Bieber', 'Sam Smith', 'Harry Styles']::text[]),
+  (33, 'Qui canta «Shake It Off»?', 'Taylor Swift', array['Katy Perry', 'Lady Gaga', 'Ariana Grande']::text[]),
+  (34, 'On va néixer Freddie Mercury?', 'Zanzíbar', array['Índia', 'Londres', 'Egipte']::text[]),
+  (35, 'De quin país era Bob Marley?', 'Jamaica', array['Cuba', 'Trinitat i Tobago', 'Barbados']::text[]),
+  (36, 'Qui canta «Despacito» amb Daddy Yankee?', 'Luis Fonsi', array['Enrique Iglesias', 'J Balvin', 'Ricky Martin']::text[]),
+  (37, 'Qui canta «Macarena»?', 'Los del Río', array['Los Chunguitos', 'Camela', 'King África']::text[]),
+  (38, 'Quin actor fa de Màxim a «Gladiator» (2000)?', 'Russell Crowe', array['Mel Gibson', 'Brad Pitt', 'Gerard Butler']::text[]),
+  (39, 'Quin actor fa de Forrest Gump?', 'Tom Hanks', array['Kevin Costner', 'Robin Williams', 'Jim Carrey']::text[]),
+  (40, 'Qui va escriure «El Senyor dels Anells»?', 'J. R. R. Tolkien', array['C. S. Lewis', 'George R. R. Martin', 'J. K. Rowling']::text[]),
+  (41, 'Com es diu el pare de Simba a «El rei lleó»?', 'Mufasa', array['Scar', 'Rafiki', 'Zazu']::text[]),
+  (42, 'Qui va dirigir «Jurassic Park»?', 'Steven Spielberg', array['George Lucas', 'James Cameron', 'Robert Zemeckis']::text[]),
+  (43, 'Quin cotxe fa servir el Doc a «Retorn al futur»?', 'DeLorean', array['Ford Mustang', 'Cadillac', 'Chevrolet Camaro']::text[]),
+  (44, 'De quin país són els Daft Punk?', 'França', array['Alemanya', 'Bèlgica', 'Països Baixos']::text[]),
+  (45, 'De quin país és el grup ABBA?', 'Suècia', array['Noruega', 'Dinamarca', 'Finlàndia']::text[]),
+  (46, 'De quin país és el grup U2?', 'Irlanda', array['Escòcia', 'Anglaterra', 'Gal·les']::text[]),
+  (47, 'A qui anomenaven «el Rei del rock and roll»?', 'Elvis Presley', array['Chuck Berry', 'Little Richard', 'Jerry Lee Lewis']::text[]),
+  (48, 'Qui canta «Mediterráneo»?', 'Joan Manuel Serrat', array['Joaquín Sabina', 'Lluís Llach', 'Miguel Ríos']::text[]),
+  (49, 'De quina ciutat són els Estopa?', 'Cornellà de Llobregat', array['L''Hospitalet de Llobregat', 'Badalona', 'Sabadell']::text[]),
+  (50, 'Quina pel·lícula d''Almodóvar va guanyar l''Oscar a la millor pel·lícula estrangera (2000)?', 'Todo sobre mi madre', array['Volver', 'Hable con ella', 'Mujeres al borde de un ataque de nervios']::text[]),
+  (51, 'Amb quina pel·lícula va guanyar Javier Bardem l''Oscar?', 'No és país per a vells', array['Mar adentro', 'Biutiful', 'Skyfall']::text[]),
+  (52, 'Qui canta «Rolling in the Deep»?', 'Adele', array['Amy Winehouse', 'Duffy', 'Florence + The Machine']::text[])
 on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
 insert into tv_places(iso, country, capital, de, country_acc, capital_acc) values
   ('ES', 'Espanya', 'Madrid', 'd''Espanya', array['espanya']::text[], array['madrid']::text[]),
@@ -1594,7 +1707,7 @@ language plpgsql security definer set search_path = public, extensions as $fn$
 declare
   v_kind text := tv_kind_for(p_day); v_game text;
   b record; p tv_places; v_opts text[]; v_t int; a int; c int; k int; v_q text; v_ans int; v_frac float8; v_label text; v_from text;
-  v_flight float8; v_x0 int; v_land int; v_y0 int; v_vy int; v_g float8; v_params jsonb; i int; cat text;
+  v_flight float8; v_x0 int; v_land int; v_y0 int; v_vy int; v_g float8; v_params jsonb; i int; cat text; v_th text[]; v_cnt int[];
 begin
   if exists(select 1 from tv_days where day = p_day) then return; end if;
   perform pg_advisory_xact_lock(hashtext('tv_ensure_day'));
@@ -1602,19 +1715,14 @@ begin
   insert into tv_days(day, kind) values (p_day, v_kind);
 
   if v_kind = 'coneixement' then
-    -- 0 lèxic, 3 cultura general: multiple choice, least recently used question
-    foreach cat in array array['lexic', 'general'] loop
-      if cat = 'lexic' then
-        select x.id, x.q, x.a, x.w into b from tv_lexic x
-          left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'lexic:' || x.id
-          order by u.last nulls first, random() limit 1;
-      else
-        select x.id, x.q, x.a, x.w into b from tv_general x
-          left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'general:' || x.id
-          order by u.last nulls first, random() limit 1;
-      end if;
+    -- 0 lèxic, 3 cultura general (+ from 2026-12-17: 4 esports, 5 música i cinema): multiple choice, least recently used question
+    foreach cat in array case when p_day >= date '2026-12-17' then array['lexic', 'general', 'esports', 'cultura'] else array['lexic', 'general'] end loop
+      execute format(
+        'select x.id, x.q, x.a, x.w from %I x
+           left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = %L || '':'' || x.id
+           order by u.last nulls first, random() limit 1', 'tv_' || cat, cat) into b;
       v_opts := array(select o from unnest(array[b.a] || b.w) o order by random());
-      insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, case when cat = 'lexic' then 0 else 3 end,
+      insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, case cat when 'lexic' then 0 when 'general' then 3 when 'esports' then 4 else 5 end,
         jsonb_build_object('cat', cat, 'input', 'choice', 'q', b.q, 'options', to_jsonb(v_opts), 'limit_s', 10),
         jsonb_build_object('answer', array_position(v_opts, b.a) - 1), cat || ':' || b.id);
     end loop;
@@ -1650,8 +1758,19 @@ begin
     for i in 0..5 loop
       v_game := (array['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'])[i + 1];
       if v_game = 'esquiva' then v_params := jsonb_build_object('seed', tv_rand(1, 2147483646));
-      elsif v_game = 'ovelles' then v_params := jsonb_build_object('n', tv_rand(40, 120), 'seed', tv_rand(1, 2147483646),
-        'theme', (array['polles', 'pits', 'conys'])[tv_rand(1, 3)]); -- theme from 2026-12-15
+      elsif v_game = 'ovelles' then
+        -- from 2026-12-15 (same as genOvelles in logic.ts): 40 % one kind of drawing, 40 % two, 20 % three; the 1st is
+        -- counted, the rest are decoys. All counts different, total <= 120.
+        v_frac := random(); k := case when v_frac < 0.4 then 1 when v_frac < 0.8 then 2 else 3 end;
+        v_th := array(select t from unnest(array['polles', 'pits', 'conys']) t order by random());
+        loop
+          v_cnt := array(select case k when 1 then tv_rand(40, 120) when 2 then tv_rand(20, 60) else tv_rand(15, 40) end from generate_series(1, k));
+          exit when (select count(distinct x) from unnest(v_cnt) x) = k;
+        end loop;
+        v_params := jsonb_build_object('n', v_cnt[1], 'seed', tv_rand(1, 2147483646), 'theme', v_th[1]);
+        if k > 1 then
+          v_params := v_params || jsonb_build_object('others', (select jsonb_object_agg(v_th[j], v_cnt[j]) from generate_series(2, k) j));
+        end if;
       elsif v_game = 'tempo' then v_params := jsonb_build_object('bpm', tv_rand(80, 130));
       elsif v_game = 'angle' then
         -- half of the rounds need more than one full turn (370°–1040°)
@@ -1684,10 +1803,15 @@ begin
 end $fn$;
 revoke execute on function tv_ensure_day(date) from public, anon, authenticated;
 
+-- Rounds of a day = its items (Seny went from 4 to 6 questions on 2026-12-17).
+create or replace function tv_day_rounds(p_day date) returns int
+language sql stable security definer set search_path = public, extensions as $fn$ select count(*)::int from tv_items where day = p_day $fn$;
+revoke execute on function tv_day_rounds(date) from public, anon, authenticated;
+
 create or replace function tv_finished(p_day date, p_member uuid) returns boolean
 language sql stable security definer set search_path = public, extensions as $fn$
   select exists(select 1 from tv_days d where d.day = p_day
-    and (select count(*) from tv_plays p where p.day = p_day and p.member_id = p_member and p.answered_at is not null) >= tv_rounds(d.kind))
+    and (select count(*) from tv_plays p where p.day = p_day and p.member_id = p_member and p.answered_at is not null) >= tv_day_rounds(d.day))
 $fn$;
 
 -- Correct answer as text (coneixement only).
@@ -1706,11 +1830,11 @@ begin
   if v_me is null or not is_member() then raise exception 'no_membre'; end if;
   perform tv_ensure_day(v_day);
   select * into d from tv_days where day = v_day;
-  return jsonb_build_object('day', d.day, 'kind', d.kind, 'game', d.game, 'rounds', tv_rounds(d.kind),
+  return jsonb_build_object('day', d.day, 'kind', d.kind, 'game', d.game, 'rounds', tv_day_rounds(d.day),
     'mine', coalesce((select jsonb_agg(jsonb_build_object('idx', p.idx, 'answered', p.answered_at is not null, 'score', p.score, 'ms', p.ms) order by p.idx)
                       from tv_plays p where p.day = v_day and p.member_id = v_me), '[]'::jsonb),
     'players', (select count(*) from (select p.member_id from tv_plays p where p.day = v_day and p.answered_at is not null
-                group by p.member_id having count(*) >= tv_rounds(d.kind)) x),
+                group by p.member_id having count(*) >= tv_day_rounds(d.day)) x),
     'finished', tv_finished(v_day, v_me));
 end $fn$;
 

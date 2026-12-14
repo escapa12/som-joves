@@ -4,10 +4,14 @@
 
 export type TvKind = 'coneixement' | 'sensorial';
 export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva';
-export type TvCat = 'lexic' | 'mates' | 'geo' | 'general';
+export type TvCat = 'lexic' | 'mates' | 'geo' | 'general' | 'esports' | 'cultura';
+export type ChoiceCat = 'lexic' | 'general' | 'esports' | 'cultura';
 
 export const CHEESE = 6;                 // wedges per category
-export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general'];
+export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general', 'esports', 'cultura'];
+/** Seny has 6 questions (+ esports, cultura) from SIX_FROM; before that, the first 4. */
+export const SIX_FROM = '2026-12-17';
+export const knowCats = (day?: string): TvCat[] => (!day || day >= SIX_FROM ? KNOW_CATS : KNOW_CATS.slice(0, 4));
 export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'];
 export const SENS_ROUNDS = GAMES.length;  // Rauxa day: one round of each game (GAMES order)
 const EPOCH = Date.UTC(2026, 0, 1);
@@ -17,7 +21,7 @@ export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: str
   sensorial: { name: 'Rauxa', emoji: '🔥', color: '#ff8a5b' },     // sentits / percepció
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
-  ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles (o de pits, o de conys: cada dia toca una cosa) passejant. Després, endevina quants n\'hi havia.' },
+  ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles, pits o conys passejant. Abans et direm què has de comptar: de vegades n\'hi ha d\'un sol tipus i de vegades barrejats, i només compten els que et diem. Després, endevina quants n\'hi havia.' },
   tempo: { name: 'Tempo', emoji: '🥁', how: 'Sonaran i es veuran 4 cops de ritme. Després continua tocant la pantalla 8 cops seguint el mateix ritme, en silenci. Només compta el temps entre tocs: ha de ser igual que el del ritme. El primer es compta des de l’últim cop que sona, així que entrar tard també resta.' },
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números! Tens 20 segons.' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat. Tens 20 segons.' },
@@ -29,13 +33,15 @@ export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
   mates: { name: 'Matemàtiques', emoji: '🧮' },
   geo: { name: 'Geografia', emoji: '🌍' },
   general: { name: 'Cultura general', emoji: '📚' },
+  esports: { name: 'Esports', emoji: '⚽' },
+  cultura: { name: 'Música i cinema', emoji: '🎬' },
 };
 
 // ───────────── day plan ─────────────
 const dayNum = (day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - EPOCH) / 864e5);
 /** Days alternate: even → coneixement, odd → sensorial. */
 export const dayKind = (day: string): TvKind => (((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
-export const dayRounds = (kind: TvKind) => (kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS);
+export const dayRounds = (kind: TvKind, day?: string) => (kind === 'coneixement' ? knowCats(day).length : SENS_ROUNDS);
 
 // ───────────── scoring ─────────────
 /**
@@ -95,13 +101,14 @@ export function shuffle<T>(r: Rand, a: readonly T[]): T[] {
 // ───────────── sensorial games ─────────────
 /** theme: what runs around (from 2026-12-15; older days have none → polles). Same for everyone that day. */
 export type OvTheme = 'polles' | 'pits' | 'conys';
-export interface OvellesP { n: number; seed: number; theme?: OvTheme }
+/** others (from 2026-12-15, 60 % of days): other drawings mixed in as decoys, each with a different count. Only `theme` is counted. */
+export interface OvellesP { n: number; seed: number; theme?: OvTheme; others?: Partial<Record<OvTheme, number>> }
 export const OV_THEMES: OvTheme[] = ['polles', 'pits', 'conys'];
 /** Plural noun for the count: "Hi havia 87 …", "Quant(e)s … hi havia?" */
-export const OV_NOUN: Record<OvTheme, { many: string; q: string }> = {
-  polles: { many: 'polles', q: 'Quantes polles hi havia?' },
-  pits: { many: 'parells de pits', q: 'Quants parells de pits hi havia?' },
-  conys: { many: 'conys', q: 'Quants conys hi havia?' },
+export const OV_NOUN: Record<OvTheme, { many: string; q: string; count: string }> = {
+  polles: { many: 'polles', q: 'Quantes polles hi havia?', count: 'Compta les polles' },
+  pits: { many: 'parells de pits', q: 'Quants parells de pits hi havia?', count: 'Compta els parells de pits' },
+  conys: { many: 'conys', q: 'Quants conys hi havia?', count: 'Compta els conys' },
 };
 export const ovTheme = (p: OvellesP): OvTheme => (p.theme && OV_THEMES.includes(p.theme) ? p.theme : 'polles');
 export interface TempoP { bpm: number }
@@ -113,9 +120,26 @@ export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP | EsquivaP
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
+/**
+ * 40 % one kind of drawing, 40 % two, 20 % three (which ones: random). The first one is counted.
+ * Counts are all different and the total stays ≤ 120: 1 kind 40–120, 2 kinds 20–60 each, 3 kinds 15–40 each.
+ * Same as tv_ensure_day in schema.sql.
+ */
+export function genOvelles(r: Rand): OvellesP {
+  const u = r(), k = u < 0.4 ? 1 : u < 0.8 ? 2 : 3;
+  const th = shuffle(r, OV_THEMES).slice(0, k);
+  const [lo, hi] = k === 1 ? [40, 120] : k === 2 ? [20, 60] : [15, 40];
+  let c: number[];
+  do c = th.map(() => randInt(r, lo, hi)); while (new Set(c).size < k);
+  const p: OvellesP = { n: c[0], seed: randInt(r, 1, 2 ** 31 - 1), theme: th[0] };
+  if (k > 1) p.others = Object.fromEntries(th.slice(1).map((t, i) => [t, c[i + 1]]));
+  return p;
+}
+export const ovTotal = (p: OvellesP) => p.n + Object.values(p.others ?? {}).reduce((a, v) => a + (v ?? 0), 0);
+
 export function genSensorial(game: TvGame, r: Rand): SensParams {
   switch (game) {
-    case 'ovelles': return { n: randInt(r, 40, 120), seed: randInt(r, 1, 2 ** 31 - 1), theme: pick(r, OV_THEMES) };
+    case 'ovelles': return genOvelles(r);
     case 'tempo': return { bpm: randInt(r, 80, 130) };
     case 'esquiva': return { seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'angle': {
@@ -203,15 +227,19 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
 
 /** Deterministic sheep layout (normalized 0..1) with a minimum spacing, plus slow velocities. */
 export function sheepLayout(p: OvellesP) {
-  const r = rng(p.seed), pts: { x: number; y: number; vx: number; vy: number }[] = [];
-  const minD = Math.min(0.07, 0.55 / Math.sqrt(p.n));
+  const N = ovTotal(p);
+  const r = rng(p.seed), pts: { x: number; y: number; vx: number; vy: number; t: OvTheme }[] = [];
+  const minD = Math.min(0.07, 0.55 / Math.sqrt(N));
+  // which drawing each one is (own stream, so days without decoys keep their old layout)
+  const kinds: OvTheme[] = [...Array(p.n).fill(ovTheme(p)), ...Object.entries(p.others ?? {}).flatMap(([t, v]) => Array(v ?? 0).fill(t as OvTheme))];
+  const types = p.others ? shuffle(rng(p.seed ^ 0x5bd1e995), kinds) : kinds;
   let tries = 0;
-  while (pts.length < p.n && tries < 40000) {
+  while (pts.length < N && tries < 40000) {
     tries++;
     const x = 0.04 + r() * 0.92, y = 0.05 + r() * 0.9;
     if (tries < 30000 && pts.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < minD * minD)) continue;
     const a = r() * Math.PI * 2, v = 0.012 + r() * 0.02; // units per second
-    pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v });
+    pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: types[pts.length] });
   }
   return pts;
 }
@@ -263,7 +291,7 @@ export interface BankQ { id: number; q: string; a: string; w: string[] }
 export interface Place { iso: string; country: string; capital: string; country_alts: string[]; capital_alts: string[]; de: string }
 
 export type KnowItem =
-  | { cat: 'lexic' | 'general'; input: 'choice'; q: string; options: string[]; limit_s: number }
+  | { cat: ChoiceCat; input: 'choice'; q: string; options: string[]; limit_s: number }
   | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
   | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number };
 export type KnowSecret = { answer: number } | { answer: number; num: true } | { accept: string[]; show: string };
@@ -271,7 +299,7 @@ export const LIMIT = { choice: 10, number: 10, text: 10 } as const; // max 10 s:
 /** Grace for network latency on top of the visible limit. */
 export const GRACE_MS = 2500;
 
-export function genChoice(r: Rand, cat: 'lexic' | 'general', b: BankQ): { item: KnowItem; secret: KnowSecret } {
+export function genChoice(r: Rand, cat: ChoiceCat, b: BankQ): { item: KnowItem; secret: KnowSecret } {
   const options = shuffle(r, [b.a, ...b.w]);
   return { item: { cat, input: 'choice', q: b.q, options, limit_s: LIMIT.choice }, secret: { answer: options.indexOf(b.a) } };
 }
@@ -327,7 +355,7 @@ export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
 export const SURE_FROM = '2026-12-15';
 export const SURE_RAUXA = 500;
 export const sureCheese = (kind: TvKind, r: BoardRow, day?: string) =>
-  !!day && day >= SURE_FROM && (kind === 'sensorial' ? r.score >= SURE_RAUXA : r.score >= dayRounds(kind));
+  !!day && day >= SURE_FROM && (kind === 'sensorial' ? r.score >= SURE_RAUXA : r.score >= dayRounds(kind, day));
 /** Winners of a day (ties share the cheese) plus, from SURE_FROM, everyone with a guaranteed cheese. Nobody wins with 0 points. */
 export function winners(kind: TvKind, board: BoardRow[], day?: string): string[] {
   const s = rankBoard(kind, board);

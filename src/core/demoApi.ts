@@ -3,7 +3,7 @@ import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
 import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow, TvRoundRow } from './types';
-import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, KNOW_CATS, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
+import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, pick, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -502,15 +502,17 @@ export class DemoApi implements Api {
   private async tvEnsure(day: string, force?: { kind: TvKind }) {
     let d = this.tvD.find((x) => x.day === day);
     if (d) return d;
-    const { LEXIC, GENERAL, PLACES } = await import('../modules/formatgets/bank');
+    const { LEXIC, GENERAL, ESPORTS, CULTURA, PLACES } = await import('../modules/formatgets/bank');
     const again = this.tvD.find((x) => x.day === day); // created by a concurrent call while importing
     if (again) return again;
     const r = Math.random;
     const kind = force?.kind ?? dayKind(day);
     const items: { data: TvData; secret: KnowSecret | null }[] = [];
     if (kind === 'coneixement') {
-      for (const cat of KNOW_CATS) {
-        const g = cat === 'lexic' ? genChoice(r, 'lexic', pick(r, LEXIC)) : cat === 'general' ? genChoice(r, 'general', pick(r, GENERAL))
+      const BANKS = { lexic: LEXIC, general: GENERAL, esports: ESPORTS, cultura: CULTURA } as const;
+      // demo: today already has the 6 questions (to try them before 2026-12-17); seeded past days keep their real count
+      for (const cat of knowCats(day < this.madrid() ? day : undefined)) {
+        const g = cat in BANKS ? genChoice(r, cat as keyof typeof BANKS, pick(r, BANKS[cat as keyof typeof BANKS]))
           : cat === 'mates' ? genMath(r) : genGeo(r, pick(r, PLACES));
         items.push({ data: g.item, secret: g.secret });
       }

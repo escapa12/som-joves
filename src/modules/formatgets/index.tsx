@@ -6,7 +6,7 @@ import { go, href } from '../../core/router';
 import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } from '../../core/types';
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
-  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme,
+  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme, dayRounds,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game } from './games';
@@ -242,7 +242,7 @@ function HelpButton() {
       <Sheet open={open} onClose={() => setOpen(false)} title="Com funciona">
         <ul class="small tv-rules">
           <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Seny</b> (coneixement) i {KIND_INFO.sensorial.emoji} <b>Rauxa</b> (sentits i reflexos).</li>
-          <li><b>Seny</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
+          <li><b>Seny</b>: {KNOW_CATS.length} preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
           <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li><b>Formatget assegurat</b>: a Seny, si les encertes totes; a Rauxa, si fas {SURE_RAUXA} punts o més. Tothom qui ho aconsegueixi s'endú el tros, a més del guanyador del dia.</li>
@@ -303,6 +303,8 @@ const NEWS_KEY = 'somjoves-tv-novetats';
 const NEWS_ID = '2026-12-15';
 const NEWS: [string, string][] = [
   ['🧀', 'Formatget assegurat: si a Seny les encertes totes, o a Rauxa fas 500 punts o més, el tros és teu encara que no guanyis el dia. Si ningú hi arriba, tot segueix igual: un sol guanyador.'],
+  ['⚽', 'Seny passa a 6 preguntes a partir de dijous 17: s’hi afegeixen Esports i Música i cinema. Per al formatget assegurat cal encertar-les totes 6.'],
+  ['🍆', 'Comptapolles: ara també hi pot haver pits i conys, de vegades barrejats. Abans de començar et diem què has de comptar, i només compten aquests.'],
   ['🥁', 'Tempo arreglat: el primer toc es mesurava contra un cop que sonava abans del que senties (el retard del so del mòbil). Ara es compta des del cop que sents de veritat.'],
   ['🌑', 'Superdiumenge. No preguntis. Encara no. Però guarda forces per als diumenges… alguna cosa s’està coent.'],
 ];
@@ -318,7 +320,7 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
   if (!open) return null;
   const close = () => { lsSet(POPUP_KEY, today); lsSet(NEWS_KEY, NEWS_ID); setOpen(false); };
   const board = last ? rankBoard(last.kind, last.board) : [];
-  const rounds = last?.kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS;
+  const rounds = last ? dayRounds(last.kind, last.day) : SENS_ROUNDS;
   const yesterday = new Date(new Date(today + 'T12:00:00').getTime() - 864e5).toISOString().slice(0, 10);
   const when = last?.day === yesterday ? "d'ahir" : last ? `del ${fmtDate(last.day)}` : '';
   return (
@@ -562,7 +564,7 @@ function Day({ day }: { day: string }) {
 }
 
 function roundLabel(game: TvGame, p: any): string {
-  if (game === 'ovelles') return ` · ${p.n} ${OV_NOUN[ovTheme(p)].many}`;
+  if (game === 'ovelles') return ` · ${p.n} ${OV_NOUN[ovTheme(p)].many}` + (p.others ? ` (també hi havia ${Object.entries(p.others).map(([t, v]) => `${v} ${OV_NOUN[t as keyof typeof OV_NOUN].many}`).join(' i ')})` : '');
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;
@@ -625,7 +627,7 @@ function Person({ id }: { id: string }) {
   const c = season?.cheeses[id] ?? { coneixement: 0, sensorial: 0 };
   const know = mine.filter((x) => x.d.kind === 'coneixement');
   const sens = mine.filter((x) => x.d.kind === 'sensorial');
-  const pct = know.length ? Math.round((100 * know.reduce((a, x) => a + x.row.score, 0)) / know.reduce((a, x) => a + KNOW_CATS.length, 0)) : null;
+  const pct = know.length ? Math.round((100 * know.reduce((a, x) => a + x.row.score, 0)) / know.reduce((a, x) => a + dayRounds('coneixement', x.d.day), 0)) : null;
   const avg = sens.length ? Math.round(sens.reduce((a, x) => a + x.row.score, 0) / sens.length / SENS_ROUNDS) : null;
   const titles = season?.champions.filter((ch) => ch.members.includes(id)).length ?? 0;
   return (
@@ -653,7 +655,7 @@ function Person({ id }: { id: string }) {
             <span class="small"><b>{x.pos + 1}è de {x.of}</b>{x.won && ' 🧀'}</span>
             <span class="muted small">{fmtDate(x.d.day)}</span>
           </div>
-          <span class="small">{fmtScore(x.d.kind, x.row, x.d.kind === 'coneixement' ? KNOW_CATS.length : SENS_ROUNDS)}</span>
+          <span class="small">{fmtScore(x.d.kind, x.row, dayRounds(x.d.kind, x.d.day))}</span>
         </a>
       ))}
     </div>

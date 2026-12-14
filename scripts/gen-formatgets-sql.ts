@@ -21,7 +21,7 @@ const placesSql =
 
 const BEGIN = '-- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)\n';
 const END = '-- <<< tv_bank\n';
-const block = BEGIN + bank('tv_lexic', read('lexic.json')) + bank('tv_general', read('general.json')) + placesSql + END;
+const block = BEGIN + bank('tv_lexic', read('lexic.json')) + bank('tv_general', read('general.json')) + bank('tv_esports', read('esports.json')) + bank('tv_cultura', read('cultura.json')) + placesSql + END;
 
 const path = new URL('../supabase/schema.sql', import.meta.url);
 const sql = readFileSync(path, 'utf8');

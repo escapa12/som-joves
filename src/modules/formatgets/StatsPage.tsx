@@ -17,7 +17,7 @@ function columns(kind: TvKind): Col[] {
     { key: 'days', label: 'D', title: 'Dies jugats', get: (m) => m.seny.days, fmt: String },
     { key: 'wins', label: '🧀', title: 'Dies guanyats', get: (m) => m.seny.wins, fmt: String },
     { key: 'pod', label: 'Podi', title: 'Dies entre els 3 primers', get: (m) => m.seny.podiums, fmt: String },
-    { key: 'avg', label: 'Mitj.', title: 'Mitjana diària (encerts de 4)', get: (m) => m.seny.dailyAvg, fmt: (v) => f1(v) + '/4' },
+    { key: 'avg', label: 'Mitj.', title: 'Mitjana diària d\'encerts', get: (m) => m.seny.dailyAvg, fmt: (v) => f1(v) },
     { key: 'pct', label: '%', title: "% d'encerts total", get: (m) => m.seny.hitPct, fmt: pct },
     ...SENY_COLS.map((c): Col => ({ key: c, label: CAT_INFO[c].emoji, title: `% d'encerts de ${CAT_INFO[c].name.toLowerCase()}`, get: (m) => catValue(m, 'coneixement', c), fmt: pct })),
     { key: 'ms', label: '⚡', title: 'Temps mitjà per encert', get: (m) => m.seny.avgMsHit, fmt: (v) => f1(v / 1000) + 's', low: true },

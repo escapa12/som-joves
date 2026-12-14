@@ -1,0 +1,532 @@
+[
+{
+"id": 1,
+"q": "On va guanyar el Barça la seva primera Copa d'Europa, el 1992?",
+"a": "Wembley",
+"w": [
+"Estadi Olímpic de Roma",
+"San Siro",
+"Parc dels Prínceps"
+]
+},
+{
+"id": 2,
+"q": "On entrenava Hansi Flick just abans d'arribar al Barça?",
+"a": "La selecció alemanya",
+"w": [
+"Bayern de Munic",
+"Borussia Dortmund",
+"Bayer Leverkusen"
+]
+},
+{
+"id": 3,
+"q": "Qui té el rècord de més punts en un sol partit de l'NBA (100)?",
+"a": "Wilt Chamberlain",
+"w": [
+"Kobe Bryant",
+"Michael Jordan",
+"LeBron James"
+]
+},
+{
+"id": 4,
+"q": "De quin poble és Marc Márquez?",
+"a": "Cervera",
+"w": [
+"Tàrrega",
+"Balaguer",
+"Mollerussa"
+]
+},
+{
+"id": 5,
+"q": "En quin esport es parla d'un «albatros»?",
+"a": "Golf",
+"w": [
+"Tennis",
+"Surf",
+"Vela"
+]
+},
+{
+"id": 6,
+"q": "Qui va marcar el gol de la final de Wembley 1992?",
+"a": "Ronald Koeman",
+"w": [
+"Hristo Stoichkov",
+"Michael Laudrup",
+"José Mari Bakero"
+]
+},
+{
+"id": 7,
+"q": "Contra quin equip va jugar el Barça la final de Wembley 1992?",
+"a": "Sampdoria",
+"w": [
+"Juventus",
+"AC Milan",
+"Benfica"
+]
+},
+{
+"id": 8,
+"q": "En quin any es va fundar el FC Barcelona?",
+"a": "1899",
+"w": [
+"1898",
+"1902",
+"1910"
+]
+},
+{
+"id": 9,
+"q": "Qui va fundar el FC Barcelona?",
+"a": "Joan Gamper",
+"w": [
+"Josep Sunyol",
+"Agustí Montal",
+"Josep Lluís Núñez"
+]
+},
+{
+"id": 10,
+"q": "Contra quin equip va guanyar el Barça la final de la Champions de Roma 2009?",
+"a": "Manchester United",
+"w": [
+"Arsenal",
+"Chelsea",
+"Liverpool"
+]
+},
+{
+"id": 11,
+"q": "Contra quin equip va guanyar el Barça la final de la Champions de París 2006?",
+"a": "Arsenal",
+"w": [
+"AC Milan",
+"Manchester United",
+"Liverpool"
+]
+},
+{
+"id": 12,
+"q": "Contra quin equip va guanyar el Barça la final de la Champions de Berlín 2015?",
+"a": "Juventus",
+"w": [
+"Bayern de Munic",
+"AC Milan",
+"Inter de Milà"
+]
+},
+{
+"id": 13,
+"q": "Qui va entrenar el Barça del primer triplet (2009)?",
+"a": "Pep Guardiola",
+"w": [
+"Frank Rijkaard",
+"Luis Enrique",
+"Tito Vilanova"
+]
+},
+{
+"id": 14,
+"q": "Qui NO va marcar a la final de la Champions de Berlín 2015?",
+"a": "Leo Messi",
+"w": [
+"Ivan Rakitić",
+"Luis Suárez",
+"Neymar"
+]
+},
+{
+"id": 15,
+"q": "Quantes Pilotes d'Or ha guanyat Leo Messi?",
+"a": "8",
+"w": [
+"6",
+"7",
+"9"
+]
+},
+{
+"id": 16,
+"q": "En quin any va debutar Lamine Yamal amb el primer equip del Barça?",
+"a": "2023",
+"w": [
+"2021",
+"2022",
+"2024"
+]
+},
+{
+"id": 17,
+"q": "On va jugar el Barça mentre es feien obres al Camp Nou (2023-2025)?",
+"a": "Estadi Olímpic Lluís Companys",
+"w": [
+"Estadi Johan Cruyff",
+"Mini Estadi",
+"RCDE Stadium"
+]
+},
+{
+"id": 18,
+"q": "Quina jugadora del Barça va guanyar la Pilota d'Or el 2021 i el 2022?",
+"a": "Alexia Putellas",
+"w": [
+"Aitana Bonmatí",
+"Mapi León",
+"Patri Guijarro"
+]
+},
+{
+"id": 19,
+"q": "En quin any es va inaugurar el Camp Nou?",
+"a": "1957",
+"w": [
+"1922",
+"1969",
+"1982"
+]
+},
+{
+"id": 20,
+"q": "Com es deia l'estadi del Barça abans del Camp Nou?",
+"a": "Les Corts",
+"w": [
+"Montjuïc",
+"Sarrià",
+"La Bombonera"
+]
+},
+{
+"id": 21,
+"q": "Qui entrenava el «Dream Team» del Barça dels anys 90?",
+"a": "Johan Cruyff",
+"w": [
+"Bobby Robson",
+"Louis van Gaal",
+"Terry Venables"
+]
+},
+{
+"id": 22,
+"q": "Quin jugador va marxar del Barça al PSG el 2017 per 222 milions?",
+"a": "Neymar",
+"w": [
+"Leo Messi",
+"Luis Suárez",
+"Ousmane Dembélé"
+]
+},
+{
+"id": 23,
+"q": "A quin club entrenava Xavi Hernández abans de tornar al Barça?",
+"a": "Al-Sadd",
+"w": [
+"Al-Hilal",
+"Al-Nassr",
+"Al-Ittihad"
+]
+},
+{
+"id": 24,
+"q": "Qui va tornar a ser president del Barça el 2021?",
+"a": "Joan Laporta",
+"w": [
+"Josep Maria Bartomeu",
+"Sandro Rosell",
+"Víctor Font"
+]
+},
+{
+"id": 25,
+"q": "Quants anells de l'NBA va guanyar Michael Jordan?",
+"a": "6",
+"w": [
+"4",
+"5",
+"7"
+]
+},
+{
+"id": 26,
+"q": "En quin equip va jugar Kobe Bryant tota la carrera?",
+"a": "Los Angeles Lakers",
+"w": [
+"Boston Celtics",
+"Chicago Bulls",
+"Philadelphia 76ers"
+]
+},
+{
+"id": 27,
+"q": "Amb quin equip va guanyar Pau Gasol els seus anells de l'NBA?",
+"a": "Los Angeles Lakers",
+"w": [
+"Memphis Grizzlies",
+"San Antonio Spurs",
+"Chicago Bulls"
+]
+},
+{
+"id": 28,
+"q": "Quin va ser el primer equip de Pau Gasol a l'NBA?",
+"a": "Memphis Grizzlies",
+"w": [
+"Los Angeles Lakers",
+"Chicago Bulls",
+"Toronto Raptors"
+]
+},
+{
+"id": 29,
+"q": "Amb quin equip va guanyar l'anell de l'NBA Marc Gasol (2019)?",
+"a": "Toronto Raptors",
+"w": [
+"Memphis Grizzlies",
+"Los Angeles Lakers",
+"Milwaukee Bucks"
+]
+},
+{
+"id": 30,
+"q": "Qui és el màxim anotador de la història de l'NBA?",
+"a": "LeBron James",
+"w": [
+"Kareem Abdul-Jabbar",
+"Michael Jordan",
+"Kobe Bryant"
+]
+},
+{
+"id": 31,
+"q": "De quin equip eren els «Splash Brothers» (Curry i Thompson)?",
+"a": "Golden State Warriors",
+"w": [
+"Houston Rockets",
+"Cleveland Cavaliers",
+"Boston Celtics"
+]
+},
+{
+"id": 32,
+"q": "Quant dura un quart en un partit de l'NBA?",
+"a": "12 minuts",
+"w": [
+"10 minuts",
+"15 minuts",
+"20 minuts"
+]
+},
+{
+"id": 33,
+"q": "Contra quina selecció va guanyar el «Dream Team» dels EUA la final de bàsquet de Barcelona 92?",
+"a": "Croàcia",
+"w": [
+"Lituània",
+"Espanya",
+"Equip Unificat (ex-URSS)"
+]
+},
+{
+"id": 34,
+"q": "Qui va encendre el peveter olímpic de Barcelona 92 amb una fletxa?",
+"a": "Antonio Rebollo",
+"w": [
+"Fermín Cacho",
+"Epi",
+"Miguel Induráin"
+]
+},
+{
+"id": 35,
+"q": "En quina prova va guanyar l'or Fermín Cacho a Barcelona 92?",
+"a": "1.500 metres",
+"w": [
+"800 metres",
+"5.000 metres",
+"Marató"
+]
+},
+{
+"id": 36,
+"q": "En quin esport és una llegenda Toni Bou?",
+"a": "Trial",
+"w": [
+"Motocròs",
+"Ral·lis",
+"Enduro"
+]
+},
+{
+"id": 37,
+"q": "En quin esport és famós Kilian Jornet?",
+"a": "Curses de muntanya",
+"w": [
+"Escalada",
+"Esquí alpí",
+"Ciclisme"
+]
+},
+{
+"id": 38,
+"q": "On és el circuit on es corre el Gran Premi de F1 a Catalunya?",
+"a": "Montmeló",
+"w": [
+"Castellolí",
+"Sitges",
+"Granollers"
+]
+},
+{
+"id": 39,
+"q": "Quin va ser el primer equip de Ricky Rubio a l'NBA?",
+"a": "Minnesota Timberwolves",
+"w": [
+"Utah Jazz",
+"Phoenix Suns",
+"Cleveland Cavaliers"
+]
+},
+{
+"id": 40,
+"q": "Quantes vegades va guanyar Rafa Nadal Roland Garros?",
+"a": "14",
+"w": [
+"11",
+"12",
+"13"
+]
+},
+{
+"id": 41,
+"q": "Quin esport practica Carolina Marín?",
+"a": "Bàdminton",
+"w": [
+"Tennis",
+"Esquaix",
+"Pàdel"
+]
+},
+{
+"id": 42,
+"q": "Quants jugadors té cada equip a la pista en hoquei sobre patins (porter inclòs)?",
+"a": "5",
+"w": [
+"4",
+"6",
+"7"
+]
+},
+{
+"id": 43,
+"q": "Quin mallot porta el millor escalador del Tour de França?",
+"a": "Blanc amb punts vermells",
+"w": [
+"Groc",
+"Verd",
+"Blanc"
+]
+},
+{
+"id": 44,
+"q": "Quina distància té una marató?",
+"a": "42,195 km",
+"w": [
+"40 km",
+"41,5 km",
+"45 km"
+]
+},
+{
+"id": 45,
+"q": "Quin club té més Copes del Rei?",
+"a": "FC Barcelona",
+"w": [
+"Athletic Club",
+"València",
+"Sevilla"
+]
+},
+{
+"id": 46,
+"q": "Qui entrenava el Barça quan va guanyar la Champions del 2015?",
+"a": "Luis Enrique",
+"w": [
+"Pep Guardiola",
+"Tito Vilanova",
+"Gerardo Martino"
+]
+},
+{
+"id": 47,
+"q": "Contra quin equip va marcar Messi el seu primer gol oficial amb el Barça (2005)?",
+"a": "Albacete",
+"w": [
+"Espanyol",
+"Osasuna",
+"Getafe"
+]
+},
+{
+"id": 48,
+"q": "Quin jugador ha jugat més partits oficials amb el Barça?",
+"a": "Leo Messi",
+"w": [
+"Xavi Hernández",
+"Andrés Iniesta",
+"Sergio Busquets"
+]
+},
+{
+"id": 49,
+"q": "Qui entrenava el Barça quan va guanyar la Lliga 2024-25?",
+"a": "Hansi Flick",
+"w": [
+"Xavi Hernández",
+"Ronald Koeman",
+"Ernesto Valverde"
+]
+},
+{
+"id": 50,
+"q": "Quin jugador va ser el número 1 del draft de l'NBA del 2003?",
+"a": "LeBron James",
+"w": [
+"Carmelo Anthony",
+"Dwyane Wade",
+"Chris Bosh"
+]
+},
+{
+"id": 51,
+"q": "Quants anells de l'NBA va guanyar Shaquille O'Neal?",
+"a": "4",
+"w": [
+"2",
+"3",
+"5"
+]
+},
+{
+"id": 52,
+"q": "Quin jugador de l'NBA era conegut com «The Black Mamba»?",
+"a": "Kobe Bryant",
+"w": [
+"Michael Jordan",
+"Allen Iverson",
+"Kevin Durant"
+]
+},
+{
+"id": 53,
+"q": "Quina selecció va guanyar el primer Mundial de futbol (1930)?",
+"a": "Uruguai",
+"w": [
+"Brasil",
+"Argentina",
+"Itàlia"
+]
+}
+]

@@ -71,7 +71,6 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
     const css = c.clientWidth, dpr = window.devicePixelRatio || 1;
     c.width = css * dpr; c.height = css * dpr; ctx.scale(dpr, dpr);
     const pts = sheepLayout(params).map((p) => ({ ...p }));
-    const draw1 = DRAW[ovTheme(params)];
     const fs = Math.max(14, css * 0.052);
     const t0 = performance.now();
     let last = t0, raf = 0;
@@ -82,7 +81,7 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.x < 0.03 || p.x > 0.97) p.vx *= -1;
         if (p.y < 0.04 || p.y > 0.96) p.vy *= -1;
-        ctx.save(); ctx.translate(p.x * css, p.y * css); ctx.rotate(Math.atan2(p.vy, p.vx)); draw1(ctx, fs); ctx.restore();
+        ctx.save(); ctx.translate(p.x * css, p.y * css); ctx.rotate(Math.atan2(p.vy, p.vx)); DRAW[p.t](ctx, fs); ctx.restore();
       }
       if (now - t0 < SHOW_MS) raf = requestAnimationFrame(draw); else setPhase('input');
     };
@@ -92,6 +91,9 @@ export function Ovelles({ params, resumed, onSubmit, result, busy }: GameProps<O
   const send = (e: Event) => { e.preventDefault(); if (guess.trim()) onSubmit(Math.round(Number(guess))); };
   return (
     <div class="stack">
+      {(phase === 'count' || phase === 'show') && (
+        <p class="center-text" style={{ margin: 0 }}><b>{OV_NOUN[ovTheme(params)].count}</b>{params.others && <span class="muted small"><br />Només aquests! N'hi haurà d'altres pel mig.</span>}</p>
+      )}
       {phase === 'count' && <div class="tv-field square"><Countdown onDone={() => setPhase('show')} /></div>}
       {phase === 'show' && <><div class="tv-field square"><canvas ref={cv} class="tv-canvas" /></div><Bar ms={SHOW_MS} /></>}
       {phase === 'input' && (

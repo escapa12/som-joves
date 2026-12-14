@@ -5,6 +5,8 @@ import {
 } from './logic';
 import lexic from './bank/lexic.json';
 import general from './bank/general.json';
+import esports from './bank/esports.json';
+import cultura from './bank/cultura.json';
 import paisos from './bank/paisos.json';
 
 describe('scoring (Perceptle formula)', () => {
@@ -72,7 +74,7 @@ describe('generators', () => {
     const r = rng(42);
     for (let i = 0; i < 300; i++) for (const g of GAMES) {
       const p: any = genSensorial(g, r);
-      if (g === 'ovelles') expect(p.n).toBeGreaterThanOrEqual(40), expect(p.n).toBeLessThanOrEqual(120);
+      if (g === 'ovelles') expect(p.n).toBeGreaterThanOrEqual(15), expect(p.n).toBeLessThanOrEqual(120);
       if (g === 'angle') expect(p.target % 90 >= 4 && p.target % 90 <= 86 && p.target <= 1040).toBe(true);
       if (g === 'split') { expect(p.target > 0 && p.target < 1).toBe(true); expect(p.label).toMatch(/^\d+\/\d+$/); }
       if (g === 'track') {
@@ -96,6 +98,11 @@ describe('generators', () => {
   });
   it('sheep layout has exactly n sheep', () => {
     for (const n of [40, 87, 120]) expect(sheepLayout({ n, seed: 7 } as OvellesP)).toHaveLength(n);
+    // decoys: everything is laid out, and exactly n of the counted kind
+    const mix = sheepLayout({ n: 30, seed: 9, theme: 'pits', others: { polles: 45, conys: 20 } });
+    expect(mix).toHaveLength(95);
+    expect(mix.filter((q) => q.t === 'pits')).toHaveLength(30);
+    expect(sheepLayout({ n: 50, seed: 7 }).every((q) => q.t === 'polles')).toBe(true);
   });
   it('maths answers are integers', () => {
     const r = rng(3);
@@ -107,7 +114,7 @@ describe('generators', () => {
   });
   it('choice questions keep the right answer', () => {
     const r = rng(9);
-    for (const b of [...lexic, ...general]) {
+    for (const b of [...lexic, ...general, ...esports, ...cultura]) {
       const { item, secret } = genChoice(r, 'lexic', b);
       expect(checkKnow(item, secret, (secret as any).answer)).toEqual({ correct: true, expected: b.a });
     }
@@ -125,7 +132,7 @@ describe('generators', () => {
     expect(norm('Brussel·les')).toBe(norm('Brussel.les'));
   });
   it('bank data is sane', () => {
-    for (const b of [...lexic, ...general]) expect(new Set([b.a, ...b.w]).size).toBe(4);
+    for (const b of [...lexic, ...general, ...esports, ...cultura]) expect(new Set([b.a, ...b.w]).size).toBe(4);
     expect(new Set(paisos.map((p) => p.iso)).size).toBe(paisos.length);
   });
 });
@@ -163,3 +170,28 @@ describe('winners & seasons', () => {
     expect(seasons(days).cheeses.a).toEqual({ coneixement: 6, sensorial: 0 });
   });
 });
+
+import { genOvelles, ovTotal, knowCats, dayRounds } from './logic';
+describe('genOvelles / Seny 6', () => {
+  const row = (member_id: string, score: number, ms = 0) => ({ member_id, score, ms, answered: 6 });
+  it('40/40/20 kinds, different counts, total <= 120', () => {
+    const r = rng(42), k = [0, 0, 0, 0];
+    for (let i = 0; i < 5000; i++) {
+      const p = genOvelles(r), n = 1 + Object.keys(p.others ?? {}).length;
+      k[n]++;
+      const c = [p.n, ...Object.values(p.others ?? {})];
+      expect(new Set(c).size).toBe(c.length);
+      expect(ovTotal(p)).toBeLessThanOrEqual(120);
+      expect(Object.keys(p.others ?? {})).not.toContain(p.theme);
+    }
+    expect(k[1] / 5000).toBeCloseTo(0.4, 1); expect(k[2] / 5000).toBeCloseTo(0.4, 1); expect(k[3] / 5000).toBeCloseTo(0.2, 1);
+  });
+  it('Seny: 4 questions until 2026-12-16, 6 from 2026-12-17', () => {
+    expect(knowCats('2026-12-15')).toHaveLength(4);
+    expect(knowCats('2026-12-17')).toHaveLength(6);
+    expect(winners('coneixement', [row('a', 4, 9000), row('b', 5, 9000), row('c', 6, 9999)], '2026-12-17')).toEqual(['c']);
+    expect(winners('coneixement', [row('a', 4, 9000), row('b', 4, 8000)], '2026-12-15')).toEqual(['b', 'a']);
+    expect(dayRounds('coneixement', '2026-12-19')).toBe(6);
+  });
+});
+
