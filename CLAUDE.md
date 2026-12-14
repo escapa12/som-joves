@@ -33,3 +33,5 @@ set -a; source .env.local; set +a
 psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
 ```
 Ask Arnau before any destructive SQL (delete/update of real data).
+
+- Seny i Rauxa — guaranteed cheese (from 2026-12-15, `SURE_FROM` in logic.ts): Rauxa ≥ 500/600 or Seny all correct wins a wedge on top of the day's winner (`winners(kind, board, day)`). Tempo: beat times come from the audio clock (`getOutputTimestamp`/outputLatency), not from when the click was scheduled.

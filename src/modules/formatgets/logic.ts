@@ -310,11 +310,20 @@ export interface DayRow { day: string; kind: TvKind; game: TvGame | null; board:
 export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
   return [...board].sort((a, b) => (b.score - a.score) || (kind === 'coneixement' ? a.ms - b.ms : 0));
 }
-/** Winners of a day (ties share the cheese). Nobody wins with 0 points. */
-export function winners(kind: TvKind, board: BoardRow[]): string[] {
+/**
+ * Guaranteed cheese (from SURE_FROM on): Rauxa ≥ SURE_RAUXA points, or Seny with every answer right.
+ * Everyone who gets there wins a wedge, on top of the day's winner (who may be one of them).
+ */
+export const SURE_FROM = '2026-12-15';
+export const SURE_RAUXA = 500;
+export const sureCheese = (kind: TvKind, r: BoardRow, day?: string) =>
+  !!day && day >= SURE_FROM && (kind === 'sensorial' ? r.score >= SURE_RAUXA : r.score >= dayRounds(kind));
+/** Winners of a day (ties share the cheese) plus, from SURE_FROM, everyone with a guaranteed cheese. Nobody wins with 0 points. */
+export function winners(kind: TvKind, board: BoardRow[], day?: string): string[] {
   const s = rankBoard(kind, board);
   if (!s.length || s[0].score <= 0) return [];
-  return s.filter((r) => r.score === s[0].score && (kind === 'sensorial' || r.ms === s[0].ms)).map((r) => r.member_id);
+  const top = s.filter((r) => r.score === s[0].score && (kind === 'sensorial' || r.ms === s[0].ms));
+  return s.filter((r) => top.includes(r) || sureCheese(kind, r, day)).map((r) => r.member_id);
 }
 
 export interface Cheeses { coneixement: number; sensorial: number }
@@ -333,7 +342,7 @@ export interface SeasonState {
 export function seasons(days: DayRow[]): SeasonState {
   const st: SeasonState = { season: 1, since: null, cheeses: {}, champions: [], wins: {}, dayWinners: {} };
   for (const d of [...days].sort((a, b) => a.day.localeCompare(b.day))) {
-    const w = winners(d.kind, d.board);
+    const w = winners(d.kind, d.board, d.day);
     st.dayWinners[d.day] = w;
     if (!st.since) st.since = d.day;
     for (const m of w) {

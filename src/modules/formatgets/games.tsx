@@ -142,21 +142,48 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
     sent.current = true; timers.current.forEach(clearTimeout);
     setPhase('done'); onSubmit(taps.current.map((t) => Math.round(t)));
   };
-  const start = () => {
+  const start = async () => {
+    if (phase !== 'ready') return;
+    setPhase('listen');
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
     let ctx: AudioContext | null = null;
-    try { ctx = AC ? new AC() : null; ctx?.resume(); } catch { ctx = null; }
+    try { ctx = AC ? new AC() : null; } catch { ctx = null; }
     ac.current = ctx;
-    const lead = 800, base = performance.now(), ct = ctx?.currentTime ?? 0;
-    for (let k = 0; k < TEMPO_REF; k++) {
-      const at = lead + k * I;
-      if (ctx) click(ctx, ct + at / 1000, k === 0);
-      timers.current.push(setTimeout(() => { setBeat(k); timers.current.push(setTimeout(() => setBeat(-1), 130)); }, at));
+    if (ctx) { // unlock audio inside the tap itself (iOS): a silent blip before any await
+      try { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.05); } catch { /* ignore */ }
     }
-    lastRef.current = base + lead + (TEMPO_REF - 1) * I;
-    timers.current.push(setTimeout(() => setPhase('tap'), lead + (TEMPO_REF - 1) * I + 60));
-    timers.current.push(setTimeout(finish, lead + (TEMPO_REF - 1) * I + (TEMPO_TAPS + 1) * I + 3000));
-    setPhase('listen');
+    // Wait until the audio clock really runs (resume is async; a suspended context's clock is frozen) and
+    // give it a moment so getOutputTimestamp() is meaningful.
+    if (ctx) {
+      try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignore */ }
+      if (ctx.state !== 'running') { ctx.close().catch(() => {}); ctx = null; ac.current = null; }
+      else await new Promise((r) => setTimeout(r, 200));
+    }
+    if (sent.current) return;
+    const lead = 600;
+    // beatAt[k] = performance.now() time when beat k is HEARD. With audio, map the audio clock to the page clock
+    // and add the output latency (speaker/Bluetooth): the old code assumed the click sounded the instant it was
+    // scheduled, so the 1st interval (from the last beat) came out too long.
+    let beatAt: number[];
+    if (ctx) {
+      const t0 = ctx.currentTime + lead / 1000;
+      for (let k = 0; k < TEMPO_REF; k++) click(ctx, t0 + (k * I) / 1000, k === 0);
+      const ts = (ctx as any).getOutputTimestamp?.() as { contextTime?: number; performanceTime?: number } | undefined;
+      const lat = Number((ctx as any).outputLatency) || 0;
+      const toPerf = ts && ts.performanceTime && ts.contextTime
+        ? (T: number) => ts.performanceTime! + (T - ts.contextTime!) * 1000 // already at the output
+        : (T: number) => performance.now() + (T - ctx!.currentTime) * 1000 + (lat || Number(ctx!.baseLatency) || 0) * 1000;
+      beatAt = Array.from({ length: TEMPO_REF }, (_, k) => toPerf(t0 + (k * I) / 1000));
+    } else {
+      const base = performance.now() + lead;
+      beatAt = Array.from({ length: TEMPO_REF }, (_, k) => base + k * I);
+    }
+    const now = performance.now();
+    beatAt.forEach((at, k) => timers.current.push(setTimeout(() => { setBeat(k); timers.current.push(setTimeout(() => setBeat(-1), 130)); }, at - now)));
+    lastRef.current = beatAt[TEMPO_REF - 1];
+    const end = lastRef.current - now;
+    timers.current.push(setTimeout(() => setPhase('tap'), Math.max(0, end + 60)));
+    timers.current.push(setTimeout(finish, end + (TEMPO_TAPS + 1) * I + 3000));
   };
   const tap = (e?: Event) => {
     e?.preventDefault();

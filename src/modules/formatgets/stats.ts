@@ -29,7 +29,7 @@ export function buildStats(memberIds: string[], rows: TvStatRow[], days: DayRow[
       const scores = ds.map((d) => d.board.find((b) => b.member_id === id)!.score);
       let wins = 0, podiums = 0;
       for (const d of ds) {
-        if (winners(d.kind, d.board).includes(id)) wins++;
+        if (winners(d.kind, d.board, d.day).includes(id)) wins++;
         if (rankBoard(d.kind, d.board).findIndex((b) => b.member_id === id) < 3) podiums++;
       }
       return { days: ds.length, wins, podiums, dailyAvg: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null, best: scores.length ? Math.max(...scores) : null };

@@ -136,6 +136,13 @@ describe('winners & seasons', () => {
     expect(winners('coneixement', [row('a', 3, 9000), row('b', 3, 8000), row('c', 2, 1000)])).toEqual(['b']);
     expect(winners('sensorial', [row('a', 250), row('b', 250), row('c', 100)])).toEqual(['a', 'b']);
     expect(winners('coneixement', [row('a', 0, 100)])).toEqual([]);
+    // guaranteed cheese from SURE_FROM: Rauxa >= 500, Seny all right
+    expect(winners('sensorial', [row('a', 560), row('b', 510), row('c', 499)], '2026-12-15')).toEqual(['a', 'b']);
+    expect(winners('sensorial', [row('a', 560), row('b', 510)], '2026-12-14')).toEqual(['a']);
+    expect(winners('sensorial', [row('a', 480), row('b', 470)], '2026-12-17')).toEqual(['a']);
+    expect(winners('coneixement', [row('a', 4, 9000), row('b', 4, 8000), row('c', 3, 1000)], '2026-12-16')).toEqual(['b', 'a']);
+    expect(winners('coneixement', [row('a', 4, 9000), row('b', 4, 8000)], '2026-12-14')).toEqual(['b']);
+    expect(winners('coneixement', [row('a', 3, 9000), row('b', 3, 8000)], '2026-12-16')).toEqual(['b']);
   });
   it('season ends when someone completes 6 + 6, then resets', () => {
     const days: DayRow[] = [];

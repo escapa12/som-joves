@@ -6,7 +6,7 @@ import { go, href } from '../../core/router';
 import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } from '../../core/types';
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
-  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners,
+  CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game } from './games';
@@ -118,7 +118,7 @@ function Main() {
     .sort((a, b) => (b.c.coneixement + b.c.sensorial) - (a.c.coneixement + a.c.sensorial) || b.w - a.w || a.m.sort_order - b.m.sort_order) : [];
   const mine = season?.cheeses[meId ?? ''] ?? { coneixement: 0, sensorial: 0 };
   const todayBoard = today && st ? rankBoard(st.kind, today) : null;
-  const leaders = todayBoard && st ? winners(st.kind, todayBoard) : [];
+  const leaders = todayBoard && st ? winners(st.kind, todayBoard, st.day) : [];
   const notYet = todayBoard ? members.filter((m) => !todayBoard.some((r) => r.member_id === m.id)) : [];
   const cracks = useMemo(() => (statRows && days ? awards(buildStats(members.map((m) => m.id), statRows, days)) : null), [statRows, days, members.length]);
 
@@ -135,7 +135,7 @@ function Main() {
           <div class="stack tight center-text"><Cheese n={mine.coneixement} kind="coneixement" size={92} /><span class="small">{KIND_INFO.coneixement.emoji} {mine.coneixement}/{CHEESE}</span></div>
           <div class="stack tight center-text"><Cheese n={mine.sensorial} kind="sensorial" size={92} /><span class="small">{KIND_INFO.sensorial.emoji} {mine.sensorial}/{CHEESE}</span></div>
         </div>
-        <p class="muted small" style={{ margin: 0 }}>Guanya el repte del dia per endur-te un tros del formatge d'aquella categoria. Qui completi els dos, guanya la temporada.</p>
+        <p class="muted small" style={{ margin: 0 }}>Guanya el repte del dia (o encerta-les totes a Seny, o fes {SURE_RAUXA} punts a Rauxa) per endur-te un tros del formatge d'aquella categoria. Qui completi els dos, guanya la temporada.</p>
       </section>
 
       {st && (
@@ -245,6 +245,7 @@ function HelpButton() {
           <li><b>Seny</b>: 4 preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
           <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
+          <li><b>Formatget assegurat</b>: a Seny, si les encertes totes; a Rauxa, si fas {SURE_RAUXA} punts o més. Tothom qui ho aconsegueixi s'endú el tros, a més del guanyador del dia.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Màxim 10 segons per pregunta. Si no la saps, «No ho sé» (compta com a fallada amb el temps sencer).</li>
           <li>Si surts a mitja pregunta o prova (enrere, una altra pantalla, tancar l'app), la perds: 0 punts. Les respostes dels altres les veus quan acabes.</li>
@@ -299,18 +300,18 @@ function DemoTools() {
 // Shown once a day per device (the first time you open Seny i Rauxa). «Novetats» shows until seen once.
 const POPUP_KEY = 'somjoves-tv-popup';
 const NEWS_KEY = 'somjoves-tv-novetats';
-const NEWS_ID = '2026-12-12';
+const NEWS_ID = '2026-12-15';
 const NEWS: [string, string][] = [
-  ['🥁', 'Tempo: ara només compta el temps entre tocs. El primer es compta des de l’últim cop que sona, o sigui que entrar tard també resta. Al resultat hi ha una gràfica amb l’error de cada interval.'],
-  ['⏱️', 'Angle i Fraccions: tens 20 segons. Quan s’acaba el temps s’envia el que tinguis marcat.'],
-  ['💯', 'Només una resposta perfecta treu 100: un grau o una polla de diferència ja és un 99.'],
+  ['🧀', 'Formatget assegurat: si a Seny les encertes totes, o a Rauxa fas 500 punts o més, el tros és teu encara que no guanyis el dia. Si ningú hi arriba, tot segueix igual: un sol guanyador.'],
+  ['🥁', 'Tempo arreglat: el primer toc es mesurava contra un cop que sonava abans del que senties (el retard del so del mòbil). Ara es compta des del cop que sents de veritat.'],
+  ['🌑', 'Superdiumenge. No preguntis. Encara no. Però guarda forces per als diumenges… alguna cosa s’està coent.'],
 ];
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
 function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId: string | null }) {
   const last = useMemo(() => days.filter((d) => d.day < today && d.board.length).sort((a, b) => b.day.localeCompare(a.day))[0] ?? null, [days, today]);
-  const champs = last ? winners(last.kind, last.board) : [];
+  const champs = last ? winners(last.kind, last.board, last.day) : [];
   const news = lsGet(NEWS_KEY) !== NEWS_ID;
   const [open, setOpen] = useState(() => lsGet(POPUP_KEY) !== today && (champs.length > 0 || news));
   if (!open) return null;
@@ -494,7 +495,7 @@ function Day({ day }: { day: string }) {
   );
   const kind = kindOf(items);
   const board = rankBoard(kind, boardFromPlays(items, plays));
-  const w = isToday ? winners(kind, board) : season?.dayWinners[day] ?? winners(kind, board);
+  const w = isToday ? winners(kind, board, day) : season?.dayWinners[day] ?? winners(kind, board, day);
   const ids = board.map((r) => r.member_id);
   const playOf = (m: string, i: number) => plays.find((p) => p.member_id === m && p.idx === i);
 
