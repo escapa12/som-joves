@@ -313,7 +313,8 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
   const last = useMemo(() => days.filter((d) => d.day < today && d.board.length).sort((a, b) => b.day.localeCompare(a.day))[0] ?? null, [days, today]);
   const champs = last ? winners(last.kind, last.board, last.day) : [];
   const news = lsGet(NEWS_KEY) !== NEWS_ID;
-  const [open, setOpen] = useState(() => lsGet(POPUP_KEY) !== today && (champs.length > 0 || news));
+  // news not seen yet show even if today's pop-up was already closed (e.g. a deploy mid-day)
+  const [open, setOpen] = useState(() => news || (lsGet(POPUP_KEY) !== today && champs.length > 0));
   if (!open) return null;
   const close = () => { lsSet(POPUP_KEY, today); lsSet(NEWS_KEY, NEWS_ID); setOpen(false); };
   const board = last ? rankBoard(last.kind, last.board) : [];
