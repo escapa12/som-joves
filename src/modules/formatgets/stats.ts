@@ -73,7 +73,7 @@ export const AWARDS: AwardDef[] = [
   catDef('coneixement', 'geo', 'El Geògraf', '🌍', 'el que en sap més de geografia'),
   catDef('coneixement', 'general', "L'Enciclopèdia", '📚', 'el que en sap més de cultura general'),
   catDef('coneixement', 'esports', 'El Cruyff', '⚽', "el que en sap més d'esports"),
-  catDef('coneixement', 'cultura', 'El Crític', '🎬', 'el que en sap més de música i cinema'),
+  catDef('coneixement', 'cultura', 'El Crític', '🎬', 'el que en sap més de música, cinema i literatura'),
   { id: 'seny:speed', kind: 'coneixement', title: 'El Llamp', emoji: '⚡', what: 'el més ràpid encertant', get: (m) => m.seny.avgMsHit, n: (m) => Object.values(m.seny.cats).reduce((a, c) => a + c.correct, 0), lowWins: true, show: (v) => `${fmt1(v / 1000)} s per encert` },
   { id: 'rauxa:mvp', kind: 'sensorial', title: 'La Bèstia', emoji: '🔥', what: 'millor mitjana diària de Rauxa', get: (m) => m.rauxa.dailyAvg, n: (m) => m.rauxa.days, show: (v) => `${Math.round(v)}/${SENS_ROUNDS * 100} per dia` },
   catDef('sensorial', 'ovelles', 'El Comptapolles', '🍆', 'el que compta millor polles'),

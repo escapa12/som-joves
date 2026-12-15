@@ -303,7 +303,7 @@ const NEWS_KEY = 'somjoves-tv-novetats';
 const NEWS_ID = '2026-12-15';
 const NEWS: [string, string][] = [
   ['🧀', 'Formatget assegurat: si a Seny les encertes totes, o a Rauxa fas 500 punts o més, el tros és teu encara que no guanyis el dia. Si ningú hi arriba, tot segueix igual: un sol guanyador.'],
-  ['⚽', 'Seny passa a 6 preguntes a partir de dijous 17: s’hi afegeixen Esports i Música i cinema. Per al formatget assegurat cal encertar-les totes 6.'],
+  ['⚽', 'Seny passa a 6 preguntes a partir de dijous 17: s’hi afegeixen Esports i Cultura (música, cinema i literatura). Per al formatget assegurat cal encertar-les totes 6.'],
   ['🍆', 'Comptapolles: ara també hi pot haver pits i conys, de vegades barrejats. Abans de començar et diem què has de comptar, i només compten aquests.'],
   ['🥁', 'Tempo arreglat: el primer toc es mesurava contra un cop que sonava abans del que senties (el retard del so del mòbil). Ara es compta des del cop que sents de veritat.'],
   ['🌑', 'Superdiumenge. No preguntis. Encara no. Però guarda forces per als diumenges… alguna cosa s’està coent.'],
