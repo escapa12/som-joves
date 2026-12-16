@@ -3,17 +3,27 @@
 // floor. Small animated details (clock hands, flickering light, texts the AI can't write, people) are drawn on top.
 // If a scene has no image yet (or it hasn't loaded), drawArtBackground returns false and the vector scene is used.
 import type { PaperScene, SceneFace } from './paperScenes';
+import META from './art-meta.json';
 
 type G = CanvasRenderingContext2D;
 type Proj = (x: number, y: number, z: number) => { x: number; y: number; k: number };
 /** Maps image fractions (0–1) to canvas px; s = image px → canvas px. */
 interface Fit { x: (fx: number) => number; y: (fy: number) => number; s: number; W: number; H: number }
 
+type Anim = 'bob' | 'sway' | 'bang' | 'drum' | 'ride' | 'type';
+/** A character drawn on the background: x = centre, y = bottom (feet), h = height, all as fractions of the image. */
+interface Person { sprite: keyof typeof META; who: string; x: number; y: number; h: number; anim: Anim; phase?: number; clipFace?: boolean }
 interface ArtDef {
   src: string;
   /** Vanishing point of the image, as fractions of its width/height. */
   vp: [number, number];
+  /** Drawn back to front (sorted by y). */
+  people?: Person[];
+  /** Parts of the background redrawn on top of the people (things in front of them), as polygons in image fractions. */
+  front?: [number, number][][];
   draw?: (g: G, f: Fit, faces: SceneFace[], t: number) => void;
+  /** Drawn last, over the people and the `front` parts. */
+  top?: (g: G, f: Fit) => void;
 }
 
 const img = new Map<string, HTMLImageElement>();
@@ -33,6 +43,10 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
   banc: {
     src: 'banc-fons.webp',
     vp: [0.507, 0.445],
+    // behind the counter, at the first window (his own desk on the left is cropped on phones)
+    people: [{ sprite: 'banc-monki', who: 'MonkiBusiness', x: 0.335, y: 0.515, h: 0.13, anim: 'type' }],
+    front: [[[0.245, 0.462], [0.632, 0.462], [0.632, 0.535], [0.245, 0.535]]], // the counter hides his legs
+
     draw(g, f, _faces, t) {
       // one fluorescent tube flickers now and then
       const fl = (t % 9) < 0.5 && Math.sin(t * 60) > 0;
@@ -61,7 +75,106 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
       label(g, '(no et queixis)', f.x(0.074), f.y(0.41), pw * 0.12, '#3a2a10', '600');
     },
   },
+  assaig: {
+    src: 'assaig-fons.webp',
+    vp: [0.512, 0.44],
+    people: [
+      { sprite: 'assaig-karbon', who: 'KarbonEnergy', x: 0.505, y: 0.515, h: 0.17, anim: 'drum' },
+      { sprite: 'assaig-fletxa', who: 'Fletxa Bava', x: 0.33, y: 0.545, h: 0.21, anim: 'sway' },
+      { sprite: 'assaig-hanamichi', who: 'Hanamichi', x: 0.69, y: 0.545, h: 0.21, anim: 'bang', phase: 0.4 },
+    ],
+    front: [[[0.435, 0.44], [0.6, 0.44], [0.6, 0.53], [0.435, 0.53]]], // the drums hide the drummer's legs
+    top(g, f) { // band name on the bass drum
+      const dw = f.x(0.545) - f.x(0.47);
+      label(g, 'ELS', f.x(0.507), f.y(0.487), dw * 0.16, '#b8323a', '900'); label(g, 'SORDS', f.x(0.507), f.y(0.5), dw * 0.22, '#1d1a26', '900');
+    },
+    draw(g, f, _faces, t) {
+      // the light bulb hanging from the ceiling cable, swinging
+      const ax = f.x(0.5), ay = f.y(0.165), a = Math.sin(t * 1.6) * 0.18, L = (f.y(0.215) - f.y(0.165));
+      const bx = ax + Math.sin(a) * L, by = ay + Math.cos(a) * L, r = L * 0.28;
+      const glow = g.createRadialGradient(bx, by, 0, bx, by, r * 9); glow.addColorStop(0, '#ffe9a066'); glow.addColorStop(1, '#ffe9a000');
+      g.fillStyle = glow; g.beginPath(); g.arc(bx, by, r * 9, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#2b2118'; g.lineWidth = Math.max(1, r * 0.25); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(bx, by + r * 0.6, r, 0, Math.PI * 2); g.fill(); g.stroke();
+      // music notes floating up from the stage
+      for (let i = 0; i < 4; i++) {
+        const u = ((t * 0.35 + i * 0.25) % 1), nx = f.x(0.4 + i * 0.07 + Math.sin(t + i) * 0.01), ny = f.y(0.45 - u * 0.2), sz = (f.y(0.03) - f.y(0)) * (1 - u * 0.4);
+        g.globalAlpha = Math.sin(u * Math.PI) * 0.9; label(g, i % 2 ? '♪' : '♫', nx, ny, sz, i % 2 ? '#ffd23f' : '#c58bff', '700'); g.globalAlpha = 1;
+      }
+    },
+  },
+  bici: {
+    src: 'bici-fons.webp',
+    vp: [0.502, 0.479],
+    people: [
+      { sprite: 'bici-2', who: 'Pere3', x: 0.3, y: 0.6, h: 0.062, anim: 'ride', phase: 0.3, clipFace: true },
+      { sprite: 'bici-4', who: 'Aniol', x: 0.7, y: 0.6, h: 0.062, anim: 'ride', phase: 0.7, clipFace: true },
+      { sprite: 'bici-1', who: 'Granate', x: 0.2, y: 0.75, h: 0.115, anim: 'ride', clipFace: true },
+      { sprite: 'bici-3', who: 'DjNovita', x: 0.8, y: 0.745, h: 0.112, anim: 'ride', phase: 0.5, clipFace: true },
+    ],
+    draw(g, f, _faces, t) {
+      // clouds drifting and a bird
+      for (let i = 0; i < 3; i++) {
+        const u = ((t * 0.012 + i * 0.37) % 1.3) - 0.15, cx = f.x(u), cy = f.y(0.12 + i * 0.07), r = (f.y(0.035) - f.y(0));
+        g.fillStyle = '#ffffffd9';
+        for (const [dx, dy, k] of [[0, 0, 1], [r * 1.1, r * 0.2, 0.8], [-r * 1.1, r * 0.25, 0.75], [r * 0.4, -r * 0.45, 0.8]]) { g.beginPath(); g.arc(cx + dx, cy + dy, r * k, 0, Math.PI * 2); g.fill(); }
+      }
+      const bx = f.x(((t * 0.05) % 1.2) - 0.1), by = f.y(0.22 + Math.sin(t * 0.7) * 0.01), w = (f.x(0.02) - f.x(0)), fl = Math.sin(t * 9) * w * 0.5;
+      g.strokeStyle = '#2b2118'; g.lineWidth = Math.max(1, w * 0.18); g.beginPath(); g.moveTo(bx - w, by - fl); g.quadraticCurveTo(bx - w * 0.4, by - w * 0.3, bx, by); g.quadraticCurveTo(bx + w * 0.4, by - w * 0.3, bx + w, by - fl); g.stroke();
+      // banner of the finish arch
+      label(g, 'META', f.x(0.497), f.y(0.398), (f.y(0.405) - f.y(0.39)) * 1.1, '#c8212b', '900');
+      label(g, 'PUJADA A LA CREU', f.x(0.497), f.y(0.461), (f.y(0.465) - f.y(0.457)) * 0.9, '#c8212b', '900');
+    },
+  },
 };
+
+// ───── people ─────
+const loadSprite = (name: string) => load(name + '.webp');
+const initials = (s: string) => s.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || s.slice(0, 2).toUpperCase();
+function drawPerson(g: G, f: Fit, p: Person, faces: SceneFace[], t: number) {
+  const im = loadSprite(p.sprite);
+  if (!im) return;
+  const m = META[p.sprite] as { aspect: number; head: { cx: number; cy: number; rx: number; ry: number }; wheels?: { cx: number; cy: number; r: number }[] };
+  const H = (f.y(p.y) - f.y(p.y - p.h)), W = H * m.aspect, x0 = f.x(p.x) - W / 2, y0 = f.y(p.y) - H, ph = (p.phase ?? 0) * Math.PI * 2;
+  g.save();
+  // animation: transform around the feet
+  const fx = f.x(p.x), fy = f.y(p.y);
+  if (p.anim === 'sway') { g.translate(fx, fy); g.rotate(Math.sin(t * 3.2 + ph) * 0.05); g.translate(-fx, -fy); }
+  if (p.anim === 'bang') { g.translate(0, Math.abs(Math.sin(t * 4 + ph)) * H * -0.02); }
+  if (p.anim === 'bob' || p.anim === 'type') { g.translate(0, Math.sin(t * 2.2 + ph) * H * 0.006); }
+  if (p.anim === 'drum') { g.translate(0, Math.abs(Math.sin(t * 6 + ph)) * H * -0.015); }
+  if (p.anim === 'ride') { g.translate(Math.sin(t * 0.8 + ph) * W * 0.04, Math.abs(Math.sin(t * 7 + ph)) * H * -0.012); }
+  // shadow
+  g.fillStyle = '#0000003a'; g.beginPath(); g.ellipse(fx, fy - H * 0.01, W * 0.42, H * 0.035, 0, 0, Math.PI * 2); g.fill();
+  g.drawImage(im, x0, y0, W, H);
+  // spinning spokes on the solid wheels
+  for (const w of m.wheels ?? []) {
+    const cx = x0 + w.cx * W, cy = y0 + w.cy * H, r = w.r * W * 0.92, a0 = t * 9 * (m.head.cx > 0.5 ? 1 : -1);
+    g.strokeStyle = '#2f2f36aa'; g.lineWidth = Math.max(0.6, r * 0.035);
+    for (let k = 0; k < 8; k++) { const a = a0 + (k * Math.PI) / 8; g.beginPath(); g.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.stroke(); }
+  }
+  // drumsticks in the raised fists
+  if (p.anim === 'drum') {
+    for (const [sx, dir] of [[0.08, -1], [0.92, 1]] as const) {
+      const hx = x0 + sx * W, hy = y0 + 0.07 * H, a = -Math.PI / 2 + dir * (0.5 + Math.sin(t * 12 + (dir > 0 ? 1.5 : 0)) * 0.45), L = H * 0.22;
+      g.strokeStyle = '#e9c98f'; g.lineWidth = Math.max(1.2, H * 0.014); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + Math.cos(a) * L, hy + Math.sin(a) * L); g.stroke();
+    }
+  }
+  // face
+  const hx = x0 + m.head.cx * W, hy = y0 + m.head.cy * H, rx = m.head.rx * W, ry = m.head.ry * H, r = Math.max(rx, ry);
+  const face = faces.find((x) => x.nickname.toLowerCase() === p.who.toLowerCase())?.img;
+  if (p.clipFace) { g.save(); g.beginPath(); g.ellipse(hx, hy, rx * 1.15, ry * 1.08, 0, 0, Math.PI * 2); g.clip(); }
+  if (face && face.complete && face.naturalWidth > 0) {
+    const fh = (p.clipFace ? ry * 2.6 : ry * 2.5), fw = fh * (face.naturalWidth / face.naturalHeight);
+    g.drawImage(face, hx - fw / 2, hy - fh * (p.clipFace ? 0.55 : 0.52), fw, fh);
+  } else {
+    g.fillStyle = '#c58bff'; g.beginPath(); g.ellipse(hx, hy, rx * 1.02, ry * 1.02, 0, 0, Math.PI * 2); g.fill();
+    label(g, initials(p.who), hx, hy + ry * 0.05, r * 0.85, '#1d1a26', '800');
+  }
+  if (p.clipFace) g.restore();
+  g.restore();
+}
 
 /** Draws the illustrated background of a scene; false if it has none (yet). hy = canvas y of the horizon. */
 export function drawArtBackground(g: G, w: number, h: number, scene: PaperScene, P: Proj, faces: SceneFace[], t: number): boolean {
@@ -76,8 +189,20 @@ export function drawArtBackground(g: G, w: number, h: number, scene: PaperScene,
   g.drawImage(im, ox, oy, W * s, H * s);
   const f: Fit = { x: (fx) => ox + fx * W * s, y: (fy) => oy + fy * H * s, s, W, H };
   g.save(); def.draw?.(g, f, faces, t); g.restore();
+  for (const p of [...(def.people ?? [])].sort((a, b) => a.y - b.y)) drawPerson(g, f, p, faces, t);
+  for (const poly of def.front ?? []) { // background parts that stand in front of the people
+    g.save(); g.beginPath(); poly.forEach(([px, py], i) => (i ? g.lineTo(f.x(px), f.y(py)) : g.moveTo(f.x(px), f.y(py)))); g.closePath(); g.clip();
+    g.drawImage(im, ox, oy, W * s, H * s); g.restore();
+  }
+  if (def.top) { g.save(); def.top(g, f); g.restore(); }
   return true;
 }
 
 /** Preload the illustrated backgrounds (call when the game opens). */
-export function preloadArt() { for (const d of Object.values(ART)) if (d) load(d.src); }
+export function preloadArt() {
+  for (const d of Object.values(ART)) if (d) { load(d.src); for (const p of d.people ?? []) loadSprite(p.sprite); }
+  for (const sc of ['banc', 'assaig', 'bici']) load(`bola-${sc}.webp`);
+}
+
+/** The thrown ball of a scene (illustrated), or null while it loads. */
+export const ballImage = (scene: PaperScene) => load(`bola-${scene}.webp`);

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
-import { preloadArt } from './paperArt';
+import { preloadArt, ballImage } from './paperArt';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -604,6 +604,8 @@ function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; 
 
 /** The thrown "ball": crumpled banknotes (bank), a crumpled sheet of song lyrics (rehearsal room), an energy-bar wrapper (road). */
 function drawCrumple(g: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number, scene: PaperScene) {
+  const im = ballImage(scene);
+  if (im) { const s = r * 2.3; g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(im, -s / 2, -s / 2, s, s * (im.naturalHeight / im.naturalWidth)); g.restore(); return; }
   const N = 9, pts: [number, number][] = [];
   for (let i = 0; i < N; i++) { const a = rot + (i / N) * Math.PI * 2, rr = r * (0.86 + 0.14 * Math.abs(Math.sin(i * 2.7 + 1.3))); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
   const path = () => { g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); };
