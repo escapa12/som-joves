@@ -66,7 +66,7 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
       if (fl) { g.fillStyle = '#00000059'; g.fillRect(f.x(0.472), f.y(0.03), f.x(0.53) - f.x(0.472), f.y(0.146) - f.y(0.03)); }
       // big sign above the counter
       // big sign above the counter (sign box ≈ x 0.37–0.605, y 0.3–0.326)
-      fit(g, 'ARQUIA BANC', f.x(0.487), f.y(0.3135), (f.x(0.6) - f.x(0.375)) * 0.88, (f.y(0.326) - f.y(0.301)) * 0.8, '#1f3b5c', '800', true);
+      fit(g, 'ARQUIA BANC', f.x(0.488), f.y(0.3258), (f.x(0.6) - f.x(0.375)) * 0.88, (f.y(0.345) - f.y(0.306)) * 0.72, '#1f3b5c', '800', true);
       // wall clock: real time
       const cx = f.x(0.717), cy = f.y(0.322), r = 0.029 * f.W * f.s, d = new Date();
       const hand = (a: number, len: number, lw: number, col: string) => {
@@ -218,10 +218,11 @@ export function drawArtBackground(g: G, w: number, h: number, scene: PaperScene,
 export function preloadArt() {
   for (const d of Object.values(ART)) if (d) { load(d.src); for (const p of d.people ?? []) loadSprite(p.sprite); }
   for (const sc of ['banc', 'assaig', 'bici']) load(`bola-${sc}.webp`);
-  load('ventilador-aspes.webp');
+  load('ventilador-aspes.webp'); load('ventilador-cos.webp');
 }
 
 /** The thrown ball of a scene (illustrated), or null while it loads. */
 export const ballImage = (scene: PaperScene) => load(`bola-${scene}.webp`);
 /** Illustrated fan blades (rotated by the game), or null while loading. */
 export const fanBlades = () => load('ventilador-aspes.webp');
+export const fanBody = () => load('ventilador-cos.webp');

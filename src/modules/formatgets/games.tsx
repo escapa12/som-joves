@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
-import { preloadArt, ballImage, fanBlades } from './paperArt';
+import { preloadArt, ballImage, fanBlades, fanBody } from './paperArt';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -559,25 +559,15 @@ function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; 
   drawPaperBackground(g, w, h, scene, P, sceneFaces(scene), performance.now() / 1000);
   // fan (on the side the wind comes from)
   if (l.wind) {
-    const side = l.wind > 0 ? -1 : 1, fz = Math.max(2, l.D * 0.6), fx = side * Math.min(1.4, 0.32 * (fz + 0.6)), base = P(fx, 0, fz), top = P(fx, 0.9, fz), r = 0.32 * top.k;
-    // cartoon pedestal fan: outlined cream base and pole, wire cage over the (illustrated) spinning blades
-    const ol = '#2b2118', lw = Math.max(1.2, 0.012 * top.k);
-    g.lineCap = 'round';
-    g.strokeStyle = ol; g.lineWidth = Math.max(4, 0.06 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y + r); g.stroke();
-    g.strokeStyle = '#efe6d2'; g.lineWidth = Math.max(2, 0.04 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y + r); g.stroke();
-    g.fillStyle = '#efe6d2'; g.strokeStyle = ol; g.lineWidth = lw; g.beginPath(); g.ellipse(base.x, base.y, 0.27 * base.k, 0.08 * base.k, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.fill();
-    const bl = fanBlades();
-    if (bl) { const s = r * 2.05; g.save(); g.translate(top.x, top.y); g.rotate(fanA * 2); g.drawImage(bl, -s / 2, -s / 2, s, s); g.restore(); }
+    // small floor fan (illustrated body 274x600: cage centre (137,137) r 137, base centre y 570), kept low so it hides less of the scene
+    const side = l.wind > 0 ? -1 : 1, fz = Math.max(2, l.D * 0.6), fx = side * (scene === 'bici' ? 0.45 : Math.min(1.4, 0.32 * (fz + 0.6))), base = P(fx, 0, fz), top = P(fx, 0.62, fz); // on the road (not over the riders) in bici
+    const k = (base.y - top.y) / 433, r = 137 * k, body = fanBody(), bl = fanBlades();
+    if (bl) { const s = r * 1.85; g.save(); g.translate(top.x, top.y); g.rotate(fanA * 2); g.drawImage(bl, -s / 2, -s / 2, s, s); g.restore(); }
+    if (body) g.drawImage(body, top.x - 137 * k, top.y - 137 * k, 274 * k, 600 * k);
     else {
-      g.fillStyle = '#5bc0ff';
-      for (let i = 0; i < 3; i++) { const a = fanA + (i * 2 * Math.PI) / 3; g.beginPath(); g.ellipse(top.x + Math.cos(a) * r * 0.45, top.y + Math.sin(a) * r * 0.45, r * 0.45, r * 0.18, a, 0, Math.PI * 2); g.fill(); }
+      g.strokeStyle = '#9aa3b8'; g.lineWidth = Math.max(2, 0.04 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y + r); g.stroke();
+      g.strokeStyle = '#555'; g.lineWidth = 1.5; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.stroke();
     }
-    g.strokeStyle = '#d7dbe4cc'; g.lineWidth = Math.max(0.7, lw * 0.6);
-    for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8; g.beginPath(); g.moveTo(top.x + Math.cos(a) * r * 0.18, top.y + Math.sin(a) * r * 0.18); g.lineTo(top.x + Math.cos(a) * r, top.y + Math.sin(a) * r); g.stroke(); }
-    for (const q of [0.45, 0.72]) { g.beginPath(); g.arc(top.x, top.y, r * q, 0, Math.PI * 2); g.stroke(); }
-    g.strokeStyle = ol; g.lineWidth = lw * 1.6; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#efe6d2'; g.beginPath(); g.arc(top.x, top.y, r * 0.16, 0, Math.PI * 2); g.fill(); g.lineWidth = lw; g.stroke();
     // wind streaks
     g.strokeStyle = '#ffffff30'; g.lineWidth = 2;
     for (let i = 0; i < 3; i++) { const y = top.y - r * 0.6 + i * r * 0.6, x0 = top.x - side * r * 1.2, len = Math.min(w * 0.35, 18 * Math.abs(l.wind)); g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 - side * len, y); g.stroke(); }
