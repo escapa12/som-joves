@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
-import { preloadArt, ballImage } from './paperArt';
+import { preloadArt, ballImage, fanBlades } from './paperArt';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -560,12 +560,24 @@ function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; 
   // fan (on the side the wind comes from)
   if (l.wind) {
     const side = l.wind > 0 ? -1 : 1, fz = Math.max(2, l.D * 0.6), fx = side * Math.min(1.4, 0.32 * (fz + 0.6)), base = P(fx, 0, fz), top = P(fx, 0.9, fz), r = 0.32 * top.k;
-    g.strokeStyle = '#9aa3b8'; g.lineWidth = Math.max(2, 0.04 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y); g.stroke();
-    g.fillStyle = '#9aa3b8'; g.beginPath(); g.ellipse(base.x, base.y, 0.25 * base.k, 0.07 * base.k, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#d9dde8'; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#5bc0ff';
-    for (let i = 0; i < 3; i++) { const a = fanA + (i * 2 * Math.PI) / 3; g.beginPath(); g.ellipse(top.x + Math.cos(a) * r * 0.45, top.y + Math.sin(a) * r * 0.45, r * 0.45, r * 0.18, a, 0, Math.PI * 2); g.fill(); }
-    g.strokeStyle = '#777f95'; g.lineWidth = 1.5; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.stroke();
+    // cartoon pedestal fan: outlined cream base and pole, wire cage over the (illustrated) spinning blades
+    const ol = '#2b2118', lw = Math.max(1.2, 0.012 * top.k);
+    g.lineCap = 'round';
+    g.strokeStyle = ol; g.lineWidth = Math.max(4, 0.06 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y + r); g.stroke();
+    g.strokeStyle = '#efe6d2'; g.lineWidth = Math.max(2, 0.04 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y + r); g.stroke();
+    g.fillStyle = '#efe6d2'; g.strokeStyle = ol; g.lineWidth = lw; g.beginPath(); g.ellipse(base.x, base.y, 0.27 * base.k, 0.08 * base.k, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.fill();
+    const bl = fanBlades();
+    if (bl) { const s = r * 2.05; g.save(); g.translate(top.x, top.y); g.rotate(fanA * 2); g.drawImage(bl, -s / 2, -s / 2, s, s); g.restore(); }
+    else {
+      g.fillStyle = '#5bc0ff';
+      for (let i = 0; i < 3; i++) { const a = fanA + (i * 2 * Math.PI) / 3; g.beginPath(); g.ellipse(top.x + Math.cos(a) * r * 0.45, top.y + Math.sin(a) * r * 0.45, r * 0.45, r * 0.18, a, 0, Math.PI * 2); g.fill(); }
+    }
+    g.strokeStyle = '#d7dbe4cc'; g.lineWidth = Math.max(0.7, lw * 0.6);
+    for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8; g.beginPath(); g.moveTo(top.x + Math.cos(a) * r * 0.18, top.y + Math.sin(a) * r * 0.18); g.lineTo(top.x + Math.cos(a) * r, top.y + Math.sin(a) * r); g.stroke(); }
+    for (const q of [0.45, 0.72]) { g.beginPath(); g.arc(top.x, top.y, r * q, 0, Math.PI * 2); g.stroke(); }
+    g.strokeStyle = ol; g.lineWidth = lw * 1.6; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#efe6d2'; g.beginPath(); g.arc(top.x, top.y, r * 0.16, 0, Math.PI * 2); g.fill(); g.lineWidth = lw; g.stroke();
     // wind streaks
     g.strokeStyle = '#ffffff30'; g.lineWidth = 2;
     for (let i = 0; i < 3; i++) { const y = top.y - r * 0.6 + i * r * 0.6, x0 = top.x - side * r * 1.2, len = Math.min(w * 0.35, 18 * Math.abs(l.wind)); g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 - side * len, y); g.stroke(); }

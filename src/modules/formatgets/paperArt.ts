@@ -12,6 +12,7 @@ interface Fit { x: (fx: number) => number; y: (fy: number) => number; s: number;
 
 type Anim = 'bob' | 'sway' | 'bang' | 'drum' | 'ride' | 'type';
 /** A character drawn on the background: x = centre, y = bottom (feet), h = height, all as fractions of the image. */
+/** clipFace: side-view rider → big front-facing face over the helmet (caricature). */
 interface Person { sprite: keyof typeof META; who: string; x: number; y: number; h: number; anim: Anim; phase?: number; clipFace?: boolean }
 interface ArtDef {
   src: string;
@@ -121,10 +122,10 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
     src: 'bici-fons.webp',
     vp: [0.502, 0.479],
     people: [
-      { sprite: 'bici-2', who: 'Pere3', x: 0.3, y: 0.6, h: 0.062, anim: 'ride', phase: 0.3, clipFace: true },
-      { sprite: 'bici-4', who: 'Aniol', x: 0.7, y: 0.6, h: 0.062, anim: 'ride', phase: 0.7, clipFace: true },
-      { sprite: 'bici-1', who: 'Granate', x: 0.2, y: 0.75, h: 0.115, anim: 'ride', clipFace: true },
-      { sprite: 'bici-3', who: 'DjNovita', x: 0.8, y: 0.745, h: 0.112, anim: 'ride', phase: 0.5, clipFace: true },
+      { sprite: 'bici-2', who: 'Pere3', x: 0.3, y: 0.61, h: 0.085, anim: 'ride', phase: 0.3, clipFace: true },
+      { sprite: 'bici-4', who: 'Aniol', x: 0.7, y: 0.61, h: 0.085, anim: 'ride', phase: 0.7, clipFace: true },
+      { sprite: 'bici-1', who: 'Granate', x: 0.235, y: 0.77, h: 0.15, anim: 'ride', clipFace: true },
+      { sprite: 'bici-3', who: 'DjNovita', x: 0.765, y: 0.765, h: 0.148, anim: 'ride', phase: 0.5, clipFace: true },
     ],
     draw(g, f, _faces, t) {
       // clouds drifting and a bird
@@ -136,8 +137,9 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
       const bx = f.x(((t * 0.05) % 1.2) - 0.1), by = f.y(0.22 + Math.sin(t * 0.7) * 0.01), w = (f.x(0.02) - f.x(0)), fl = Math.sin(t * 9) * w * 0.5;
       g.strokeStyle = '#2b2118'; g.lineWidth = Math.max(1, w * 0.18); g.beginPath(); g.moveTo(bx - w, by - fl); g.quadraticCurveTo(bx - w * 0.4, by - w * 0.3, bx, by); g.quadraticCurveTo(bx + w * 0.4, by - w * 0.3, bx + w, by - fl); g.stroke();
       // banner of the finish arch
-      label(g, 'META', f.x(0.497), f.y(0.398), (f.y(0.405) - f.y(0.39)) * 1.1, '#c8212b', '900');
-      label(g, 'PUJADA A LA CREU', f.x(0.497), f.y(0.461), (f.y(0.465) - f.y(0.457)) * 0.9, '#c8212b', '900');
+      // banner on the gantry (white box ≈ x 0.43–0.572, y 0.406–0.429) and the label on the inflatable arch
+      fit(g, 'SÓC EXDROGADICTE', f.x(0.501), f.y(0.4175), (f.x(0.568) - f.x(0.434)) * 0.94, (f.y(0.428) - f.y(0.407)) * 0.75, '#c8212b', '900');
+      fit(g, 'META', f.x(0.494), f.y(0.4645), (f.x(0.525) - f.x(0.463)) * 0.85, (f.y(0.469) - f.y(0.46)) * 0.85, '#c8212b', '900');
     },
   },
 };
@@ -178,15 +180,15 @@ function drawPerson(g: G, f: Fit, p: Person, faces: SceneFace[], t: number) {
   // face
   const hx = x0 + m.head.cx * W, hy = y0 + m.head.cy * H, rx = m.head.rx * W, ry = m.head.ry * H, r = Math.max(rx, ry);
   const face = faces.find((x) => x.nickname.toLowerCase() === p.who.toLowerCase())?.img;
-  if (p.clipFace) { g.save(); g.beginPath(); g.ellipse(hx, hy, rx * 1.15, ry * 1.08, 0, 0, Math.PI * 2); g.clip(); }
+  // side-view riders (bigHead): a big front-facing face over the helmet, caricature style, so it reads at small sizes
+  const big = !!p.clipFace, fr = big ? ry * 1.75 : r;
   if (face && face.complete && face.naturalWidth > 0) {
-    const fh = (p.clipFace ? ry * 2.6 : ry * 2.5), fw = fh * (face.naturalWidth / face.naturalHeight);
-    g.drawImage(face, hx - fw / 2, hy - fh * (p.clipFace ? 0.55 : 0.52), fw, fh);
+    const fh = big ? ry * 3.6 : ry * 2.5, fw = fh * (face.naturalWidth / face.naturalHeight);
+    g.drawImage(face, hx - fw / 2, hy - fh * (big ? 0.6 : 0.52), fw, fh);
   } else {
-    g.fillStyle = '#c58bff'; g.beginPath(); g.ellipse(hx, hy, rx * 1.02, ry * 1.02, 0, 0, Math.PI * 2); g.fill();
-    label(g, initials(p.who), hx, hy + ry * 0.05, r * 0.85, '#1d1a26', '800');
+    g.fillStyle = '#c58bff'; g.beginPath(); g.ellipse(hx, hy - (big ? ry * 0.3 : 0), big ? fr : rx * 1.02, big ? fr : ry * 1.02, 0, 0, Math.PI * 2); g.fill();
+    label(g, initials(p.who), hx, hy - (big ? ry * 0.3 : 0) + ry * 0.05, fr * 0.85, '#1d1a26', '800');
   }
-  if (p.clipFace) g.restore();
   g.restore();
 }
 
@@ -216,7 +218,10 @@ export function drawArtBackground(g: G, w: number, h: number, scene: PaperScene,
 export function preloadArt() {
   for (const d of Object.values(ART)) if (d) { load(d.src); for (const p of d.people ?? []) loadSprite(p.sprite); }
   for (const sc of ['banc', 'assaig', 'bici']) load(`bola-${sc}.webp`);
+  load('ventilador-aspes.webp');
 }
 
 /** The thrown ball of a scene (illustrated), or null while it loads. */
 export const ballImage = (scene: PaperScene) => load(`bola-${scene}.webp`);
+/** Illustrated fan blades (rotated by the game), or null while loading. */
+export const fanBlades = () => load('ventilador-aspes.webp');
