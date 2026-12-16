@@ -2,9 +2,10 @@
 // The Supabase backend (supabase/schema.sql, section tv_) mirrors: dayKind, the round order, the sensorial generators'
 // ranges and every score formula. Keep both in sync.
 
-export type TvKind = 'coneixement' | 'sensorial';
-export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva';
-export type TvCat = 'lexic' | 'mates' | 'geo' | 'general' | 'esports' | 'cultura';
+/** 'super' = Superdiumenge: a special Seny test + a special Rauxa test; the winner gets a wildcard wedge (comodí). */
+export type TvKind = 'coneixement' | 'sensorial' | 'super';
+export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva' | 'paperera';
+export type TvCat = 'lexic' | 'mates' | 'geo' | 'general' | 'esports' | 'cultura' | 'banderes';
 export type ChoiceCat = 'lexic' | 'general' | 'esports' | 'cultura';
 
 export const CHEESE = 6;                 // wedges per category
@@ -19,6 +20,7 @@ const EPOCH = Date.UTC(2026, 0, 1);
 export const KIND_INFO: Record<TvKind, { name: string; emoji: string; color: string }> = {
   coneixement: { name: 'Seny', emoji: '🧠', color: '#5bc0ff' },   // coneixement
   sensorial: { name: 'Rauxa', emoji: '🔥', color: '#ff8a5b' },     // sentits / percepció
+  super: { name: 'Superdiumenge', emoji: '🌑', color: '#c58bff' },
 };
 export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: string }> = {
   ovelles: { name: 'Contar polles', emoji: '🍆', how: 'Durant poc més de 3 segons veuràs un munt de polles, pits o conys passejant. Abans et direm què has de comptar: de vegades n\'hi ha d\'un sol tipus i de vegades barrejats, i només compten els que et diem. Després, endevina quants n\'hi havia.' },
@@ -26,6 +28,7 @@ export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: strin
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números! Tens 20 segons.' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat. Tens 20 segons.' },
   track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra. Compte: pot rebotar a la paret del fons.' },
+  paperera: { name: 'La paperera', emoji: '🗑️', how: 'Llença la bola de paper a la paperera: llisca el dit cap amunt des de la bola. Com més llarg el gest, més lluny va (si et passes, cau darrere), i la direcció del gest marca cap on va. Compte amb el ventilador: el vent la desvia. 10 tirs, cada cop més lluny i amb més vent.' },
   esquiva: { name: 'Esquiva', emoji: '☄️', how: 'Posa el dit a la pantalla i no l\'aixequis: arrossega\'l per esquivar les boles, que cada cop van més ràpid. Si et toquen o aixeques el dit, s\'ha acabat.' },
 };
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
@@ -35,13 +38,28 @@ export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
   general: { name: 'Cultura general', emoji: '📚' },
   esports: { name: 'Esports', emoji: '⚽' },
   cultura: { name: 'Cultura', emoji: '🎬' },
+  banderes: { name: 'Banderes de mentida', emoji: '🏳️' },
 };
 
 // ───────────── day plan ─────────────
 const dayNum = (day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - EPOCH) / 864e5);
-/** Days alternate: even → coneixement, odd → sensorial. */
-export const dayKind = (day: string): TvKind => (((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
-export const dayRounds = (kind: TvKind, day?: string) => (kind === 'coneixement' ? knowCats(day).length : SENS_ROUNDS);
+/**
+ * Superdiumenges: each one has its own special tests, built by hand, so only the Sundays listed here are super
+ * (any other Sunday is a normal day). `seny` / `rauxa` = the normal category/game it is a special version of
+ * (what the roulette lands on). Same list as tv_super_for() in schema.sql.
+ */
+export interface SuperDef { seny: TvCat; rauxa: TvGame; senyTest: 'banderes'; rauxaTest: 'paperera' }
+export const SUPER_DAYS: Record<string, SuperDef> = {
+  '2026-12-20': { seny: 'geo', rauxa: 'track', senyTest: 'banderes', rauxaTest: 'paperera' },
+};
+export const superFor = (day: string): SuperDef | null => SUPER_DAYS[day] ?? null;
+export const FLAG_ROUNDS = 10;
+export const SUPER_ROUNDS = FLAG_ROUNDS + 1; // 10 flags + the paper bin
+/** Superdiumenge score: 1 per flag right + 1 per basket → out of 20. */
+export const SUPER_MAX = FLAG_ROUNDS + 10;
+/** Days alternate: even → coneixement, odd → sensorial (a listed Superdiumenge replaces that day). */
+export const dayKind = (day: string): TvKind => (superFor(day) ? 'super' : ((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
+export const dayRounds = (kind: TvKind, day?: string) => (kind === 'coneixement' ? knowCats(day).length : kind === 'super' ? SUPER_ROUNDS : SENS_ROUNDS);
 
 // ───────────── scoring ─────────────
 /**
@@ -116,7 +134,7 @@ export interface AngleP { target: number }
 export interface SplitP { label: string; from: 'left' | 'right'; target: number /* position from the left, 0..1 */ }
 export interface TrackP { x0: number; y0: number; vx: number; vy: number; g: number; T: number; hide: number; land: number }
 export interface EsquivaP { seed: number }
-export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP | EsquivaP;
+export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP | EsquivaP | PaperP;
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -139,6 +157,7 @@ export const ovTotal = (p: OvellesP) => p.n + Object.values(p.others ?? {}).redu
 
 export function genSensorial(game: TvGame, r: Rand): SensParams {
   switch (game) {
+    case 'paperera': return { seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'ovelles': return genOvelles(r);
     case 'tempo': return { bpm: randInt(r, 80, 130) };
     case 'esquiva': return { seed: randInt(r, 1, 2 ** 31 - 1) };
@@ -184,6 +203,10 @@ export interface SensResult { score: number; err: number; expected: string }
 export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): SensResult {
   if (answer === null || answer === undefined) return { score: 0, err: Infinity, expected: 'Sense resposta' };
   switch (game) {
+    case 'paperera': { // answer: one {in, v} per throw; 1 point per basket (same as tv_answer)
+      const n = paperBaskets(answer);
+      return { score: n, err: PAPER_THROWS - n, expected: `${n} de ${PAPER_THROWS} a la paperera` };
+    }
     case 'ovelles': {
       const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0)), noun = OV_NOUN[ovTheme(p as OvellesP)].many;
       const err = Math.abs(g - n) / n;
@@ -269,6 +292,7 @@ export function exactLabel(game: TvGame, p: SensParams, answer: unknown): string
   const sign = (v: number, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d).replace('.', ',');
   if (answer === null || answer === undefined) return '';
   switch (game) {
+    case 'paperera': return `${paperBaskets(answer)}/${PAPER_THROWS} cistelles`;
     case 'ovelles': { const g = Math.round(Number(answer) || 0), n = (p as OvellesP).n; return `ha dit ${g} (${sign(g - n)})`; }
     case 'tempo': {
       const t = Array.isArray(answer) ? answer.map(Number) : [];
@@ -293,7 +317,9 @@ export interface Place { iso: string; country: string; capital: string; country_
 export type KnowItem =
   | { cat: ChoiceCat; input: 'choice'; q: string; options: string[]; limit_s: number }
   | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
-  | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number };
+  | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number }
+  /** fx: how a fake flag was made from a real one: 'x' / 'y' mirror, 'h120' hue rotation (degrees). */
+  | { cat: 'banderes'; input: 'choice'; q: string; options: string[]; flag: string; fx?: string | null; limit_s: number };
 export type KnowSecret = { answer: number } | { answer: number; num: true } | { accept: string[]; show: string };
 export const LIMIT = { choice: 10, number: 10, text: 10 } as const; // max 10 s: no time to google it
 /** Grace for network latency on top of the visible limit. */
@@ -342,11 +368,12 @@ export function checkKnow(item: KnowItem, secret: KnowSecret, answer: unknown): 
 
 // ───────────── winners & seasons ─────────────
 export interface BoardRow { member_id: string; score: number; ms: number; answered: number }
-export interface DayRow { day: string; kind: TvKind; game: TvGame | null; board: BoardRow[] }
+/** wild: Superdiumenge only, where each winner put the wildcard wedge (member_id → kind). */
+export interface DayRow { day: string; kind: TvKind; game: TvGame | null; board: BoardRow[]; wild?: Record<string, 'coneixement' | 'sensorial'> | null }
 
 /** Sorted board: coneixement → more correct, then less total time; sensorial → higher total score. */
 export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
-  return [...board].sort((a, b) => (b.score - a.score) || (kind === 'coneixement' ? a.ms - b.ms : 0));
+  return [...board].sort((a, b) => (b.score - a.score) || (kind !== 'sensorial' ? a.ms - b.ms : 0)); // Seny and Superdiumenge: time breaks ties
 }
 /**
  * Guaranteed cheese (from SURE_FROM on): Rauxa ≥ SURE_RAUXA points, or Seny with every answer right.
@@ -355,7 +382,7 @@ export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
 export const SURE_FROM = '2026-12-15';
 export const SURE_RAUXA = 500;
 export const sureCheese = (kind: TvKind, r: BoardRow, day?: string) =>
-  !!day && day >= SURE_FROM && (kind === 'sensorial' ? r.score >= SURE_RAUXA : r.score >= dayRounds(kind, day));
+  !!day && day >= SURE_FROM && kind !== 'super' && (kind === 'sensorial' ? r.score >= SURE_RAUXA : r.score >= dayRounds(kind, day));
 /** Winners of a day (ties share the cheese) plus, from SURE_FROM, everyone with a guaranteed cheese. Nobody wins with 0 points. */
 export function winners(kind: TvKind, board: BoardRow[], day?: string): string[] {
   const s = rankBoard(kind, board);
@@ -386,7 +413,9 @@ export function seasons(days: DayRow[]): SeasonState {
     for (const m of w) {
       st.wins[m] = (st.wins[m] ?? 0) + 1;
       const c = (st.cheeses[m] ??= { coneixement: 0, sensorial: 0 });
-      c[d.kind] = Math.min(CHEESE, c[d.kind] + 1);
+      // Superdiumenge: the wildcard wedge goes where the winner chose (not counted until they choose)
+      const k = d.kind === 'super' ? d.wild?.[m] : d.kind;
+      if (k === 'coneixement' || k === 'sensorial') c[k] = Math.min(CHEESE, c[k] + 1);
     }
     const champs = Object.entries(st.cheeses).filter(([, c]) => c.coneixement >= CHEESE && c.sensorial >= CHEESE).map(([m]) => m);
     if (champs.length) {
@@ -398,3 +427,71 @@ export function seasons(days: DayRow[]): SeasonState {
 }
 
 export const fmtMs = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+
+
+// ───────────── Superdiumenge ─────────────
+/** Flags: real ones and fakes made from real ones (mirror / hue). Same pools as tv_flags in schema.sql (bank/banderes.json). */
+export interface FlagQ { code: string; fx: string | null }
+export const FLAG_OPTIONS = ['Existeix', 'És inventada'];
+export function genFlags(r: Rand, real: string[], fake: FlagQ[]): { item: KnowItem; secret: KnowSecret }[] {
+  const nFake = randInt(r, 4, 6);
+  const qs: FlagQ[] = shuffle(r, [...shuffle(r, fake).slice(0, nFake), ...shuffle(r, real).slice(0, FLAG_ROUNDS - nFake).map((code) => ({ code, fx: null }))]);
+  return qs.map((f) => ({
+    item: { cat: 'banderes', input: 'choice', q: 'Aquesta bandera existeix?', options: FLAG_OPTIONS, flag: f.code, fx: f.fx, limit_s: 8 },
+    secret: { answer: f.fx ? 1 : 0 },
+  }));
+}
+/** CSS for a (possibly fake) flag. */
+export const flagStyle = (fx?: string | null): Record<string, string> =>
+  !fx ? {} : fx === 'x' ? { transform: 'scaleX(-1)' } : fx === 'y' ? { transform: 'scaleY(-1)' } : fx.startsWith('h') ? { filter: `hue-rotate(${fx.slice(1)}deg)` } : {};
+
+/**
+ * La paperera: throw a paper ball into a bin with a fan blowing sideways. World in metres: x to the right, y up,
+ * z away from the player. The ball leaves the hand at (0, Y0, 0) at a fixed elevation; the swipe sets the range
+ * (its length) and the direction (its angle). Wind = sideways acceleration. Same levels for everyone (seed).
+ */
+export interface PaperP { seed: number }
+export interface PaperLevel { D: number; wind: number } // bin distance (m), wind (+ = to the right)
+export const PAPER = { g: 9.8, elev: (52 * Math.PI) / 180, y0: 1.0, rim: 0.55, rOpen: 0.3, rBall: 0.07, kWind: 0.45, rMin: 1, rMax: 10, angK: 0.6, angMax: (60 * Math.PI) / 180 };
+const PAPER_BASE: PaperLevel[] = [
+  { D: 2.5, wind: 0 }, { D: 3.5, wind: 0 }, { D: 4.5, wind: 0 }, { D: 3.5, wind: 1 }, { D: 4.5, wind: 1.5 },
+  { D: 5.5, wind: 2 }, { D: 4.5, wind: 3 }, { D: 5.5, wind: 3.5 }, { D: 6.5, wind: 4 }, { D: 6.5, wind: 5 },
+];
+export const PAPER_THROWS = PAPER_BASE.length;
+export function paperLevels(p: PaperP): PaperLevel[] {
+  const r = rng(p.seed);
+  return PAPER_BASE.map((l) => ({ D: Math.round((l.D + (r() - 0.5) * 0.6) * 10) / 10, wind: l.wind ? (r() < 0.5 ? -1 : 1) * l.wind : 0 }));
+}
+/** Launch speed so that, without wind, the ball crosses the rim height at horizontal distance R. */
+function paperSpeed(R: number) {
+  const { g, elev, y0, rim } = PAPER, c = Math.cos(elev), s = Math.sin(elev);
+  let lo = 0.1, hi = 40;
+  for (let i = 0; i < 50; i++) {
+    const v = (lo + hi) / 2, vy = v * s, t = (vy + Math.sqrt(vy * vy + 2 * g * (y0 - rim))) / g;
+    if (v * c * t < R) lo = v; else hi = v;
+  }
+  return (lo + hi) / 2;
+}
+export type PaperVerdict = 'in' | 'rim' | 'long' | 'short' | 'left' | 'right';
+export interface PaperShot { inBin: boolean; verdict: PaperVerdict; x: number; z: number; T: number; pos: (t: number) => { x: number; y: number; z: number } }
+/** len: swipe length / field height (0–1); ang: swipe angle from straight up (rad, + = right). */
+export function paperThrow(l: PaperLevel, len: number, ang: number): PaperShot {
+  const { g, elev, y0, rim, rOpen, rBall, kWind, rMin, rMax, angK, angMax } = PAPER;
+  const R = rMin + (rMax - rMin) * Math.min(1, Math.max(0, len));
+  const a = Math.max(-angMax, Math.min(angMax, ang)) * angK;
+  const v = paperSpeed(R), vh = v * Math.cos(elev), vy = v * Math.sin(elev), vx = vh * Math.sin(a), vz = vh * Math.cos(a), ax = kWind * l.wind;
+  const at = (t: number) => ({ x: vx * t + 0.5 * ax * t * t, y: y0 + vy * t - 0.5 * g * t * t, z: vz * t });
+  const tRim = (vy + Math.sqrt(vy * vy + 2 * g * (y0 - rim))) / g;
+  const p = at(tRim), d = Math.hypot(p.x, p.z - l.D);
+  const inBin = d < rOpen - rBall;
+  const verdict: PaperVerdict = inBin ? 'in' : d < rOpen + rBall ? 'rim'
+    : Math.abs(p.z - l.D) >= Math.abs(p.x) ? (p.z > l.D ? 'long' : 'short') : p.x > 0 ? 'right' : 'left';
+  if (inBin) { // drops into the bin
+    const T = tRim + 0.25;
+    return { inBin, verdict, x: p.x, z: p.z, T, pos: (t) => (t <= tRim ? at(t) : { x: p.x + (0 - p.x) * 0.3 * (t - tRim) / 0.25, y: rim - (rim - 0.15) * Math.min(1, (t - tRim) / 0.25), z: p.z + (l.D - p.z) * 0.3 * (t - tRim) / 0.25 }) };
+  }
+  const tFloor = (vy + Math.sqrt(vy * vy + 2 * g * y0)) / g;
+  return { inBin, verdict, x: p.x, z: p.z, T: tFloor, pos: (t) => at(Math.min(t, tFloor)) };
+}
+export const paperBaskets = (answer: unknown) =>
+  Array.isArray(answer) ? answer.slice(0, PAPER_THROWS).filter((x) => !!x && typeof x === 'object' && (x as any).in === true).length : 0;

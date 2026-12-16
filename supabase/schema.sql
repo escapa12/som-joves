@@ -1268,6 +1268,14 @@ create table if not exists tv_lexic (id int primary key, q text not null, a text
 create table if not exists tv_general (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_esports (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_cultura (id int primary key, q text not null, a text not null, w text[] not null);
+-- Superdiumenge «Banderes de mentida»: real flags (fx null) and fakes made from a real one (fx: 'x'/'y' mirror, 'h120' hue).
+create table if not exists tv_flags (id text primary key, code text not null, fx text);
+-- Superdiumenge: where each winner put the wildcard wedge (comodí).
+create table if not exists tv_wild (
+  day date not null, member_id uuid not null references members(id) on delete cascade,
+  kind text not null check (kind in ('coneixement', 'sensorial')), created_at timestamptz not null default now(),
+  primary key (day, member_id)
+);
 create table if not exists tv_places (iso text primary key, country text not null, capital text not null, country_acc text[] not null, capital_acc text[] not null);
 alter table tv_places add column if not exists de text; -- 'de França', 'del Brasil', "d'Itàlia"…
 create table if not exists tv_days (
@@ -1276,6 +1284,8 @@ create table if not exists tv_days (
   game text, -- unused (each item has its game)
   created_at timestamptz not null default now()
 );
+alter table tv_days drop constraint if exists tv_days_kind_check;
+alter table tv_days add constraint tv_days_kind_check check (kind in ('coneixement', 'sensorial', 'super'));
 create table if not exists tv_items (
   day date not null references tv_days(day) on delete cascade,
   idx smallint not null,
@@ -1302,11 +1312,13 @@ alter table tv_lexic enable row level security;
 alter table tv_general enable row level security;
 alter table tv_esports enable row level security;
 alter table tv_cultura enable row level security;
+alter table tv_flags enable row level security;
+alter table tv_wild enable row level security;
 alter table tv_places enable row level security;
 alter table tv_days enable row level security;
 alter table tv_items enable row level security;
 alter table tv_plays enable row level security;
-revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
+revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_flags, tv_wild, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
 
 -- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)
 insert into tv_lexic(id, q, a, w) values
@@ -1675,6 +1687,214 @@ insert into tv_places(iso, country, capital, de, country_acc, capital_acc) value
   ('SD', 'Sudan', 'Khartum', 'del Sudan', array['sudan']::text[], array['khartum']::text[]),
   ('CM', 'Camerun', 'Yaoundé', 'del Camerun', array['camerun']::text[], array['yaounde', 'iaunde']::text[])
 on conflict (iso) do update set country = excluded.country, capital = excluded.capital, de = excluded.de, country_acc = excluded.country_acc, capital_acc = excluded.capital_acc;
+insert into tv_flags(id, code, fx) values
+  ('ad:', 'ad', null),
+  ('ae:', 'ae', null),
+  ('af:', 'af', null),
+  ('al:', 'al', null),
+  ('am:', 'am', null),
+  ('ao:', 'ao', null),
+  ('ar:', 'ar', null),
+  ('at:', 'at', null),
+  ('au:', 'au', null),
+  ('az:', 'az', null),
+  ('ba:', 'ba', null),
+  ('bb:', 'bb', null),
+  ('bd:', 'bd', null),
+  ('be:', 'be', null),
+  ('bg:', 'bg', null),
+  ('bi:', 'bi', null),
+  ('bn:', 'bn', null),
+  ('bo:', 'bo', null),
+  ('br:', 'br', null),
+  ('bt:', 'bt', null),
+  ('bw:', 'bw', null),
+  ('by:', 'by', null),
+  ('bz:', 'bz', null),
+  ('ca:', 'ca', null),
+  ('cd:', 'cd', null),
+  ('cg:', 'cg', null),
+  ('ch:', 'ch', null),
+  ('cl:', 'cl', null),
+  ('cm:', 'cm', null),
+  ('cn:', 'cn', null),
+  ('co:', 'co', null),
+  ('cr:', 'cr', null),
+  ('cu:', 'cu', null),
+  ('cv:', 'cv', null),
+  ('cy:', 'cy', null),
+  ('cz:', 'cz', null),
+  ('de:', 'de', null),
+  ('dj:', 'dj', null),
+  ('dk:', 'dk', null),
+  ('do:', 'do', null),
+  ('dz:', 'dz', null),
+  ('ec:', 'ec', null),
+  ('ee:', 'ee', null),
+  ('eg:', 'eg', null),
+  ('er:', 'er', null),
+  ('es:', 'es', null),
+  ('et:', 'et', null),
+  ('fi:', 'fi', null),
+  ('fj:', 'fj', null),
+  ('fr:', 'fr', null),
+  ('ga:', 'ga', null),
+  ('gb:', 'gb', null),
+  ('ge:', 'ge', null),
+  ('gh:', 'gh', null),
+  ('gq:', 'gq', null),
+  ('gr:', 'gr', null),
+  ('gt:', 'gt', null),
+  ('hn:', 'hn', null),
+  ('hr:', 'hr', null),
+  ('ht:', 'ht', null),
+  ('hu:', 'hu', null),
+  ('id:', 'id', null),
+  ('ie:', 'ie', null),
+  ('in:', 'in', null),
+  ('iq:', 'iq', null),
+  ('ir:', 'ir', null),
+  ('is:', 'is', null),
+  ('it:', 'it', null),
+  ('jm:', 'jm', null),
+  ('jo:', 'jo', null),
+  ('jp:', 'jp', null),
+  ('ke:', 'ke', null),
+  ('kg:', 'kg', null),
+  ('kh:', 'kh', null),
+  ('ki:', 'ki', null),
+  ('km:', 'km', null),
+  ('kp:', 'kp', null),
+  ('kr:', 'kr', null),
+  ('kw:', 'kw', null),
+  ('kz:', 'kz', null),
+  ('la:', 'la', null),
+  ('lb:', 'lb', null),
+  ('li:', 'li', null),
+  ('lk:', 'lk', null),
+  ('ls:', 'ls', null),
+  ('lt:', 'lt', null),
+  ('lu:', 'lu', null),
+  ('lv:', 'lv', null),
+  ('ly:', 'ly', null),
+  ('ma:', 'ma', null),
+  ('mc:', 'mc', null),
+  ('md:', 'md', null),
+  ('me:', 'me', null),
+  ('mg:', 'mg', null),
+  ('mk:', 'mk', null),
+  ('ml:', 'ml', null),
+  ('mn:', 'mn', null),
+  ('mr:', 'mr', null),
+  ('mt:', 'mt', null),
+  ('mv:', 'mv', null),
+  ('mw:', 'mw', null),
+  ('mx:', 'mx', null),
+  ('my:', 'my', null),
+  ('mz:', 'mz', null),
+  ('na:', 'na', null),
+  ('ng:', 'ng', null),
+  ('ni:', 'ni', null),
+  ('nl:', 'nl', null),
+  ('no:', 'no', null),
+  ('np:', 'np', null),
+  ('nz:', 'nz', null),
+  ('om:', 'om', null),
+  ('pa:', 'pa', null),
+  ('pe:', 'pe', null),
+  ('pg:', 'pg', null),
+  ('ph:', 'ph', null),
+  ('pk:', 'pk', null),
+  ('pl:', 'pl', null),
+  ('pt:', 'pt', null),
+  ('py:', 'py', null),
+  ('qa:', 'qa', null),
+  ('ro:', 'ro', null),
+  ('rs:', 'rs', null),
+  ('ru:', 'ru', null),
+  ('rw:', 'rw', null),
+  ('sa:', 'sa', null),
+  ('sb:', 'sb', null),
+  ('sc:', 'sc', null),
+  ('sd:', 'sd', null),
+  ('se:', 'se', null),
+  ('sg:', 'sg', null),
+  ('si:', 'si', null),
+  ('sk:', 'sk', null),
+  ('sm:', 'sm', null),
+  ('sn:', 'sn', null),
+  ('sr:', 'sr', null),
+  ('st:', 'st', null),
+  ('sv:', 'sv', null),
+  ('sy:', 'sy', null),
+  ('sz:', 'sz', null),
+  ('th:', 'th', null),
+  ('tj:', 'tj', null),
+  ('tl:', 'tl', null),
+  ('tm:', 'tm', null),
+  ('tn:', 'tn', null),
+  ('tr:', 'tr', null),
+  ('tt:', 'tt', null),
+  ('tz:', 'tz', null),
+  ('ua:', 'ua', null),
+  ('ug:', 'ug', null),
+  ('us:', 'us', null),
+  ('uy:', 'uy', null),
+  ('uz:', 'uz', null),
+  ('va:', 'va', null),
+  ('ve:', 've', null),
+  ('vn:', 'vn', null),
+  ('vu:', 'vu', null),
+  ('xk:', 'xk', null),
+  ('ye:', 'ye', null),
+  ('za:', 'za', null),
+  ('zm:', 'zm', null),
+  ('zw:', 'zw', null),
+  ('us:x', 'us', 'x'),
+  ('pt:x', 'pt', 'x'),
+  ('gr:x', 'gr', 'x'),
+  ('au:x', 'au', 'x'),
+  ('nz:x', 'nz', 'x'),
+  ('cl:x', 'cl', 'x'),
+  ('cu:x', 'cu', 'x'),
+  ('cz:x', 'cz', 'x'),
+  ('za:x', 'za', 'x'),
+  ('tr:x', 'tr', 'x'),
+  ('dk:x', 'dk', 'x'),
+  ('se:x', 'se', 'x'),
+  ('no:x', 'no', 'x'),
+  ('fi:x', 'fi', 'x'),
+  ('is:x', 'is', 'x'),
+  ('ph:x', 'ph', 'x'),
+  ('mx:x', 'mx', 'x'),
+  ('br:x', 'br', 'x'),
+  ('de:y', 'de', 'y'),
+  ('co:y', 'co', 'y'),
+  ('ua:y', 'ua', 'y'),
+  ('ee:y', 'ee', 'y'),
+  ('lt:y', 'lt', 'y'),
+  ('ve:y', 've', 'y'),
+  ('ec:y', 'ec', 'y'),
+  ('us:y', 'us', 'y'),
+  ('br:y', 'br', 'y'),
+  ('jp:h200', 'jp', 'h200'),
+  ('ca:h120', 'ca', 'h120'),
+  ('ch:h120', 'ch', 'h120'),
+  ('fr:h180', 'fr', 'h180'),
+  ('it:h180', 'it', 'h180'),
+  ('es:h180', 'es', 'h180'),
+  ('gb:h120', 'gb', 'h120'),
+  ('us:h120', 'us', 'h120'),
+  ('br:h180', 'br', 'h180'),
+  ('de:h120', 'de', 'h120'),
+  ('mx:h180', 'mx', 'h180'),
+  ('ie:h180', 'ie', 'h180'),
+  ('se:h180', 'se', 'h180'),
+  ('no:h120', 'no', 'h120'),
+  ('ar:h180', 'ar', 'h180'),
+  ('gr:h180', 'gr', 'h180'),
+  ('kr:h180', 'kr', 'h180')
+on conflict (id) do nothing;
 -- <<< tv_bank
 
 create or replace function tv_norm(p text) returns text
@@ -1685,9 +1905,15 @@ language sql immutable set search_path = public, extensions as $fn$
     '[·.''’`´-]', ' ', 'g'), '[^a-z0-9 ]', '', 'g'), '\s+', ' ', 'g')), '^(el|la|les|els|l|the) ', '')
 $fn$;
 
+-- Superdiumenges: each one has hand-built special tests, so only the listed Sundays are super (same as SUPER_DAYS in logic.ts).
+create or replace function tv_super_for(p_day date) returns text
+language sql immutable as $fn$
+  select case p_day when date '2026-12-20' then 'banderes+paperera' end
+$fn$;
 create or replace function tv_kind_for(p_day date) returns text
 language sql immutable as $fn$
-  select case when (((p_day - date '2026-01-01') % 2) + 2) % 2 = 0 then 'coneixement' else 'sensorial' end
+  select case when tv_super_for(p_day) is not null then 'super'
+              when (((p_day - date '2026-01-01') % 2) + 2) % 2 = 0 then 'coneixement' else 'sensorial' end
 $fn$;
 create or replace function tv_rounds(p_kind text) returns int
 language sql immutable as $fn$ select case when p_kind = 'coneixement' then 4 else 6 end $fn$;
@@ -1714,7 +1940,27 @@ begin
   if exists(select 1 from tv_days where day = p_day) then return; end if;
   insert into tv_days(day, kind) values (p_day, v_kind);
 
-  if v_kind = 'coneixement' then
+  if v_kind = 'super' then
+    -- 0–9 «Banderes de mentida»: 4–6 fakes + real ones, least recently used, shuffled; 10 «La paperera» (client-side game).
+    -- The two warm-up flags (FR real, ES mirrored) never come up.
+    k := tv_rand(4, 6); i := 0;
+    for b in
+      select * from (
+        (select f.code, f.fx from tv_flags f left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'flag:' || f.id
+          where f.fx is not null and f.id <> 'es:x' order by u.last nulls first, random() limit k)
+        union all
+        (select f.code, f.fx from tv_flags f left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = 'flag:' || f.id
+          where f.fx is null and f.code <> 'fr' order by u.last nulls first, random() limit 10 - k)
+      ) x order by random()
+    loop
+      insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, i,
+        jsonb_build_object('cat', 'banderes', 'input', 'choice', 'q', 'Aquesta bandera existeix?', 'options', jsonb_build_array('Existeix', 'És inventada'),
+          'flag', b.code, 'fx', b.fx, 'limit_s', 8),
+        jsonb_build_object('answer', case when b.fx is null then 0 else 1 end), 'flag:' || b.code || ':' || coalesce(b.fx, ''));
+      i := i + 1;
+    end loop;
+    insert into tv_items(day, idx, data) values (p_day, 10, jsonb_build_object('game', 'paperera', 'params', jsonb_build_object('seed', tv_rand(1, 2147483646))));
+  elsif v_kind = 'coneixement' then
     -- 0 lèxic, 3 cultura general (+ from 2026-12-17: 4 esports, 5 música i cinema): multiple choice, least recently used question
     foreach cat in array case when p_day >= date '2026-12-17' then array['lexic', 'general', 'esports', 'cultura'] else array['lexic', 'general'] end loop
       execute format(
@@ -1857,8 +2103,9 @@ begin
   if found and pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
   if found then
     update tv_plays set answered_at = clock_timestamp(), answer = null, score = 0,
-      correct = case when d.kind = 'coneixement' then false end,
-      ms = coalesce((it.data->>'limit_s')::int * 1000, round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int)
+      correct = case when it.data ? 'input' then false end,
+      ms = case when it.data->>'game' = 'paperera' then 0 else
+        coalesce((it.data->>'limit_s')::int * 1000, round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int) end
       where day = v_day and idx = p_idx and member_id = v_me;
     return jsonb_build_object('idx', p_idx, 'kind', d.kind, 'lost', true);
   end if;
@@ -1885,7 +2132,7 @@ begin
   if pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
   v_ms := round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int;
 
-  if d.kind = 'coneixement' then
+  if it.data ? 'input' then -- a question (Seny, or Superdiumenge flags)
     v_limit := (it.data->>'limit_s')::int * 1000;
     v_timeout := v_ms > v_limit + 2500;
     v_txt := p_answer #>> '{}';
@@ -1903,6 +2150,12 @@ begin
     pr := it.data->'params'; v_game := it.data->>'game';
     if p_answer is null or jsonb_typeof(p_answer) = 'null' then
       v_score := 0; v_exp := 'Sense resposta';
+      if v_game = 'paperera' then v_ms := 0; end if;
+    elsif v_game = 'paperera' then -- answer: one {in, v} per throw (client-side game); 1 point per basket; no time
+      v_score := (select count(*) from jsonb_array_elements(case when jsonb_typeof(p_answer) = 'array' then p_answer else '[]'::jsonb end)
+                  with ordinality x(e, k) where x.k <= 10 and jsonb_typeof(x.e) = 'object' and x.e->>'in' = 'true');
+      v_ms := 0;
+      v_exp := v_score::int || ' de 10 a la paperera';
     elsif v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
@@ -1975,7 +2228,9 @@ language sql stable security definer set search_path = public, extensions as $fn
 $fn$;
 
 -- Past days with their board: per member total score and total time (unanswered questions count the full limit).
-create or replace function tv_history(p_limit int default 400) returns table(day date, kind text, game text, board jsonb)
+drop function if exists tv_history(int);
+-- wild: Superdiumenge only, {member_id: kind} where each winner put the wildcard wedge.
+create or replace function tv_history(p_limit int default 400) returns table(day date, kind text, game text, board jsonb, wild jsonb)
 language sql stable security definer set search_path = public, extensions as $fn$
   select d.day, d.kind, d.game, coalesce((
     select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered))
@@ -1988,12 +2243,25 @@ language sql stable security definer set search_path = public, extensions as $fn
       left join tv_plays p on p.day = d.day and p.idx = i.idx and p.member_id = m.member_id
       where i.day = d.day
       group by m.member_id
-    ) b), '[]'::jsonb)
+    ) b), '[]'::jsonb),
+    case when d.kind = 'super' then (select jsonb_object_agg(w.member_id, w.kind) from tv_wild w where w.day = d.day) end
   from tv_days d where d.day < eq_today_date() and is_member()
   order by d.day desc limit p_limit
 $fn$;
 
-grant execute on function tv_norm(text), tv_kind_for(date), tv_rounds(text), tv_gauss(float8, float8),
+-- Superdiumenge winner puts the wildcard wedge in Seny or Rauxa (once; the app only offers it to the winners).
+create or replace function tv_wild_pick(p_day date, p_kind text) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare v_me uuid := current_member();
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  if p_kind not in ('coneixement', 'sensorial') then raise exception 'tipus_invalid'; end if;
+  if not exists(select 1 from tv_days where day = p_day and kind = 'super') or p_day >= eq_today_date() then raise exception 'dia_invalid'; end if;
+  insert into tv_wild(day, member_id, kind) values (p_day, v_me, p_kind) on conflict (day, member_id) do nothing;
+end $fn$;
+grant execute on function tv_wild_pick(date, text) to authenticated;
+
+grant execute on function tv_norm(text), tv_super_for(date), tv_kind_for(date), tv_rounds(text), tv_gauss(float8, float8),
   tv_finished(date, uuid), tv_expected(jsonb, jsonb), tv_state(), tv_start(int), tv_answer(int, jsonb),
   tv_results(date), tv_items_reveal(date), tv_history(int) to authenticated;
 revoke execute on function tv_rand(int, int) from public, anon, authenticated;
@@ -2010,7 +2278,7 @@ language sql stable security definer set search_path = public, extensions as $fn
   from tv_plays p
   join tv_days d on d.day = p.day
   join tv_items i on i.day = p.day and i.idx = p.idx
-  where p.day < eq_today_date() and p.answered_at is not null and is_member()
+  where p.day < eq_today_date() and p.answered_at is not null and is_member() and d.kind <> 'super'
   group by p.member_id, d.kind, coalesce(i.data->>'cat', i.data->>'game')
 $fn$;
 grant execute on function tv_stats() to authenticated;
@@ -2023,7 +2291,7 @@ language sql stable security definer set search_path = public, extensions as $fn
   from tv_plays p
   join tv_days d on d.day = p.day
   join tv_items i on i.day = p.day and i.idx = p.idx
-  where p.day < eq_today_date() and p.answered_at is not null and is_member()
+  where p.day < eq_today_date() and p.answered_at is not null and is_member() and d.kind <> 'super'
   order by p.day, p.idx
 $fn$;
 grant execute on function tv_rounds() to authenticated;

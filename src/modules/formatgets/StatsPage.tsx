@@ -41,6 +41,7 @@ const ERR: Record<TvGame, { label: string; title: string; fmt: (v: number) => st
   split: { label: 'Error', title: 'Error mitjà (punts de %)', fmt: (v) => '±' + f1(v) + '%' },
   track: { label: 'Error', title: "Error mitjà (d'un camp de 800)", fmt: (v) => '±' + Math.round(v) },
   esquiva: { label: 'Temps', title: 'Temps mitjà aguantat', fmt: (v) => f1(v) + 's' },
+  paperera: { label: 'Fallades', title: 'Tirs fallats', fmt: (v) => f1(v) },
 };
 
 function provaColumns(kind: TvKind, cat: string): Col<ProvaStat>[] {

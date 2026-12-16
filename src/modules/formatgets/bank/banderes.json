@@ -1,0 +1,354 @@
+{
+"real": [
+"ad",
+"ae",
+"af",
+"al",
+"am",
+"ao",
+"ar",
+"at",
+"au",
+"az",
+"ba",
+"bb",
+"bd",
+"be",
+"bg",
+"bi",
+"bn",
+"bo",
+"br",
+"bt",
+"bw",
+"by",
+"bz",
+"ca",
+"cd",
+"cg",
+"ch",
+"cl",
+"cm",
+"cn",
+"co",
+"cr",
+"cu",
+"cv",
+"cy",
+"cz",
+"de",
+"dj",
+"dk",
+"do",
+"dz",
+"ec",
+"ee",
+"eg",
+"er",
+"es",
+"et",
+"fi",
+"fj",
+"fr",
+"ga",
+"gb",
+"ge",
+"gh",
+"gq",
+"gr",
+"gt",
+"hn",
+"hr",
+"ht",
+"hu",
+"id",
+"ie",
+"in",
+"iq",
+"ir",
+"is",
+"it",
+"jm",
+"jo",
+"jp",
+"ke",
+"kg",
+"kh",
+"ki",
+"km",
+"kp",
+"kr",
+"kw",
+"kz",
+"la",
+"lb",
+"li",
+"lk",
+"ls",
+"lt",
+"lu",
+"lv",
+"ly",
+"ma",
+"mc",
+"md",
+"me",
+"mg",
+"mk",
+"ml",
+"mn",
+"mr",
+"mt",
+"mv",
+"mw",
+"mx",
+"my",
+"mz",
+"na",
+"ng",
+"ni",
+"nl",
+"no",
+"np",
+"nz",
+"om",
+"pa",
+"pe",
+"pg",
+"ph",
+"pk",
+"pl",
+"pt",
+"py",
+"qa",
+"ro",
+"rs",
+"ru",
+"rw",
+"sa",
+"sb",
+"sc",
+"sd",
+"se",
+"sg",
+"si",
+"sk",
+"sm",
+"sn",
+"sr",
+"st",
+"sv",
+"sy",
+"sz",
+"th",
+"tj",
+"tl",
+"tm",
+"tn",
+"tr",
+"tt",
+"tz",
+"ua",
+"ug",
+"us",
+"uy",
+"uz",
+"va",
+"ve",
+"vn",
+"vu",
+"xk",
+"ye",
+"za",
+"zm",
+"zw"
+],
+"fake": [
+{
+"code": "us",
+"fx": "x"
+},
+{
+"code": "pt",
+"fx": "x"
+},
+{
+"code": "gr",
+"fx": "x"
+},
+{
+"code": "au",
+"fx": "x"
+},
+{
+"code": "nz",
+"fx": "x"
+},
+{
+"code": "cl",
+"fx": "x"
+},
+{
+"code": "cu",
+"fx": "x"
+},
+{
+"code": "cz",
+"fx": "x"
+},
+{
+"code": "za",
+"fx": "x"
+},
+{
+"code": "tr",
+"fx": "x"
+},
+{
+"code": "dk",
+"fx": "x"
+},
+{
+"code": "se",
+"fx": "x"
+},
+{
+"code": "no",
+"fx": "x"
+},
+{
+"code": "fi",
+"fx": "x"
+},
+{
+"code": "is",
+"fx": "x"
+},
+{
+"code": "ph",
+"fx": "x"
+},
+{
+"code": "mx",
+"fx": "x"
+},
+{
+"code": "br",
+"fx": "x"
+},
+{
+"code": "de",
+"fx": "y"
+},
+{
+"code": "co",
+"fx": "y"
+},
+{
+"code": "ua",
+"fx": "y"
+},
+{
+"code": "ee",
+"fx": "y"
+},
+{
+"code": "lt",
+"fx": "y"
+},
+{
+"code": "ve",
+"fx": "y"
+},
+{
+"code": "ec",
+"fx": "y"
+},
+{
+"code": "us",
+"fx": "y"
+},
+{
+"code": "br",
+"fx": "y"
+},
+{
+"code": "jp",
+"fx": "h200"
+},
+{
+"code": "ca",
+"fx": "h120"
+},
+{
+"code": "ch",
+"fx": "h120"
+},
+{
+"code": "fr",
+"fx": "h180"
+},
+{
+"code": "it",
+"fx": "h180"
+},
+{
+"code": "es",
+"fx": "h180"
+},
+{
+"code": "gb",
+"fx": "h120"
+},
+{
+"code": "us",
+"fx": "h120"
+},
+{
+"code": "br",
+"fx": "h180"
+},
+{
+"code": "de",
+"fx": "h120"
+},
+{
+"code": "mx",
+"fx": "h180"
+},
+{
+"code": "ie",
+"fx": "h180"
+},
+{
+"code": "se",
+"fx": "h180"
+},
+{
+"code": "no",
+"fx": "h120"
+},
+{
+"code": "ar",
+"fx": "h180"
+},
+{
+"code": "gr",
+"fx": "h180"
+},
+{
+"code": "kr",
+"fx": "h180"
+}
+],
+"warmup": [
+{
+"code": "fr",
+"fx": null
+},
+{
+"code": "es",
+"fx": "x"
+}
+]
+}

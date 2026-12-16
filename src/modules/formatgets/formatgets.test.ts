@@ -195,3 +195,48 @@ describe('genOvelles / Seny 6', () => {
   });
 });
 
+import { paperThrow, paperLevels, paperBaskets, genFlags, superFor, rankBoard, FLAG_ROUNDS } from './logic';
+import banderes from './bank/banderes.json';
+describe('Superdiumenge', () => {
+  const row = (member_id: string, score: number, ms = 0) => ({ member_id, score, ms, answered: 11 });
+  it('only listed Sundays are super', () => {
+    expect(dayKind('2026-12-20')).toBe('super');
+    expect(dayKind('2026-12-27')).not.toBe('super');
+    expect(superFor('2026-12-20')?.seny).toBe('geo');
+  });
+  it('ranks by score then time, no guaranteed cheese, wildcard goes where chosen', () => {
+    const b = [row('a', 12, 60000), row('b', 12, 50000), row('c', 20, 99000)];
+    expect(rankBoard('super', b).map((r) => r.member_id)).toEqual(['c', 'b', 'a']);
+    expect(winners('super', [row('a', 12, 60000), row('b', 12, 50000)], '2026-12-20')).toEqual(['b']);
+    const days: DayRow[] = [
+      { day: '2026-12-20', kind: 'super' as const, game: null, board: [row('a', 15, 1), row('b', 9, 1)], wild: { a: 'sensorial' } },
+      { day: '2026-12-27', kind: 'super' as const, game: null, board: [row('b', 15, 1)], wild: {} },
+    ];
+    const st = seasons(days);
+    expect(st.cheeses.a).toEqual({ coneixement: 0, sensorial: 1 });
+    expect(st.cheeses.b).toEqual({ coneixement: 0, sensorial: 0 }); // not chosen yet
+    expect(st.wins.b).toBe(1);
+  });
+  it('flags: 10, 4–6 fakes, answer = fake', () => {
+    const r = rng(3);
+    for (let k = 0; k < 200; k++) {
+      const f = genFlags(r, banderes.real, banderes.fake as any);
+      expect(f).toHaveLength(FLAG_ROUNDS);
+      const fakes = f.filter((x) => (x.item as any).fx).length;
+      expect(fakes).toBeGreaterThanOrEqual(4); expect(fakes).toBeLessThanOrEqual(6);
+      for (const x of f) expect((x.secret as any).answer).toBe((x.item as any).fx ? 1 : 0);
+    }
+  });
+  it('paper bin: every level can be scored, too strong goes long', () => {
+    for (const l of paperLevels({ seed: 11 })) {
+      let hit = false;
+      for (let a = -1; a <= 1 && !hit; a += 0.01) for (let len = 0; len <= 1 && !hit; len += 0.005) hit = paperThrow(l, len, a).inBin;
+      expect(hit).toBe(true);
+    }
+    const l = { D: 4, wind: 0 };
+    expect(paperThrow(l, 1, 0).verdict).toBe('long');
+    expect(paperThrow(l, 0.05, 0).verdict).toBe('short');
+    expect(paperBaskets([{ in: true }, { in: false }, { in: true }, 'x'])).toBe(2);
+  });
+});
+

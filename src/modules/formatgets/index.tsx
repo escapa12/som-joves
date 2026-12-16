@@ -7,9 +7,10 @@ import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } fr
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
   CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme, dayRounds,
+  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, superFor, flagStyle,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
-import { Game } from './games';
+import { Game, Paperera } from './games';
 import { Quiz } from './Quiz';
 import { Stats } from './StatsPage';
 import { Flag } from './Flag';
@@ -61,7 +62,9 @@ function useHistory(): TvDay[] | null {
   return days;
 }
 
-const kindOf = (items: TvReveal[]): TvKind => ('game' in (items[0]?.data ?? {}) ? 'sensorial' : 'coneixement');
+const isQ = (data: unknown) => !!data && typeof data === 'object' && 'input' in (data as object);
+const kindOf = (items: TvReveal[]): TvKind =>
+  items.some((i) => isQ(i.data)) && items.some((i) => !isQ(i.data)) ? 'super' : isQ(items[0]?.data) ? 'coneixement' : 'sensorial';
 
 /** Board (per member totals) from the raw plays. Unanswered questions count their full time limit. */
 function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
@@ -79,7 +82,7 @@ function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
 }
 
 const fmtScore = (kind: TvKind, r: BoardRow, rounds: number) =>
-  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : `${Math.round(r.score)}/${rounds * 100}`;
+  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : kind === 'super' ? `${r.score}/${SUPER_MAX} · ${fmtMs(r.ms)}` : `${Math.round(r.score)}/${rounds * 100}`;
 
 // ───────────────────────── Cheese ─────────────────────────
 export function Cheese({ n, kind, size = 64 }: { n: number; kind: TvKind; size?: number }) {
@@ -126,6 +129,8 @@ function Main() {
     <div class="page">
       <Header title="Seny i Rauxa" back="" right={<HelpButton />} />
       {days && st && <DailyPopup days={days} today={st.day} meId={meId} />}
+      {st?.kind === 'super' && <SuperSpin day={st.day} />}
+      {days && season && meId && <WildCard days={days} season={season} meId={meId} />}
       <TodayCard st={st} />
       {api.demo && <DemoTools />}
 
@@ -242,10 +247,11 @@ function HelpButton() {
       <Sheet open={open} onClose={() => setOpen(false)} title="Com funciona">
         <ul class="small tv-rules">
           <li>Cada dia hi ha un repte, el mateix per a tothom. Els dies s'alternen: {KIND_INFO.coneixement.emoji} <b>Seny</b> (coneixement) i {KIND_INFO.sensorial.emoji} <b>Rauxa</b> (sentits i reflexos).</li>
-          <li><b>Seny</b>: {KNOW_CATS.length} preguntes ({Object.values(CAT_INFO).map((c) => c.name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
+          <li><b>Seny</b>: {KNOW_CATS.length} preguntes ({KNOW_CATS.map((c) => CAT_INFO[c].name.toLowerCase()).join(', ')}). Poc temps per respondre: res de buscar a internet. Guanya qui en encerti més; si hi ha empat, qui hagi trigat menys en total.</li>
           <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li><b>Formatget assegurat</b>: a Seny, si les encertes totes; a Rauxa, si fas {SURE_RAUXA} punts o més. Tothom qui ho aconsegueixi s'endú el tros, a més del guanyador del dia.</li>
+          <li>{KIND_INFO.super.emoji} <b>Superdiumenge</b>: alguns diumenges, el repte són dues proves especials, una de Seny i una de Rauxa. Qui guanyi s'endú un <b>formatget comodí</b> i tria si el vol a Seny o a Rauxa.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Màxim 10 segons per pregunta. Si no la saps, «No ho sé» (compta com a fallada amb el temps sencer).</li>
           <li>Si surts a mitja pregunta o prova (enrere, una altra pantalla, tancar l'app), la perds: 0 punts. Les respostes dels altres les veus quan acabes.</li>
@@ -267,11 +273,11 @@ function TodayCard({ st }: { st: TvState | null }) {
         <span class="emoji">{info.emoji}</span>
         <div class="grow">
           <span class="small muted">Repte d'avui · {info.name}</span>
-          <h2>{st.kind === 'coneixement' ? `${st.rounds} preguntes contra rellotge` : `${st.rounds} proves: ${GAMES.map((g) => GAME_INFO[g].emoji).join(' ')}`}</h2>
+          <h2>{st.kind === 'coneixement' ? `${st.rounds} preguntes contra rellotge` : st.kind === 'super' ? `${CAT_INFO.banderes.emoji} ${CAT_INFO.banderes.name} + ${GAME_INFO.paperera.emoji} ${GAME_INFO.paperera.name}` : `${st.rounds} proves: ${GAMES.map((g) => GAME_INFO[g].emoji).join(' ')}`}</h2>
         </div>
       </div>
       {st.finished ? (
-        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
+        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : st.kind === 'super' ? `${score}/${SUPER_MAX} punts` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
       ) : (
         <span class="btn primary block">{done > 0 || st.mine.length > 0 ? `Continuar (${done}/${st.rounds})` : 'Jugar'}</span>
       )}
@@ -291,6 +297,7 @@ function DemoTools() {
       <div class="row wrap small-gap" style={{ marginTop: '.6rem' }}>
         <button class="btn small" onClick={() => set('coneixement')}>{KIND_INFO.coneixement.emoji} {KIND_INFO.coneixement.name}</button>
         <button class="btn small" onClick={() => set('sensorial')}>{KIND_INFO.sensorial.emoji} {KIND_INFO.sensorial.name}</button>
+        <button class="btn small" onClick={async () => { try { localStorage.removeItem(SPIN_KEY); } catch { /* */ } await set('super'); }}>{KIND_INFO.super.emoji} {KIND_INFO.super.name}</button>
       </div>
     </details>
   );
@@ -300,13 +307,10 @@ function DemoTools() {
 // Shown once a day per device (the first time you open Seny i Rauxa). «Novetats» shows until seen once.
 const POPUP_KEY = 'somjoves-tv-popup';
 const NEWS_KEY = 'somjoves-tv-novetats';
-const NEWS_ID = '2026-12-15';
+const NEWS_ID = '2026-12-17';
 const NEWS: [string, string][] = [
-  ['🧀', 'Formatget assegurat: si a Seny les encertes totes, o a Rauxa fas 500 punts o més, el tros és teu encara que no guanyis el dia. Si ningú hi arriba, tot segueix igual: un sol guanyador.'],
   ['⚽', 'Seny passa a 6 preguntes a partir de dijous 17: s’hi afegeixen Esports i Cultura (música, cinema i literatura). Per al formatget assegurat cal encertar-les totes 6.'],
-  ['🍆', 'Comptapolles: ara també hi pot haver pits i conys, de vegades barrejats. Abans de començar et diem què has de comptar, i només compten aquests.'],
-  ['🥁', 'Tempo arreglat: el primer toc es mesurava contra un cop que sonava abans del que senties (el retard del so del mòbil). Ara es compta des del cop que sents de veritat.'],
-  ['🌑', 'Superdiumenge. No preguntis. Encara no. Però guarda forces per als diumenges… alguna cosa s’està coent.'],
+  ['🌑', 'Diumenge 20: primer Superdiumenge. Proves que no has vist mai i un formatget comodí en joc. La ruleta decidirà… o això sembla.'],
 ];
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
@@ -340,7 +344,9 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
                 );
               })}
             </div>
-            {champs.includes(meId ?? '') && <p class="center-text" style={{ margin: 0 }}>🎉 Ets el campió! T'has endut un tros de formatge.</p>}
+            {champs.includes(meId ?? '') && (last.kind === 'super'
+              ? <WildPick day={last.day} picked={last.wild?.[meId!] ?? null} />
+              : <p class="center-text" style={{ margin: 0 }}>🎉 Ets el campió! T'has endut un tros de formatge.</p>)}
             <div class="stack tight tv-mini">
               {board.slice(0, 6).map((r, i) => (
                 <div class={'row small-gap' + (r.member_id === meId ? ' me' : '')}>
@@ -365,8 +371,142 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
   );
 }
 
+// ───────────────────────── Superdiumenge ─────────────────────────
+const SPIN_KEY = 'somjoves-tv-spin';
+/** Sunday roulette: both reels spin and "land" on the categories this Superdiumenge is a special version of (fixed). */
+function SuperSpin({ day }: { day: string }) {
+  const def = superFor(day) ?? { seny: 'geo', rauxa: 'track', senyTest: 'banderes', rauxaTest: 'paperera' } as const;
+  const [open, setOpen] = useState(() => lsGet(SPIN_KEY) !== day);
+  const [go, setGo] = useState(false);
+  const [landed, setLanded] = useState(0);
+  useEffect(() => { if (open) { const t = setTimeout(() => setGo(true), 350); return () => clearTimeout(t); } }, [open]);
+  if (!open) return null;
+  const close = () => { lsSet(SPIN_KEY, day); setOpen(false); };
+  const reel = (items: { e: string; n: string; id: string }[], target: string, secs: number) => {
+    const reps = 9, strip = Array.from({ length: reps }, () => items).flat();
+    const stop = (reps - 2) * items.length + items.findIndex((x) => x.id === target);
+    return (
+      <div class={'tv-reel' + (landed >= (secs > 4 ? 2 : 1) ? ' landed' : '')}>
+        <div class="tv-reel-strip" onTransitionEnd={() => setLanded((n) => n + 1)}
+          style={{ transform: `translateY(-${go ? stop * 4.2 : 0}rem)`, transition: go ? `transform ${secs}s cubic-bezier(.1,.75,.15,1)` : 'none' }}>
+          {strip.map((x) => <div class="tv-reel-item"><span class="e">{x.e}</span><span class="n">{x.n}</span></div>)}
+        </div>
+      </div>
+    );
+  };
+  const done = landed >= 2;
+  return (
+    <Sheet open onClose={close} title={`${KIND_INFO.super.emoji} Superdiumenge!`}>
+      <div class="stack">
+        <p class="center-text small" style={{ margin: 0 }}>Avui no és un dia normal. La ruleta tria les proves…</p>
+        <div class="tv-spin">
+          <div class="tv-reel-box stack tight"><b class="small">{KIND_INFO.coneixement.emoji} Seny</b>{reel(KNOW_CATS.map((c) => ({ id: c, e: CAT_INFO[c].emoji, n: CAT_INFO[c].name })), def.seny, 3.6)}</div>
+          <div class="tv-reel-box stack tight"><b class="small">{KIND_INFO.sensorial.emoji} Rauxa</b>{reel(GAMES.map((g) => ({ id: g, e: GAME_INFO[g].emoji, n: g === 'track' ? 'Bàsquet' : GAME_INFO[g].name })), def.rauxa, 4.6)}</div>
+        </div>
+        {done && (
+          <div class="card stack tight tv-super-test">
+            <div class="small">{CAT_INFO[def.seny].emoji} <b>{CAT_INFO[def.seny].name}</b>, versió especial: <b>{CAT_INFO.banderes.emoji} {CAT_INFO.banderes.name}</b>. {FLAG_ROUNDS} banderes: existeix o és inventada?</div>
+            <div class="small">{GAME_INFO.track.emoji} <b>Bàsquet</b>, versió especial: <b>{GAME_INFO.paperera.emoji} {GAME_INFO.paperera.name}</b>. Encistella el paper amb el ventilador en contra. Pots entrenar tant com vulguis, però de veritat només hi ha un intent.</div>
+            <div class="small">🧀 <b>Premi: formatget comodí.</b> El guanyador tria si el vol a Seny o a Rauxa.</div>
+          </div>
+        )}
+        <button class="btn primary block" disabled={!done} onClick={close}>{done ? 'Som-hi!' : '…'}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Superdiumenge winner: choose where the wildcard wedge goes (once). */
+function WildPick({ day, picked }: { day: string; picked: 'coneixement' | 'sensorial' | null }) {
+  const [p, setP] = useState(picked);
+  const [busy, setBusy] = useState(false);
+  if (p) return <p class="center-text small" style={{ margin: 0 }}>🧀 Formatget comodí posat a {KIND_INFO[p].emoji} <b>{KIND_INFO[p].name}</b>.</p>;
+  const choose = async (k: 'coneixement' | 'sensorial') => {
+    setBusy(true);
+    try { await api.tvWildPick(day, k); setP(k); toast(`Comodí a ${KIND_INFO[k].name} 🧀`); loadHistory(); } catch (e) { toast(humanError(e), 'err'); }
+    setBusy(false);
+  };
+  return (
+    <div class="stack tight center-text">
+      <b>🎉 Has guanyat el formatget comodí! On el vols?</b>
+      <div class="row small-gap" style={{ justifyContent: 'center' }}>
+        {(['coneixement', 'sensorial'] as const).map((k) => <button class="btn" disabled={busy} onClick={() => choose(k)}>{KIND_INFO[k].emoji} {KIND_INFO[k].name}</button>)}
+      </div>
+    </div>
+  );
+}
+/** Main page: a wildcard wedge still waiting for its category. */
+function WildCard({ days, season, meId }: { days: TvDay[]; season: ReturnType<typeof seasons>; meId: string }) {
+  const pending = days.filter((d) => d.kind === 'super' && (season.dayWinners[d.day] ?? []).includes(meId) && !d.wild?.[meId]);
+  if (!pending.length) return null;
+  return (
+    <>{pending.map((d) => (
+      <div class="card stack tight tv-super-test">
+        <span class="small muted">{KIND_INFO.super.emoji} Superdiumenge del {fmtDate(d.day)}</span>
+        <WildPick day={d.day} picked={null} />
+      </div>
+    ))}</>
+  );
+}
+
+/** Flags warm-up (2 examples, not scored) shown before the first flag. */
+const WARMUP: { code: string; fx: string | null; why: string }[] = [
+  { code: 'fr', fx: null, why: 'És la de França, tal qual.' },
+  { code: 'es', fx: 'x', why: 'És la d\'Espanya girada com en un mirall: l\'escut hauria d\'estar a l\'esquerra.' },
+];
+function FlagsIntro() {
+  const [step, setStep] = useState(0);
+  const [ans, setAns] = useState<number | null>(null);
+  const ex = WARMUP[step];
+  return (
+    <div class="stack" style={{ textAlign: 'left' }}>
+      <span class="big center-text">{CAT_INFO.banderes.emoji}</span>
+      <h2 class="center-text">{CAT_INFO.banderes.name}</h2>
+      <p style={{ margin: 0 }}>Sortiran {FLAG_ROUNDS} banderes. Algunes són de països de veritat i d'altres són inventades: girades, amb els colors canviats… Tens 8 segons per decidir si existeix. Guanya qui n'encerti més (i, si hi ha empat, qui trigui menys); després ve la paperera, que també compta.</p>
+      {step < WARMUP.length ? (
+        <div class="card stack tight tv-super-test">
+          <span class="small muted">Escalfament {step + 1} de {WARMUP.length} (no compta)</span>
+          <Flag iso={ex.code} fx={ex.fx} />
+          <div class="row small-gap">
+            {FLAG_OPTIONS.map((o, i) => {
+              const right = (ex.fx ? 1 : 0) === i;
+              return <button type="button" class={'option grow' + (ans !== null ? (right ? ' right' : ans === i ? ' wrong' : '') : '')} disabled={ans !== null} onClick={() => setAns(i)}>{o}</button>;
+            })}
+          </div>
+          {ans !== null && <>
+            <span class="small">{(ex.fx ? 1 : 0) === ans ? '✅ Correcte! ' : '❌ No! '}{ex.why}</span>
+            <button type="button" class="btn small" onClick={() => { setStep(step + 1); setAns(null); }}>{step + 1 < WARMUP.length ? 'Següent exemple ›' : 'Entesos'}</button>
+          </>}
+        </div>
+      ) : <p class="small muted center-text" style={{ margin: 0 }}>Ara va de veritat.</p>}
+    </div>
+  );
+}
+/** Paper bin: rules + unlimited practice before the one real attempt. */
+function PaperIntro() {
+  const seed = useMemo(() => (Math.random() * 2 ** 31) | 0, []);
+  return (
+    <div class="stack" style={{ textAlign: 'left' }}>
+      <span class="big center-text">{GAME_INFO.paperera.emoji}</span>
+      <h2 class="center-text">{GAME_INFO.paperera.name}</h2>
+      <p style={{ margin: 0 }}>{GAME_INFO.paperera.how}</p>
+      <p class="small muted" style={{ margin: 0 }}>Entrena tant com vulguis (tria el nivell amb les fletxes). Quan comencis de veritat, cada tir només té un intent.</p>
+      <Paperera params={{ seed }} train onSubmit={() => {}} result={null} busy={false} resumed={false} />
+    </div>
+  );
+}
+
 // ───────────────────────── Play ─────────────────────────
-function ResultCard({ kind, r, onNext, last, skipped }: { kind: TvKind; r: TvAnswer; onNext: () => void; last: boolean; skipped?: boolean }) {
+function ResultCard({ kind, r, onNext, last, skipped, paper }: { kind: TvKind; r: TvAnswer; onNext: () => void; last: boolean; skipped?: boolean; paper?: boolean }) {
+  if (paper) return (
+    <div class={'card stack tv-result ' + (r.score >= 7 ? 'good' : r.score >= 4 ? 'meh' : 'bad')}>
+      <div class="row small-gap">
+        <span class="tv-score">{r.score}<small>/{PAPER_THROWS}</small></span>
+        <div class="grow"><b>{r.score >= 9 ? 'Màquina! 🗑️' : r.score >= 7 ? 'Molt bé!' : r.score >= 4 ? 'No està malament' : 'Uf…'}</b><div class="small">{r.expected}</div></div>
+      </div>
+      <button class="btn primary block" onClick={onNext}>{last ? 'Veure resultats' : 'Següent ›'}</button>
+    </div>
+  );
   return (
     <div class={'card stack tv-result ' + (kind === 'coneixement' ? (r.correct ? 'good' : 'bad') : r.score >= 80 ? 'good' : r.score >= 40 ? 'meh' : 'bad')}>
       {kind === 'coneixement' ? (
@@ -412,7 +552,7 @@ function Play() {
     setBusy(true);
     try {
       const it = await api.tvStart(idx);
-      if (it.lost) { toast(`${st.kind === 'coneixement' ? 'Pregunta perduda' : 'Prova perduda'} per sortir a mitges 💀`, 'err'); await loadState(); }
+      if (it.lost) { toast(`${noun[0].toUpperCase() + noun.slice(1)} perduda per sortir a mitges 💀`, 'err'); await loadState(); }
       else { setCur(it); setRes(null); }
     } catch (e) { toast(humanError(e), 'err'); await loadState(); }
     setBusy(false);
@@ -430,7 +570,9 @@ function Play() {
     if (last) { loadHistory(); go('formatgets/d/' + st.day); }
   };
 
-  const nextGame = st.kind === 'sensorial' ? GAMES[idx] : null; // Rauxa rounds always follow GAMES order
+  const nextGame = st.kind === 'sensorial' ? GAMES[idx] : st.kind === 'super' && idx >= FLAG_ROUNDS ? 'paperera' : null; // Rauxa rounds always follow GAMES order
+  const curQ = cur ? isQ(cur.data) : false;
+  const noun = st.kind === 'super' ? (idx >= FLAG_ROUNDS ? 'prova' : 'bandera') : st.kind === 'coneixement' ? 'pregunta' : 'prova';
   return (
     <div class="page">
       <Header title={`${info.emoji} ${info.name}`} back="formatgets" right={<HelpButton />} />
@@ -444,33 +586,33 @@ function Play() {
 
       {!cur && !st.finished && (
         <div class="card stack center-text tv-intro">
-          <span class="small muted">{st.kind === 'coneixement' ? 'Pregunta' : 'Prova'} {idx + 1} de {st.rounds}</span>
-          {nextGame ? (
+          <span class="small muted">{st.kind === 'super' ? (idx < FLAG_ROUNDS ? `${KIND_INFO.super.emoji} Bandera ${idx + 1} de ${FLAG_ROUNDS}` : `${KIND_INFO.super.emoji} Prova final`) : `${st.kind === 'coneixement' ? 'Pregunta' : 'Prova'} ${idx + 1} de ${st.rounds}`}</span>
+          {st.kind === 'super' && idx === 0 && !started ? <FlagsIntro /> : nextGame === 'paperera' && !started ? <PaperIntro /> : nextGame ? (
             <>
               <span class="big">{GAME_INFO[nextGame].emoji}</span>
               <h2>{GAME_INFO[nextGame].name}</h2>
               <p style={{ margin: 0 }}>{GAME_INFO[nextGame].how}</p>
-              <p class="small muted" style={{ margin: 0 }}>Nota sobre 100 (com més a prop, més nota). El total del dia és sobre {st.rounds * 100}.</p>
+              <p class="small muted" style={{ margin: 0 }}>{nextGame === 'paperera' ? `1 punt per cistella.` : `Nota sobre 100 (com més a prop, més nota). El total del dia és sobre ${st.rounds * 100}.`}</p>
             </>
           ) : (
             <>
-              <span class="big">⏱️</span>
-              <p style={{ margin: 0 }}>Quan toquis el botó sortirà la pregunta i començarà el compte enrere. Respon ràpid: si hi ha empat d'encerts, guanya qui trigui menys.</p>
+              <span class="big">{st.kind === 'super' ? CAT_INFO.banderes.emoji : '⏱️'}</span>
+              <p style={{ margin: 0 }}>{st.kind === 'super' ? 'Existeix o és inventada? 8 segons per bandera. Si hi ha empat, guanya qui trigui menys.' : 'Quan toquis el botó sortirà la pregunta i començarà el compte enrere. Respon ràpid: si hi ha empat d\'encerts, guanya qui trigui menys.'}</p>
             </>
           )}
-          {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {st.kind === 'coneixement' ? 'pregunta' : 'prova'}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
-          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : 'Comença'}</button>
+          {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {noun}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
+          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : nextGame === 'paperera' ? 'Comença de veritat (un sol intent)' : 'Comença'}</button>
         </div>
       )}
 
-      {cur && (cur.kind === 'coneixement' ? (
+      {cur && (curQ ? (
         <Quiz key={cur.idx} item={cur.data as KnowItem} elapsedMs={cur.elapsed_ms} onSubmit={submit} busy={busy}
           result={res ? { answer: res.answer, correct: res.r.correct, expected: res.r.expected } : null} />
       ) : (
         <Game key={cur.idx} game={(cur.data as any).game} params={(cur.data as any).params} resumed={cur.resumed}
           onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
       ))}
-      {cur && res && <ResultCard kind={cur.kind} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
+      {cur && res && <ResultCard kind={curQ ? 'coneixement' : 'sensorial'} paper={(cur.data as any)?.game === 'paperera'} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
     </div>
   );
 }
@@ -527,30 +669,30 @@ function Day({ day }: { day: string }) {
       </section>
 
       <section class="stack">
-        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : 'Proves'}</h3>
+        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : kind === 'super' ? 'Banderes i paperera' : 'Proves'}</h3>
         {items.map((it) => {
-          const d = it.data as any;
+          const d = it.data as any, q = isQ(d), k: TvKind = q ? 'coneixement' : 'sensorial';
           return (
             <div class="card stack tight">
-              {kind === 'coneixement' ? (
+              {q ? (
                 <>
                   <span class="tag" style={{ alignSelf: 'flex-start' }}>{CAT_INFO[d.cat as keyof typeof CAT_INFO].emoji} {CAT_INFO[d.cat as keyof typeof CAT_INFO].name}</span>
                   <b>{d.q}</b>
-                  {d.flag && <Flag iso={d.flag} small />}
+                  {d.flag && <Flag iso={d.flag} fx={d.fx} small />}
                   <span class="small">Resposta: <b class="tv-ok">{it.expected}</b></span>
                 </>
               ) : <b class="small">{GAME_INFO[d.game as TvGame].emoji} {GAME_INFO[d.game as TvGame].name}{roundLabel(d.game, d.params)}</b>}
               <div class="stack tight tv-answers">
-                {roundOrder(ids, (m) => playOf(m, it.idx), kind).map((m) => {
+                {roundOrder(ids, (m) => playOf(m, it.idx), k).map((m) => {
                   const p = playOf(m, it.idx);
-                  const ans = !p?.answered ? '—' : kind === 'coneixement'
+                  const ans = !p?.answered ? '—' : q
                     ? (d.input === 'choice' ? (p.answer === null ? '⏰' : d.options[Number(p.answer)] ?? '?') : String(p.answer ?? '⏰'))
-                    : `${Math.round(p.score ?? 0)}/100`;
+                    : d.game === 'paperera' ? `${p.score ?? 0}/${PAPER_THROWS}` : `${Math.round(p.score ?? 0)}/100`;
                   return (
                     <div class="row small-gap">
                       <Avatar m={memberById(m)} size={22} />
-                      <span class="grow small">{kind === 'coneixement' ? <>{p?.correct ? '✅' : '❌'} {ans}</> : <>{memberById(m)?.nickname}{p?.answered && exactLabel(d.game, d.params, p.answer) && <span class="muted"> · {exactLabel(d.game, d.params, p.answer)}</span>}</>}</span>
-                      <span class="small muted">{kind === 'coneixement' ? (p?.ms != null ? fmtMs(p.ms) : '') : <b class="tv-pts">{ans}</b>}</span>
+                      <span class="grow small">{q ? <>{p?.correct ? '✅' : '❌'} {ans}</> : <>{memberById(m)?.nickname}{p?.answered && exactLabel(d.game, d.params, p.answer) && <span class="muted"> · {exactLabel(d.game, d.params, p.answer)}</span>}</>}</span>
+                      <span class="small muted">{q ? (p?.ms != null ? fmtMs(p.ms) : '') : <b class="tv-pts">{ans}</b>}</span>
                     </div>
                   );
                 })}
@@ -566,6 +708,7 @@ function Day({ day }: { day: string }) {
 function roundLabel(game: TvGame, p: any): string {
   if (game === 'ovelles') return ` · ${p.n} ${OV_NOUN[ovTheme(p)].many}` + (p.others ? ` (també hi havia ${Object.entries(p.others).map(([t, v]) => `${v} ${OV_NOUN[t as keyof typeof OV_NOUN].many}`).join(' i ')})` : '');
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
+  if (game === 'paperera') return ' · 10 tirs amb vent';
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;
   if (game === 'track') return ` · error on cau la pilota (camp de 800)${p.x0 + p.vx * p.T > 800 ? ' · rebota a la paret' : ''}`;

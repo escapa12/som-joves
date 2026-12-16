@@ -94,6 +94,8 @@ export interface Api {
   tvItems(day: string): Promise<TvReveal[]>;
   /** Past days (not today) with their board, newest first. */
   tvHistory(limit: number): Promise<TvDay[]>;
+  /** Superdiumenge winner: put the wildcard wedge in Seny or Rauxa (once). */
+  tvWildPick(day: string, kind: 'coneixement' | 'sensorial'): Promise<void>;
   /** Per member × category/game totals over closed days (stats page). */
   tvStats(): Promise<TvStatRow[]>;
   /** Every answered round of closed days, for the detailed per-prova stats. */

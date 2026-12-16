@@ -45,7 +45,7 @@ export function Quiz({ item, elapsedMs, onSubmit, result, busy }: {
       <div class="row small-gap"><span class="tag">{info.emoji} {info.name}</span><span class="grow" /><b class={'tv-secs' + (left < 5000 && !result ? ' hurry' : '')}>{result ? '' : Math.ceil(left / 1000) + ' s'}</b></div>
       {!result && <div class="tv-timer"><span style={{ width: pct + '%' }} class={left < 5000 ? 'hurry' : ''} /></div>}
       <h2 class="tv-q">{item.q}</h2>
-      {'flag' in item && item.flag && <Flag iso={item.flag} />}
+      {'flag' in item && item.flag && <Flag iso={item.flag} fx={'fx' in item ? item.fx : null} />}
 
       {item.input === 'choice' && (
         <div class="stack tight">

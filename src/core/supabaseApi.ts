@@ -316,6 +316,9 @@ export class SupabaseApi implements Api {
       ...d, board: (d.board ?? []).map((b: any) => ({ ...b, score: Number(b.score) })),
     })) as TvDay[];
   }
+  async tvWildPick(day: string, kind: 'coneixement' | 'sensorial') {
+    ok(await this.sb.rpc('tv_wild_pick', { p_day: day, p_kind: kind }));
+  }
   async tvStats() {
     return (ok(await this.sb.rpc('tv_stats')) as any[]).map((r) => ({
       ...r, score: Number(r.score), ms_correct: Number(r.ms_correct), best: r.best === null ? null : Number(r.best),

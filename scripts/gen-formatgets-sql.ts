@@ -19,9 +19,15 @@ const placesSql =
   places.map((p) => `  (${q(p.iso)}, ${q(p.country)}, ${q(p.capital)}, ${q(p.de)}, ${arr([...new Set([p.country, ...p.country_alts].map(norm))])}, ${arr([...new Set([p.capital, ...p.capital_alts].map(norm))])})`).join(',\n') +
   '\non conflict (iso) do update set country = excluded.country, capital = excluded.capital, de = excluded.de, country_acc = excluded.country_acc, capital_acc = excluded.capital_acc;\n';
 
+const flags = read('banderes.json') as { real: string[]; fake: { code: string; fx: string }[] };
+const flagsSql =
+  'insert into tv_flags(id, code, fx) values\n' +
+  [...flags.real.map((c) => ({ code: c, fx: '' })), ...flags.fake].map((f) => `  (${q(f.code + ':' + f.fx)}, ${q(f.code)}, ${f.fx ? q(f.fx) : 'null'})`).join(',\n') +
+  '\non conflict (id) do nothing;\n';
+
 const BEGIN = '-- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)\n';
 const END = '-- <<< tv_bank\n';
-const block = BEGIN + bank('tv_lexic', read('lexic.json')) + bank('tv_general', read('general.json')) + bank('tv_esports', read('esports.json')) + bank('tv_cultura', read('cultura.json')) + placesSql + END;
+const block = BEGIN + bank('tv_lexic', read('lexic.json')) + bank('tv_general', read('general.json')) + bank('tv_esports', read('esports.json')) + bank('tv_cultura', read('cultura.json')) + placesSql + flagsSql + END;
 
 const path = new URL('../supabase/schema.sql', import.meta.url);
 const sql = readFileSync(path, 'utf8');

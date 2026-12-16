@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
+  PAPER, PAPER_THROWS, paperLevels, paperThrow, type PaperLevel, type PaperP, type PaperShot, type PaperVerdict,
   OV_NOUN, ovTheme, type OvTheme, type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
 
@@ -523,11 +524,152 @@ export function Esquiva({ params, onSubmit, result, busy }: GameProps<EsquivaP>)
   );
 }
 
+
+// ───────────────────────── La paperera (Superdiumenge) ─────────────────────────
+const PAPER_VERDICT: Record<PaperVerdict, string> = {
+  in: 'Dins! 🎉', rim: 'Ha tocat la vora 😬', long: 'Massa fort ↑', short: 'Massa fluix ↓', left: 'Desviada a l\'esquerra ←', right: 'Desviada a la dreta →',
+};
+const PAPER_TIME = 1.35; // animation speed (× real time)
+/** Camera behind the thrower: world (m) → canvas px. */
+function paperCam(w: number, h: number) {
+  const camH = 1.5, zc = 0.6, F = w * 0.95, hy = h * 0.3;
+  return (x: number, y: number, z: number) => { const k = F / (z + zc); return { x: w / 2 + x * k, y: hy + (camH - y) * k, k }; };
+}
+function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; y: number; z: number } | null, inside: boolean, fanA: number) {
+  const w = c.clientWidth, h = c.clientWidth * 1.3, dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d')!, P = paperCam(w, h);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // wall + floor
+  const hz = P(0, 0, 60).y;
+  g.fillStyle = '#2b2440'; g.fillRect(0, 0, w, hz);
+  const fl = g.createLinearGradient(0, hz, 0, h); fl.addColorStop(0, '#3b3352'); fl.addColorStop(1, '#4d4268');
+  g.fillStyle = fl; g.fillRect(0, hz, w, h - hz);
+  g.strokeStyle = '#ffffff14'; g.lineWidth = 1;
+  for (let z = 1; z <= 12; z++) { const a = P(-6, 0, z), b = P(6, 0, z); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  for (let x = -6; x <= 6; x += 1.5) { const a = P(x, 0, 0), b = P(x, 0, 14); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  // fan (on the side the wind comes from)
+  if (l.wind) {
+    const side = l.wind > 0 ? -1 : 1, fz = Math.max(2, l.D * 0.6), fx = side * Math.min(1.4, 0.32 * (fz + 0.6)), base = P(fx, 0, fz), top = P(fx, 0.9, fz), r = 0.32 * top.k;
+    g.strokeStyle = '#9aa3b8'; g.lineWidth = Math.max(2, 0.04 * top.k); g.beginPath(); g.moveTo(base.x, base.y); g.lineTo(top.x, top.y); g.stroke();
+    g.fillStyle = '#9aa3b8'; g.beginPath(); g.ellipse(base.x, base.y, 0.25 * base.k, 0.07 * base.k, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d9dde8'; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5bc0ff';
+    for (let i = 0; i < 3; i++) { const a = fanA + (i * 2 * Math.PI) / 3; g.beginPath(); g.ellipse(top.x + Math.cos(a) * r * 0.45, top.y + Math.sin(a) * r * 0.45, r * 0.45, r * 0.18, a, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = '#777f95'; g.lineWidth = 1.5; g.beginPath(); g.arc(top.x, top.y, r, 0, Math.PI * 2); g.stroke();
+    // wind streaks
+    g.strokeStyle = '#ffffff30'; g.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { const y = top.y - r * 0.6 + i * r * 0.6, x0 = top.x - side * r * 1.2, len = Math.min(w * 0.35, 18 * Math.abs(l.wind)); g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 - side * len, y); g.stroke(); }
+  }
+  // bin
+  const top = P(0, PAPER.rim, l.D), bot = P(0, 0, l.D), rx = PAPER.rOpen * top.k, ry = rx * Math.min(0.55, Math.max(0.12, (1.5 - PAPER.rim) / (l.D + 0.6) * 1.3));
+  const brx = PAPER.rOpen * 0.78 * bot.k, bry = brx * 0.3;
+  const drawBall = (b: { x: number; y: number; z: number }) => {
+    const s = P(b.x, 0, b.z), p = P(b.x, b.y, b.z), r = Math.max(3, Math.min(34, PAPER.rBall * p.k));
+    if (!inside) { g.fillStyle = '#0005'; g.beginPath(); g.ellipse(s.x, s.y, r, r * 0.35, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#f4f1ea'; g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#b9b2a3'; g.lineWidth = Math.max(1, r * 0.12);
+    g.beginPath(); g.moveTo(p.x - r * 0.5, p.y - r * 0.2); g.lineTo(p.x, p.y + r * 0.1); g.lineTo(p.x + r * 0.4, p.y - r * 0.4); g.moveTo(p.x - r * 0.1, p.y + r * 0.5); g.lineTo(p.x + r * 0.2, p.y + r * 0.1); g.stroke();
+  };
+  const behind = ball && (inside || ball.z > l.D);
+  if (ball && behind) drawBall(ball);
+  g.fillStyle = '#0006'; g.beginPath(); g.ellipse(bot.x, bot.y, brx * 1.15, bry * 1.3, 0, 0, Math.PI * 2); g.fill();
+  const body = g.createLinearGradient(top.x - rx, 0, top.x + rx, 0); body.addColorStop(0, '#6b7287'); body.addColorStop(0.5, '#a8afc2'); body.addColorStop(1, '#5d6378');
+  g.fillStyle = body; g.beginPath(); g.moveTo(top.x - rx, top.y); g.lineTo(bot.x - brx, bot.y); g.ellipse(bot.x, bot.y, brx, bry, 0, Math.PI, 0, true); g.lineTo(top.x + rx, top.y); g.closePath(); g.fill();
+  g.fillStyle = '#1d1a26'; g.beginPath(); g.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+  if (ball && inside) drawBall(ball); // seen through the opening for a moment
+  g.strokeStyle = '#d6dbe6'; g.lineWidth = Math.max(1.5, 0.025 * top.k); g.beginPath(); g.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+  if (ball && !behind) drawBall(ball);
+}
+
+/** La paperera: 10 throws (one attempt each) or, with `train`, unlimited practice at any level. */
+export function Paperera({ params, onSubmit, result, busy, train = false }: GameProps<PaperP> & { train?: boolean }) {
+  const levels = useRef(paperLevels(params)).current;
+  const [i, setI] = useState(0);
+  const [tLevel, setTLevel] = useState(0);
+  const [trainL, setTrainL] = useState<PaperLevel>(() => paperLevels({ seed: (Math.random() * 2 ** 31) | 0 })[0]);
+  const [shots, setShots] = useState<{ in: boolean; v: PaperVerdict }[]>(() => (Array.isArray(result?.answer) ? (result!.answer as any) : []));
+  const [flying, setFlying] = useState(false);
+  const [verdict, setVerdict] = useState<PaperVerdict | null>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const raf = useRef(0), fly = useRef(0), fanA = useRef(0), sent = useRef(false);
+  useEffect(() => () => cancelAnimationFrame(fly.current), []);
+  const done = !train && (shots.length >= PAPER_THROWS || !!result);
+  const level = train ? trainL : levels[Math.min(i, PAPER_THROWS - 1)];
+  const idle = () => {
+    const loop = () => { fanA.current += 0.02 + Math.abs(level.wind) * 0.06; if (cv.current) drawPaperScene(cv.current, level, { x: 0, y: PAPER.y0, z: 0 }, false, fanA.current); raf.current = requestAnimationFrame(loop); };
+    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(loop);
+  };
+  useEffect(() => { if (!flying && !done) idle(); else if (done && cv.current) { cancelAnimationFrame(raf.current); drawPaperScene(cv.current, level, null, false, fanA.current); } return () => cancelAnimationFrame(raf.current); }, [flying, done, level]);
+
+  const throwIt = (len: number, ang: number) => {
+    const s: PaperShot = paperThrow(level, len, ang), t0 = performance.now();
+    setFlying(true); setVerdict(null); cancelAnimationFrame(raf.current); // (the idle loop uses raf, the flight uses fly)
+    const tRim = s.T - (s.inBin ? 0.25 : 0);
+    const loop = () => {
+      const t = ((performance.now() - t0) / 1000) * PAPER_TIME;
+      fanA.current += 0.02 + Math.abs(level.wind) * 0.06;
+      const b = s.pos(Math.min(t, s.T));
+      if (cv.current) drawPaperScene(cv.current, level, b, s.inBin && t > tRim, fanA.current);
+      if (t < s.T + 0.35) { fly.current = requestAnimationFrame(loop); return; }
+      setVerdict(s.verdict);
+      setTimeout(() => {
+        setVerdict(null); setFlying(false);
+        if (train) { setTrainL(paperLevels({ seed: (Math.random() * 2 ** 31) | 0 })[tLevel]); return; }
+        const next = [...shots, { in: s.inBin, v: s.verdict }];
+        setShots(next); setI(next.length);
+        if (next.length >= PAPER_THROWS && !sent.current) { sent.current = true; onSubmit(next); }
+      }, 1100);
+    };
+    fly.current = requestAnimationFrame(loop);
+  };
+  const down = (e: PointerEvent) => {
+    if (flying || done || busy) return;
+    e.preventDefault(); (e.currentTarget as any).setPointerCapture?.(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY };
+  };
+  const up = (e: PointerEvent) => {
+    const d = drag.current; drag.current = null;
+    if (!d || flying || done) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y, h = cv.current!.getBoundingClientRect().height;
+    if (dy > -25) return; // not a throw (tap or downwards)
+    throwIt(Math.hypot(dx, dy) / h, Math.atan2(dx, -dy));
+  };
+  const pickLevel = (n: number) => { const k = (n + PAPER_THROWS) % PAPER_THROWS; setTLevel(k); setTrainL(paperLevels({ seed: (Math.random() * 2 ** 31) | 0 })[k]); };
+  const made = shots.filter((s) => s.in).length;
+  return (
+    <div class="stack">
+      {train ? (
+        <div class="row small-gap" style={{ justifyContent: 'center' }}>
+          <button class="btn small" disabled={flying} onClick={() => pickLevel(tLevel - 1)}>‹</button>
+          <b class="small">Nivell {tLevel + 1} de {PAPER_THROWS}</b>
+          <button class="btn small" disabled={flying} onClick={() => pickLevel(tLevel + 1)}>›</button>
+        </div>
+      ) : (
+        <div class="tv-paper-dots">{Array.from({ length: PAPER_THROWS }, (_, k) => <span class={k < shots.length ? (shots[k].in ? 'in' : 'out') : k === i ? 'cur' : ''} />)}</div>
+      )}
+      <div class="tv-esq-wrap">
+        <canvas ref={cv} class="tv-esq tv-paper" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} />
+        <div class="tv-paper-hud">
+          <span>{train ? 'Entrenament' : `Tir ${Math.min(i + 1, PAPER_THROWS)}/${PAPER_THROWS}`}</span>
+          <span>📏 {String(level.D).replace('.', ',')} m</span>
+          <span>{level.wind ? `💨 ${level.wind > 0 ? '→' : '←'} ${String(Math.abs(level.wind)).replace('.', ',')}` : '💨 0'}</span>
+        </div>
+        {!flying && !done && !verdict && <div class="tv-esq-hint">👆 Llisca cap amunt per llençar</div>}
+        {verdict && <div class={'tv-esq-hint dead' + (verdict === 'in' ? ' good' : '')}>{PAPER_VERDICT[verdict]}</div>}
+        {done && <div class="tv-esq-hint dead">Fi!<br /><b>{made}/{PAPER_THROWS}</b>{busy && ' …'}</div>}
+      </div>
+    </div>
+  );
+}
+
 export function Game({ game, ...p }: { game: TvGame } & GameProps<SensParams>) {
   if (game === 'ovelles') return <Ovelles {...(p as GameProps<OvellesP>)} />;
   if (game === 'tempo') return <Tempo {...(p as GameProps<TempoP>)} />;
   if (game === 'angle') return <Angle {...(p as GameProps<AngleP>)} />;
   if (game === 'split') return <Split {...(p as GameProps<SplitP>)} />;
   if (game === 'esquiva') return <Esquiva {...(p as GameProps<EsquivaP>)} />;
+  if (game === 'paperera') return <Paperera {...(p as GameProps<PaperP>)} />;
   return <Track {...(p as GameProps<TrackP>)} />;
 }
