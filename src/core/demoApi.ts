@@ -520,7 +520,7 @@ export class DemoApi implements Api {
       }
     } else if (kind === 'super') {
       const { FLAGS } = await import('../modules/formatgets/bank');
-      for (const g of genFlags(r, FLAGS.real.filter((c) => c !== 'fr'), FLAGS.fake.filter((f) => !(f.code === 'es' && f.fx === 'x')))) items.push({ data: g.item, secret: g.secret });
+      for (const g of genFlags(r, FLAGS)) items.push({ data: g.item, secret: g.secret });
       items.push({ data: { game: 'paperera', params: genSensorial('paperera', r) }, secret: null });
     } else for (const g of GAMES) items.push({ data: { game: g, params: genSensorial(g, r) }, secret: null });
     d = { day, kind, items };
@@ -626,7 +626,7 @@ export class DemoApi implements Api {
       const ms = [...new Set(this.tvP.filter((p) => p.day === d.day).map((p) => p.member_id))];
       return { day: d.day, kind: d.kind, game: null, wild: d.kind === 'super' ? Object.fromEntries((this.s.tvWild ?? []).filter((w) => w.day === d.day).map((w) => [w.member_id, w.kind])) : null, board: ms.map((m) => {
         const ps = d.items.map((it, idx) => this.tvP.find((p) => p.day === d.day && p.idx === idx && p.member_id === m));
-        return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0),
+        return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + ('input' in d.items[idx].data ? 0 : p?.score ?? 0), 0),
           ms: ps.reduce((a, p, idx) => a + (p?.ms ?? ((d.items[idx].data as any).limit_s ?? 0) * 1000), 0),
           answered: ps.filter((p) => p?.answered).length };
       }) };
@@ -638,7 +638,7 @@ export class DemoApi implements Api {
     const ms = [...new Set(this.tvP.filter((p) => p.day === day).map((p) => p.member_id))];
     return ms.map((m) => {
       const ps = d.items.map((_, idx) => this.tvP.find((p) => p.day === day && p.idx === idx && p.member_id === m && p.answered !== null));
-      return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0),
+      return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + ('input' in d.items[idx].data ? 0 : p?.score ?? 0), 0),
         ms: ps.reduce((a, p, idx) => a + (p?.ms ?? ((d.items[idx].data as any).limit_s ?? 0) * 1000), 0), answered: ps.filter(Boolean).length };
     });
   }

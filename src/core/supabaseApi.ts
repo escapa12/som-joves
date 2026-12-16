@@ -313,7 +313,7 @@ export class SupabaseApi implements Api {
   }
   async tvHistory(limit: number) {
     return (ok(await this.sb.rpc('tv_history', { p_limit: limit })) as any[]).map((d) => ({
-      ...d, board: (d.board ?? []).map((b: any) => ({ ...b, score: Number(b.score) })),
+      ...d, board: (d.board ?? []).map((b: any) => ({ ...b, score: Number(b.score), p2: Number(b.p2 ?? 0) })),
     })) as TvDay[];
   }
   async tvWildPick(day: string, kind: 'coneixement' | 'sensorial') {
@@ -330,6 +330,6 @@ export class SupabaseApi implements Api {
     })) as TvRoundRow[];
   }
   async tvBoard(day: string) {
-    return ((ok(await this.sb.rpc('tv_board', { p_day: day })) as any[]) ?? []).map((b) => ({ ...b, score: Number(b.score) })) as TvDay['board'];
+    return ((ok(await this.sb.rpc('tv_board', { p_day: day })) as any[]) ?? []).map((b) => ({ ...b, score: Number(b.score), p2: Number(b.p2 ?? 0) })) as TvDay['board'];
   }
 }

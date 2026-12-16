@@ -1,354 +1,745 @@
 {
-"real": [
-"ad",
-"ae",
-"af",
-"al",
-"am",
-"ao",
-"ar",
-"at",
-"au",
-"az",
-"ba",
-"bb",
-"bd",
-"be",
-"bg",
-"bi",
-"bn",
-"bo",
-"br",
-"bt",
-"bw",
-"by",
-"bz",
-"ca",
-"cd",
-"cg",
-"ch",
-"cl",
-"cm",
-"cn",
-"co",
-"cr",
-"cu",
-"cv",
-"cy",
-"cz",
-"de",
-"dj",
-"dk",
-"do",
-"dz",
-"ec",
-"ee",
-"eg",
-"er",
-"es",
-"et",
-"fi",
-"fj",
-"fr",
-"ga",
-"gb",
-"ge",
-"gh",
-"gq",
-"gr",
-"gt",
-"hn",
-"hr",
-"ht",
-"hu",
-"id",
-"ie",
-"in",
-"iq",
-"ir",
-"is",
-"it",
-"jm",
-"jo",
-"jp",
-"ke",
-"kg",
-"kh",
-"ki",
-"km",
-"kp",
-"kr",
-"kw",
-"kz",
-"la",
-"lb",
-"li",
-"lk",
-"ls",
-"lt",
-"lu",
-"lv",
-"ly",
-"ma",
-"mc",
-"md",
-"me",
-"mg",
-"mk",
-"ml",
-"mn",
-"mr",
-"mt",
-"mv",
-"mw",
-"mx",
-"my",
-"mz",
-"na",
-"ng",
-"ni",
-"nl",
-"no",
-"np",
-"nz",
-"om",
-"pa",
-"pe",
-"pg",
-"ph",
-"pk",
-"pl",
-"pt",
-"py",
-"qa",
-"ro",
-"rs",
-"ru",
-"rw",
-"sa",
-"sb",
-"sc",
-"sd",
-"se",
-"sg",
-"si",
-"sk",
-"sm",
-"sn",
-"sr",
-"st",
-"sv",
-"sy",
-"sz",
-"th",
-"tj",
-"tl",
-"tm",
-"tn",
-"tr",
-"tt",
-"tz",
-"ua",
-"ug",
-"us",
-"uy",
-"uz",
-"va",
-"ve",
-"vn",
-"vu",
-"xk",
-"ye",
-"za",
-"zm",
-"zw"
-],
-"fake": [
-{
-"code": "us",
-"fx": "x"
-},
-{
-"code": "pt",
-"fx": "x"
-},
-{
-"code": "gr",
-"fx": "x"
-},
-{
-"code": "au",
-"fx": "x"
-},
-{
-"code": "nz",
-"fx": "x"
-},
-{
-"code": "cl",
-"fx": "x"
-},
-{
-"code": "cu",
-"fx": "x"
-},
-{
-"code": "cz",
-"fx": "x"
-},
-{
-"code": "za",
-"fx": "x"
-},
-{
-"code": "tr",
-"fx": "x"
-},
-{
-"code": "dk",
-"fx": "x"
-},
-{
-"code": "se",
-"fx": "x"
-},
-{
-"code": "no",
-"fx": "x"
-},
-{
-"code": "fi",
-"fx": "x"
-},
-{
-"code": "is",
-"fx": "x"
-},
-{
-"code": "ph",
-"fx": "x"
-},
-{
-"code": "mx",
-"fx": "x"
-},
-{
-"code": "br",
-"fx": "x"
-},
-{
-"code": "de",
-"fx": "y"
-},
-{
-"code": "co",
-"fx": "y"
-},
-{
-"code": "ua",
-"fx": "y"
-},
-{
-"code": "ee",
-"fx": "y"
-},
-{
-"code": "lt",
-"fx": "y"
-},
-{
-"code": "ve",
-"fx": "y"
-},
-{
-"code": "ec",
-"fx": "y"
-},
-{
-"code": "us",
-"fx": "y"
-},
-{
-"code": "br",
-"fx": "y"
-},
-{
-"code": "jp",
-"fx": "h200"
-},
-{
-"code": "ca",
-"fx": "h120"
-},
-{
-"code": "ch",
-"fx": "h120"
-},
-{
-"code": "fr",
-"fx": "h180"
-},
-{
-"code": "it",
-"fx": "h180"
-},
-{
-"code": "es",
-"fx": "h180"
-},
-{
-"code": "gb",
-"fx": "h120"
-},
-{
-"code": "us",
-"fx": "h120"
-},
-{
-"code": "br",
-"fx": "h180"
-},
-{
-"code": "de",
-"fx": "h120"
-},
-{
-"code": "mx",
-"fx": "h180"
-},
-{
-"code": "ie",
-"fx": "h180"
-},
-{
-"code": "se",
-"fx": "h180"
-},
-{
-"code": "no",
-"fx": "h120"
-},
-{
-"code": "ar",
-"fx": "h180"
-},
-{
-"code": "gr",
-"fx": "h180"
-},
-{
-"code": "kr",
-"fx": "h180"
-}
-],
-"warmup": [
-{
-"code": "fr",
-"fx": null
-},
-{
-"code": "es",
-"fx": "x"
-}
-]
+  "flags": [
+    {
+      "id": "e2100bcbd5",
+      "real": true,
+      "base": "pt",
+      "label": "Portugal",
+      "easy": true
+    },
+    {
+      "id": "d0dda01228",
+      "real": true,
+      "base": "it",
+      "label": "Itàlia",
+      "easy": true
+    },
+    {
+      "id": "b4e5f0918d",
+      "real": true,
+      "base": "de",
+      "label": "Alemanya",
+      "easy": true
+    },
+    {
+      "id": "b09461a5e4",
+      "real": true,
+      "base": "gb",
+      "label": "Regne Unit",
+      "easy": true
+    },
+    {
+      "id": "33861c5806",
+      "real": true,
+      "base": "ie",
+      "label": "Irlanda",
+      "easy": true
+    },
+    {
+      "id": "8001caa160",
+      "real": true,
+      "base": "nl",
+      "label": "Països Baixos",
+      "easy": true
+    },
+    {
+      "id": "7bd3193570",
+      "real": true,
+      "base": "be",
+      "label": "Bèlgica",
+      "easy": true
+    },
+    {
+      "id": "ec0836f906",
+      "real": true,
+      "base": "lu",
+      "label": "Luxemburg"
+    },
+    {
+      "id": "07a4bc9521",
+      "real": true,
+      "base": "ch",
+      "label": "Suïssa",
+      "easy": true
+    },
+    {
+      "id": "56132b108a",
+      "real": true,
+      "base": "at",
+      "label": "Àustria",
+      "easy": true
+    },
+    {
+      "id": "ce98d247ae",
+      "real": true,
+      "base": "pl",
+      "label": "Polònia",
+      "easy": true
+    },
+    {
+      "id": "d79b92bae0",
+      "real": true,
+      "base": "cz",
+      "label": "Txèquia"
+    },
+    {
+      "id": "545bf478ad",
+      "real": true,
+      "base": "sk",
+      "label": "Eslovàquia"
+    },
+    {
+      "id": "771172b738",
+      "real": true,
+      "base": "hu",
+      "label": "Hongria"
+    },
+    {
+      "id": "341622381c",
+      "real": true,
+      "base": "ro",
+      "label": "Romania"
+    },
+    {
+      "id": "c5d1313923",
+      "real": true,
+      "base": "bg",
+      "label": "Bulgària"
+    },
+    {
+      "id": "497df92fdd",
+      "real": true,
+      "base": "gr",
+      "label": "Grècia",
+      "easy": true
+    },
+    {
+      "id": "e9806b0d6f",
+      "real": true,
+      "base": "hr",
+      "label": "Croàcia"
+    },
+    {
+      "id": "c204fd9eb8",
+      "real": true,
+      "base": "si",
+      "label": "Eslovènia"
+    },
+    {
+      "id": "d343186e94",
+      "real": true,
+      "base": "ba",
+      "label": "Bòsnia i Hercegovina"
+    },
+    {
+      "id": "9033cbe1af",
+      "real": true,
+      "base": "al",
+      "label": "Albània"
+    },
+    {
+      "id": "6702fde5aa",
+      "real": true,
+      "base": "se",
+      "label": "Suècia",
+      "easy": true
+    },
+    {
+      "id": "fbe50556a2",
+      "real": true,
+      "base": "no",
+      "label": "Noruega",
+      "easy": true
+    },
+    {
+      "id": "7527d89e12",
+      "real": true,
+      "base": "fi",
+      "label": "Finlàndia",
+      "easy": true
+    },
+    {
+      "id": "ead4a56eac",
+      "real": true,
+      "base": "dk",
+      "label": "Dinamarca",
+      "easy": true
+    },
+    {
+      "id": "7a96d9ce7f",
+      "real": true,
+      "base": "is",
+      "label": "Islàndia"
+    },
+    {
+      "id": "0a4ac87ccc",
+      "real": true,
+      "base": "ee",
+      "label": "Estònia"
+    },
+    {
+      "id": "5f6654d096",
+      "real": true,
+      "base": "lv",
+      "label": "Letònia"
+    },
+    {
+      "id": "04824e85c1",
+      "real": true,
+      "base": "lt",
+      "label": "Lituània"
+    },
+    {
+      "id": "4b2c679184",
+      "real": true,
+      "base": "ua",
+      "label": "Ucraïna",
+      "easy": true
+    },
+    {
+      "id": "b013751079",
+      "real": true,
+      "base": "ru",
+      "label": "Rússia",
+      "easy": true
+    },
+    {
+      "id": "fd1c88732e",
+      "real": true,
+      "base": "tr",
+      "label": "Turquia",
+      "easy": true
+    },
+    {
+      "id": "4856803e60",
+      "real": true,
+      "base": "cy",
+      "label": "Xipre"
+    },
+    {
+      "id": "a7a17c0027",
+      "real": true,
+      "base": "mt",
+      "label": "Malta"
+    },
+    {
+      "id": "3d03cd68d3",
+      "real": true,
+      "base": "ge",
+      "label": "Geòrgia"
+    },
+    {
+      "id": "0f17bd21c2",
+      "real": true,
+      "base": "us",
+      "label": "Estats Units",
+      "easy": true
+    },
+    {
+      "id": "8383a58e4d",
+      "real": true,
+      "base": "ca",
+      "label": "Canadà",
+      "easy": true
+    },
+    {
+      "id": "b4f171913e",
+      "real": true,
+      "base": "br",
+      "label": "Brasil",
+      "easy": true
+    },
+    {
+      "id": "57a9da7f1b",
+      "real": true,
+      "base": "ar",
+      "label": "Argentina",
+      "easy": true
+    },
+    {
+      "id": "9ce6df636e",
+      "real": true,
+      "base": "cl",
+      "label": "Xile"
+    },
+    {
+      "id": "806fd9e8dd",
+      "real": true,
+      "base": "pe",
+      "label": "Perú"
+    },
+    {
+      "id": "8b233ba88a",
+      "real": true,
+      "base": "co",
+      "label": "Colòmbia"
+    },
+    {
+      "id": "733d105a8d",
+      "real": true,
+      "base": "ve",
+      "label": "Veneçuela"
+    },
+    {
+      "id": "f9106049cd",
+      "real": true,
+      "base": "uy",
+      "label": "Uruguai"
+    },
+    {
+      "id": "4e0c42ccc7",
+      "real": true,
+      "base": "py",
+      "label": "Paraguai"
+    },
+    {
+      "id": "9fc37bde1b",
+      "real": true,
+      "base": "ec",
+      "label": "Equador"
+    },
+    {
+      "id": "489e2e3b7e",
+      "real": true,
+      "base": "cu",
+      "label": "Cuba"
+    },
+    {
+      "id": "e16a6b2325",
+      "real": true,
+      "base": "cr",
+      "label": "Costa Rica"
+    },
+    {
+      "id": "cc0a398749",
+      "real": true,
+      "base": "pa",
+      "label": "Panamà"
+    },
+    {
+      "id": "76a23a5cbc",
+      "real": true,
+      "base": "do",
+      "label": "República Dominicana"
+    },
+    {
+      "id": "9ce6c5e381",
+      "real": true,
+      "base": "cn",
+      "label": "Xina",
+      "easy": true
+    },
+    {
+      "id": "9fc16f24c6",
+      "real": true,
+      "base": "jp",
+      "label": "Japó",
+      "easy": true
+    },
+    {
+      "id": "d6d11bcc81",
+      "real": true,
+      "base": "kr",
+      "label": "Corea del Sud",
+      "easy": true
+    },
+    {
+      "id": "eba8b83736",
+      "real": true,
+      "base": "in",
+      "label": "Índia",
+      "easy": true
+    },
+    {
+      "id": "8f8c871c7b",
+      "real": true,
+      "base": "pk",
+      "label": "Pakistan"
+    },
+    {
+      "id": "99e8b1daee",
+      "real": true,
+      "base": "id",
+      "label": "Indonèsia"
+    },
+    {
+      "id": "8e85e0fbde",
+      "real": true,
+      "base": "th",
+      "label": "Tailàndia"
+    },
+    {
+      "id": "57c81f5b5a",
+      "real": true,
+      "base": "vn",
+      "label": "Vietnam"
+    },
+    {
+      "id": "5807b219e4",
+      "real": true,
+      "base": "ph",
+      "label": "Filipines"
+    },
+    {
+      "id": "9f511612cf",
+      "real": true,
+      "base": "sa",
+      "label": "Aràbia Saudita"
+    },
+    {
+      "id": "d587684cc6",
+      "real": true,
+      "base": "ir",
+      "label": "Iran"
+    },
+    {
+      "id": "35005d2d9d",
+      "real": true,
+      "base": "bd",
+      "label": "Bangladesh"
+    },
+    {
+      "id": "1a1f89b595",
+      "real": true,
+      "base": "eg",
+      "label": "Egipte"
+    },
+    {
+      "id": "0cf61367c3",
+      "real": true,
+      "base": "ma",
+      "label": "Marroc"
+    },
+    {
+      "id": "49ec5bb21e",
+      "real": true,
+      "base": "za",
+      "label": "Sud-àfrica"
+    },
+    {
+      "id": "6bcbbc0063",
+      "real": true,
+      "base": "ng",
+      "label": "Nigèria"
+    },
+    {
+      "id": "8db5e7c450",
+      "real": true,
+      "base": "ke",
+      "label": "Kenya"
+    },
+    {
+      "id": "d4b7d9141f",
+      "real": true,
+      "base": "et",
+      "label": "Etiòpia"
+    },
+    {
+      "id": "59cf3c6460",
+      "real": true,
+      "base": "gh",
+      "label": "Ghana"
+    },
+    {
+      "id": "6cc5a0752f",
+      "real": true,
+      "base": "sn",
+      "label": "Senegal"
+    },
+    {
+      "id": "3d200abc22",
+      "real": true,
+      "base": "dz",
+      "label": "Algèria"
+    },
+    {
+      "id": "afa51e7f72",
+      "real": true,
+      "base": "tn",
+      "label": "Tunísia"
+    },
+    {
+      "id": "8c2c8df211",
+      "real": true,
+      "base": "au",
+      "label": "Austràlia",
+      "easy": true
+    },
+    {
+      "id": "8896d32e62",
+      "real": true,
+      "base": "nz",
+      "label": "Nova Zelanda"
+    },
+    {
+      "id": "549edfd7e2",
+      "real": true,
+      "base": "bt",
+      "label": "Bhutan"
+    },
+    {
+      "id": "f98d5fc293",
+      "real": true,
+      "base": "ki",
+      "label": "Kiribati"
+    },
+    {
+      "id": "541482a751",
+      "real": true,
+      "base": "sc",
+      "label": "Seychelles"
+    },
+    {
+      "id": "7c2b3a214d",
+      "real": true,
+      "base": "np",
+      "label": "Nepal"
+    },
+    {
+      "id": "3f5cb0931c",
+      "real": true,
+      "base": "kz",
+      "label": "Kazakhstan"
+    },
+    {
+      "id": "41cda29131",
+      "real": true,
+      "base": "lk",
+      "label": "Sri Lanka"
+    },
+    {
+      "id": "1f1ae84af5",
+      "real": true,
+      "base": "jm",
+      "label": "Jamaica"
+    },
+    {
+      "id": "111ce4fded",
+      "real": true,
+      "base": "fj",
+      "label": "Fiji"
+    },
+    {
+      "id": "a07345aa67",
+      "real": true,
+      "base": "mv",
+      "label": "Maldives"
+    },
+    {
+      "id": "675fb82f10",
+      "real": true,
+      "base": "km",
+      "label": "Comores"
+    },
+    {
+      "id": "e059a7731b",
+      "real": true,
+      "base": "sz",
+      "label": "Eswatini"
+    },
+    {
+      "id": "32d8e8dc38",
+      "real": true,
+      "base": "ls",
+      "label": "Lesotho"
+    },
+    {
+      "id": "d9e0db045e",
+      "real": true,
+      "base": "mn",
+      "label": "Mongòlia"
+    },
+    {
+      "id": "e250ac703d",
+      "real": true,
+      "base": "tt",
+      "label": "Trinitat i Tobago"
+    },
+    {
+      "id": "074d386067",
+      "real": false,
+      "base": "fr",
+      "label": "França en horitzontal"
+    },
+    {
+      "id": "9f2ec60764",
+      "real": false,
+      "base": "nl",
+      "label": "Països Baixos en vertical"
+    },
+    {
+      "id": "206ba06736",
+      "real": false,
+      "base": "it",
+      "label": "Itàlia amb els colors en un altre ordre"
+    },
+    {
+      "id": "de0b96536b",
+      "real": false,
+      "base": "de",
+      "label": "Alemanya en vertical"
+    },
+    {
+      "id": "b575428350",
+      "real": false,
+      "base": "de",
+      "label": "Alemanya amb el negre i el vermell intercanviats"
+    },
+    {
+      "id": "f5ac0d2dee",
+      "real": false,
+      "base": "be",
+      "label": "Bèlgica en horitzontal"
+    },
+    {
+      "id": "0dbf883bd5",
+      "real": false,
+      "base": "ee",
+      "label": "Estònia en vertical"
+    },
+    {
+      "id": "93763c9ad5",
+      "real": false,
+      "base": "at",
+      "label": "Àustria amb els colors invertits"
+    },
+    {
+      "id": "39e3944983",
+      "real": false,
+      "base": "ng",
+      "label": "Nigèria amb els colors invertits"
+    },
+    {
+      "id": "d8a55ffe6e",
+      "real": false,
+      "base": "ru",
+      "label": "Rússia en vertical"
+    },
+    {
+      "id": "ab94018b2a",
+      "real": false,
+      "base": "hu",
+      "label": "Hongria amb el blanc i el verd intercanviats"
+    },
+    {
+      "id": "1da0fdb6e2",
+      "real": false,
+      "base": "ua",
+      "label": "Ucraïna amb els colors invertits"
+    },
+    {
+      "id": "8437687494",
+      "real": false,
+      "base": "ua",
+      "label": "Ucraïna en vertical"
+    },
+    {
+      "id": "c563c63bfd",
+      "real": false,
+      "base": "id",
+      "label": "Indonèsia en vertical"
+    },
+    {
+      "id": "182f8bd828",
+      "real": false,
+      "base": "pe",
+      "label": "Perú amb els colors invertits"
+    },
+    {
+      "id": "3dae964e5f",
+      "real": false,
+      "base": "co",
+      "label": "Colòmbia amb la franja blava com a més gran"
+    },
+    {
+      "id": "73bb073a1b",
+      "real": false,
+      "base": "se",
+      "label": "Suècia amb els colors invertits"
+    },
+    {
+      "id": "974cefaf8a",
+      "real": false,
+      "base": "fi",
+      "label": "Finlàndia amb els colors invertits"
+    },
+    {
+      "id": "d51a46e8dc",
+      "real": false,
+      "base": "dk",
+      "label": "Dinamarca amb els colors invertits"
+    },
+    {
+      "id": "fcee424d1c",
+      "real": false,
+      "base": "jp",
+      "label": "Japó amb els colors invertits"
+    },
+    {
+      "id": "bda7456bef",
+      "real": false,
+      "base": "cl",
+      "label": "Xile amb el vermell a dalt"
+    },
+    {
+      "id": "292a925e58",
+      "real": false,
+      "base": "cz",
+      "label": "Txèquia amb el vermell a dalt"
+    },
+    {
+      "id": "4b3d51109f",
+      "real": false,
+      "base": "ar",
+      "label": "Argentina amb el blau i el blanc intercanviats"
+    },
+    {
+      "id": "8f79b65287",
+      "real": false,
+      "base": "gr",
+      "label": "Grècia amb el blau i el blanc intercanviats"
+    },
+    {
+      "id": "e57ef54006",
+      "real": false,
+      "base": "br",
+      "label": "Brasil amb el verd i el groc intercanviats"
+    },
+    {
+      "id": "7afddc6edb",
+      "real": false,
+      "base": "ca",
+      "label": "Canadà en blau"
+    },
+    {
+      "id": "6cf8330ef0",
+      "real": false,
+      "base": "tr",
+      "label": "Turquia amb els colors invertits"
+    },
+    {
+      "id": "914c532308",
+      "real": false,
+      "base": "bd",
+      "label": "Bangladesh amb els colors invertits"
+    },
+    {
+      "id": "586fe3e03e",
+      "real": false,
+      "base": "vn",
+      "label": "Vietnam amb els colors invertits"
+    }
+  ],
+  "warmup": [
+    {
+      "id": "ce20bdcafe",
+      "real": true,
+      "label": "França"
+    },
+    {
+      "id": "846e9240ed",
+      "real": false,
+      "label": "Espanya girada com en un mirall"
+    }
+  ]
 }

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CAT_INFO, norm, type KnowItem } from './logic';
 import { CAPITAL_NAMES, COUNTRY_NAMES } from './places';
-import { Flag } from './Flag';
+import { Flag, FlagImg } from './Flag';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -45,7 +45,8 @@ export function Quiz({ item, elapsedMs, onSubmit, result, busy }: {
       <div class="row small-gap"><span class="tag">{info.emoji} {info.name}</span><span class="grow" /><b class={'tv-secs' + (left < 5000 && !result ? ' hurry' : '')}>{result ? '' : Math.ceil(left / 1000) + ' s'}</b></div>
       {!result && <div class="tv-timer"><span style={{ width: pct + '%' }} class={left < 5000 ? 'hurry' : ''} /></div>}
       <h2 class="tv-q">{item.q}</h2>
-      {'flag' in item && item.flag && <Flag iso={item.flag} fx={'fx' in item ? item.fx : null} />}
+      {'flag' in item && item.flag && <Flag iso={item.flag} />}
+      {'img' in item && item.img && <FlagImg id={item.img} />}
 
       {item.input === 'choice' && (
         <div class="stack tight">
@@ -72,7 +73,7 @@ export function Quiz({ item, elapsedMs, onSubmit, result, busy }: {
           {!result && <button class="btn primary block" disabled={busy || !text.trim()}>{busy ? '…' : 'Enviar'}</button>}
         </form>
       )}
-      {!result && <button type="button" class="btn ghost block" disabled={busy} onClick={() => send(null)}>🤷 No ho sé</button>}
+      {!result && item.cat !== 'banderes' && <button type="button" class="btn ghost block" disabled={busy} onClick={() => send(null)}>🤷 No ho sé</button>}
     </div>
   );
 }

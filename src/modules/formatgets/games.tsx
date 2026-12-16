@@ -1,6 +1,8 @@
 // The 5 "capacitat sensorial" games (Perceptle-style). Each one gets its params, calls onSubmit(answer) once,
 // and, when `result` is set, draws the solution on top of the player's answer.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { getState } from '../../core/store';
+import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -535,19 +537,25 @@ function paperCam(w: number, h: number) {
   const camH = 1.5, zc = 0.6, F = w * 0.95, hy = h * 0.3;
   return (x: number, y: number, z: number) => { const k = F / (z + zc); return { x: w / 2 + x * k, y: hy + (camH - y) * k, k }; };
 }
-function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; y: number; z: number } | null, inside: boolean, fanA: number) {
+/** Face cutouts of the people in a scene (member avatars, loaded once). */
+const faceCache = new Map<string, HTMLImageElement | null>();
+function sceneFaces(scene: PaperScene): SceneFace[] {
+  return SCENE_PEOPLE[scene].map((nick) => {
+    if (!faceCache.has(nick)) {
+      const m = getState().data.members.find((x) => x.nickname.toLowerCase() === nick.toLowerCase());
+      let img: HTMLImageElement | null = null;
+      if (m?.avatar_data) { img = new Image(); img.src = m.avatar_data; }
+      faceCache.set(nick, img);
+    }
+    return { nickname: nick, img: faceCache.get(nick)! };
+  });
+}
+function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; y: number; z: number } | null, inside: boolean, fanA: number, scene: PaperScene) {
   const w = c.clientWidth, h = c.clientWidth * 1.3, dpr = window.devicePixelRatio || 1;
   if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const g = c.getContext('2d')!, P = paperCam(w, h);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // wall + floor
-  const hz = P(0, 0, 60).y;
-  g.fillStyle = '#2b2440'; g.fillRect(0, 0, w, hz);
-  const fl = g.createLinearGradient(0, hz, 0, h); fl.addColorStop(0, '#3b3352'); fl.addColorStop(1, '#4d4268');
-  g.fillStyle = fl; g.fillRect(0, hz, w, h - hz);
-  g.strokeStyle = '#ffffff14'; g.lineWidth = 1;
-  for (let z = 1; z <= 12; z++) { const a = P(-6, 0, z), b = P(6, 0, z); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
-  for (let x = -6; x <= 6; x += 1.5) { const a = P(x, 0, 0), b = P(x, 0, 14); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  drawPaperBackground(g, w, h, scene, P, sceneFaces(scene), performance.now() / 1000);
   // fan (on the side the wind comes from)
   if (l.wind) {
     const side = l.wind > 0 ? -1 : 1, fz = Math.max(2, l.D * 0.6), fx = side * Math.min(1.4, 0.32 * (fz + 0.6)), base = P(fx, 0, fz), top = P(fx, 0.9, fz), r = 0.32 * top.k;
@@ -597,11 +605,12 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   useEffect(() => () => cancelAnimationFrame(fly.current), []);
   const done = !train && (shots.length >= PAPER_THROWS || !!result);
   const level = train ? trainL : levels[Math.min(i, PAPER_THROWS - 1)];
+  const scene = sceneForThrow(train ? tLevel : Math.min(i, PAPER_THROWS - 1));
   const idle = () => {
-    const loop = () => { fanA.current += 0.02 + Math.abs(level.wind) * 0.06; if (cv.current) drawPaperScene(cv.current, level, { x: 0, y: PAPER.y0, z: 0 }, false, fanA.current); raf.current = requestAnimationFrame(loop); };
+    const loop = () => { fanA.current += 0.02 + Math.abs(level.wind) * 0.06; if (cv.current) drawPaperScene(cv.current, level, { x: 0, y: PAPER.y0, z: 0 }, false, fanA.current, scene); raf.current = requestAnimationFrame(loop); };
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(loop);
   };
-  useEffect(() => { if (!flying && !done) idle(); else if (done && cv.current) { cancelAnimationFrame(raf.current); drawPaperScene(cv.current, level, null, false, fanA.current); } return () => cancelAnimationFrame(raf.current); }, [flying, done, level]);
+  useEffect(() => { if (!flying && !done) idle(); else if (done && cv.current) { cancelAnimationFrame(raf.current); drawPaperScene(cv.current, level, null, false, fanA.current, scene); } return () => cancelAnimationFrame(raf.current); }, [flying, done, level, scene]);
 
   const throwIt = (len: number, ang: number) => {
     const s: PaperShot = paperThrow(level, len, ang), t0 = performance.now();
@@ -611,7 +620,7 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
       const t = ((performance.now() - t0) / 1000) * PAPER_TIME;
       fanA.current += 0.02 + Math.abs(level.wind) * 0.06;
       const b = s.pos(Math.min(t, s.T));
-      if (cv.current) drawPaperScene(cv.current, level, b, s.inBin && t > tRim, fanA.current);
+      if (cv.current) drawPaperScene(cv.current, level, b, s.inBin && t > tRim, fanA.current, scene);
       if (t < s.T + 0.35) { fly.current = requestAnimationFrame(loop); return; }
       setVerdict(s.verdict);
       setTimeout(() => {

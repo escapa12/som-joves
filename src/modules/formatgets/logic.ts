@@ -55,7 +55,7 @@ export const SUPER_DAYS: Record<string, SuperDef> = {
 export const superFor = (day: string): SuperDef | null => SUPER_DAYS[day] ?? null;
 export const FLAG_ROUNDS = 10;
 export const SUPER_ROUNDS = FLAG_ROUNDS + 1; // 10 flags + the paper bin
-/** Superdiumenge score: 1 per flag right + 1 per basket → out of 20. */
+/** Superdiumenge hits: 1 per flag right + 1 per basket → out of 20 (the ranking is by places, see rankBoard). */
 export const SUPER_MAX = FLAG_ROUNDS + 10;
 /** Days alternate: even → coneixement, odd → sensorial (a listed Superdiumenge replaces that day). */
 export const dayKind = (day: string): TvKind => (superFor(day) ? 'super' : ((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
@@ -318,9 +318,9 @@ export type KnowItem =
   | { cat: ChoiceCat; input: 'choice'; q: string; options: string[]; limit_s: number }
   | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
   | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number }
-  /** fx: how a fake flag was made from a real one: 'x' / 'y' mirror, 'h120' hue rotation (degrees). */
-  | { cat: 'banderes'; input: 'choice'; q: string; options: string[]; flag: string; fx?: string | null; limit_s: number };
-export type KnowSecret = { answer: number } | { answer: number; num: true } | { accept: string[]; show: string };
+  /** img: id of an image in public/flags/ (real and fake flags look the same; the id doesn't tell which). */
+  | { cat: 'banderes'; input: 'choice'; q: string; options: string[]; img: string; limit_s: number };
+export type KnowSecret = { answer: number; label?: string } | { answer: number; num: true } | { accept: string[]; show: string };
 export const LIMIT = { choice: 10, number: 10, text: 10 } as const; // max 10 s: no time to google it
 /** Grace for network latency on top of the visible limit. */
 export const GRACE_MS = 2500;
@@ -354,8 +354,8 @@ export function genGeo(r: Rand, p: Place, type?: 0 | 1 | 2): { item: KnowItem; s
 
 export function checkKnow(item: KnowItem, secret: KnowSecret, answer: unknown): { correct: boolean; expected: string } {
   if (item.input === 'choice') {
-    const s = secret as { answer: number };
-    return { correct: Number(answer) === s.answer, expected: item.options[s.answer] };
+    const s = secret as { answer: number; label?: string };
+    return { correct: Number(answer) === s.answer, expected: item.options[s.answer] + (s.label ? ` (${s.label})` : '') };
   }
   if (item.input === 'number') {
     const s = secret as { answer: number };
@@ -367,12 +367,33 @@ export function checkKnow(item: KnowItem, secret: KnowSecret, answer: unknown): 
 }
 
 // ───────────── winners & seasons ─────────────
-export interface BoardRow { member_id: string; score: number; ms: number; answered: number }
+/**
+ * p2: points from the games part of the day (Superdiumenge: the paper bin; flags = score − p2).
+ * Superdiumenge only, set by rankBoard: posA / posB = place in flags / paper bin, sp = posA + posB (lower is better).
+ */
+export interface BoardRow { member_id: string; score: number; ms: number; answered: number; p2?: number; posA?: number; posB?: number; sp?: number }
 /** wild: Superdiumenge only, where each winner put the wildcard wedge (member_id → kind). */
 export interface DayRow { day: string; kind: TvKind; game: TvGame | null; board: BoardRow[]; wild?: Record<string, 'coneixement' | 'sensorial'> | null }
 
 /** Sorted board: coneixement → more correct, then less total time; sensorial → higher total score. */
+/** Competition ranking (1, 1, 3…): place of each row by `better` (negative = a before b, 0 = tie). */
+function places<T>(rows: T[], better: (a: T, b: T) => number): Map<T, number> {
+  const s = [...rows].sort(better), out = new Map<T, number>();
+  s.forEach((r, i) => out.set(r, i > 0 && better(s[i - 1], r) === 0 ? out.get(s[i - 1])! : i + 1));
+  return out;
+}
+/**
+ * Superdiumenge: 1 point per place in each test (flags: hits, then time; paper bin: baskets), summed; fewest points wins.
+ * Ties: more hits in total (flags + baskets), then less time on the flags.
+ */
+function rankSuper(board: BoardRow[]): BoardRow[] {
+  const flags = (r: BoardRow) => r.score - (r.p2 ?? 0);
+  const a = places(board, (x, y) => flags(y) - flags(x) || x.ms - y.ms), b = places(board, (x, y) => (y.p2 ?? 0) - (x.p2 ?? 0));
+  return board.map((r) => ({ ...r, posA: a.get(r)!, posB: b.get(r)!, sp: a.get(r)! + b.get(r)! }))
+    .sort((x, y) => x.sp! - y.sp! || y.score - x.score || x.ms - y.ms);
+}
 export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
+  if (kind === 'super') return rankSuper(board);
   return [...board].sort((a, b) => (b.score - a.score) || (kind !== 'sensorial' ? a.ms - b.ms : 0)); // Seny and Superdiumenge: time breaks ties
 }
 /**
@@ -387,7 +408,7 @@ export const sureCheese = (kind: TvKind, r: BoardRow, day?: string) =>
 export function winners(kind: TvKind, board: BoardRow[], day?: string): string[] {
   const s = rankBoard(kind, board);
   if (!s.length || s[0].score <= 0) return [];
-  const top = s.filter((r) => r.score === s[0].score && (kind === 'sensorial' || r.ms === s[0].ms));
+  const top = s.filter((r) => r.score === s[0].score && (kind === 'sensorial' || r.ms === s[0].ms) && (kind !== 'super' || r.sp === s[0].sp));
   return s.filter((r) => top.includes(r) || sureCheese(kind, r, day)).map((r) => r.member_id);
 }
 
@@ -430,20 +451,20 @@ export const fmtMs = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',') + 
 
 
 // ───────────── Superdiumenge ─────────────
-/** Flags: real ones and fakes made from real ones (mirror / hue). Same pools as tv_flags in schema.sql (bank/banderes.json). */
-export interface FlagQ { code: string; fx: string | null }
+/** Flags (bank/banderes.json, generated by scripts/gen-flags.ts; same as tv_flags in schema.sql): real and fake, all as images. */
+/** easy: a real flag everybody knows → never asked as real (its fakes still are). */
+export interface FlagQ { id: string; real: boolean; label: string; easy?: boolean }
 export const FLAG_OPTIONS = ['Existeix', 'És inventada'];
-export function genFlags(r: Rand, real: string[], fake: FlagQ[]): { item: KnowItem; secret: KnowSecret }[] {
-  const nFake = randInt(r, 4, 6);
-  const qs: FlagQ[] = shuffle(r, [...shuffle(r, fake).slice(0, nFake), ...shuffle(r, real).slice(0, FLAG_ROUNDS - nFake).map((code) => ({ code, fx: null }))]);
+export const flagSrc = (id: string) => `${import.meta.env.BASE_URL}flags/${id}.svg`;
+export function genFlags(r: Rand, flags: FlagQ[]): { item: KnowItem; secret: KnowSecret }[] {
+  // almost half and half: 5 fakes half of the days, 4 or 6 otherwise (same as tv_ensure_day)
+  const u = r(), nFake = u < 0.5 ? 5 : u < 0.75 ? 4 : 6;
+  const qs = shuffle(r, [...shuffle(r, flags.filter((f) => !f.real)).slice(0, nFake), ...shuffle(r, flags.filter((f) => f.real && !f.easy)).slice(0, FLAG_ROUNDS - nFake)]);
   return qs.map((f) => ({
-    item: { cat: 'banderes', input: 'choice', q: 'Aquesta bandera existeix?', options: FLAG_OPTIONS, flag: f.code, fx: f.fx, limit_s: 8 },
-    secret: { answer: f.fx ? 1 : 0 },
+    item: { cat: 'banderes', input: 'choice', q: 'Aquesta bandera existeix?', options: FLAG_OPTIONS, img: f.id, limit_s: 8 },
+    secret: { answer: f.real ? 0 : 1, label: f.label },
   }));
 }
-/** CSS for a (possibly fake) flag. */
-export const flagStyle = (fx?: string | null): Record<string, string> =>
-  !fx ? {} : fx === 'x' ? { transform: 'scaleX(-1)' } : fx === 'y' ? { transform: 'scaleY(-1)' } : fx.startsWith('h') ? { filter: `hue-rotate(${fx.slice(1)}deg)` } : {};
 
 /**
  * La paperera: throw a paper ball into a bin with a fan blowing sideways. World in metres: x to the right, y up,
@@ -460,7 +481,11 @@ const PAPER_BASE: PaperLevel[] = [
 export const PAPER_THROWS = PAPER_BASE.length;
 export function paperLevels(p: PaperP): PaperLevel[] {
   const r = rng(p.seed);
-  return PAPER_BASE.map((l) => ({ D: Math.round((l.D + (r() - 0.5) * 0.6) * 10) / 10, wind: l.wind ? (r() < 0.5 ? -1 : 1) * l.wind : 0 }));
+  // wind: the level's base ± up to 0.8, to one decimal (e.g. 2.7, 3.4…), random side
+  return PAPER_BASE.map((l) => ({
+    D: Math.round((l.D + (r() - 0.5) * 0.6) * 10) / 10,
+    wind: l.wind ? (r() < 0.5 ? -1 : 1) * Math.max(0.3, Math.round((l.wind + (r() - 0.5) * 1.6) * 10) / 10) : 0,
+  }));
 }
 /** Launch speed so that, without wind, the ball crosses the rim height at horizontal distance R. */
 function paperSpeed(R: number) {

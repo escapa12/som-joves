@@ -13,5 +13,5 @@ export const LEXIC = lexic as BankQ[];
 export const GENERAL = general as BankQ[];
 export const ESPORTS = esports as BankQ[];
 export const CULTURA = cultura as BankQ[];
-export const FLAGS = banderes as { real: string[]; fake: FlagQ[] };
+export const FLAGS = banderes.flags as FlagQ[];
 export const PLACES = paisos as Place[];

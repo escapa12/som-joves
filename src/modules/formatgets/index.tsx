@@ -7,13 +7,14 @@ import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } fr
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
   CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme, dayRounds,
-  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, superFor, flagStyle,
+  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, superFor,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game, Paperera } from './games';
 import { Quiz } from './Quiz';
 import { Stats } from './StatsPage';
-import { Flag } from './Flag';
+import { Flag, FlagImg } from './Flag';
+import { warmup as FLAG_WARMUP } from './bank/banderes.json';
 import { awards, buildStats, roundOrder, trainLimit } from './stats';
 
 // Seny i Rauxa (id `formatgets`): a daily trivial. Seny (coneixement) and Rauxa (sentits) days alternate; the day's winner gets a wedge of
@@ -73,6 +74,7 @@ function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
   return [...by.entries()].map(([member_id, ps]) => ({
     member_id,
     score: ps.reduce((a, p) => a + (p.score ?? 0), 0),
+    p2: ps.reduce((a, p) => a + (isQ(items.find((i) => i.idx === p.idx)?.data) ? 0 : p.score ?? 0), 0),
     ms: items.reduce((a, it) => {
       const p = ps.find((x) => x.idx === it.idx);
       return a + (p?.ms ?? ((it.data as any).limit_s ?? 0) * 1000);
@@ -82,7 +84,7 @@ function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
 }
 
 const fmtScore = (kind: TvKind, r: BoardRow, rounds: number) =>
-  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : kind === 'super' ? `${r.score}/${SUPER_MAX} · ${fmtMs(r.ms)}` : `${Math.round(r.score)}/${rounds * 100}`;
+  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : kind === 'super' ? (r.sp != null ? `${r.sp} pts (${r.posA}r 🏳️ + ${r.posB}r 🗑️)` : `${r.score}/${SUPER_MAX}`) : `${Math.round(r.score)}/${rounds * 100}`;
 
 // ───────────────────────── Cheese ─────────────────────────
 export function Cheese({ n, kind, size = 64 }: { n: number; kind: TvKind; size?: number }) {
@@ -251,7 +253,7 @@ function HelpButton() {
           <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li><b>Formatget assegurat</b>: a Seny, si les encertes totes; a Rauxa, si fas {SURE_RAUXA} punts o més. Tothom qui ho aconsegueixi s'endú el tros, a més del guanyador del dia.</li>
-          <li>{KIND_INFO.super.emoji} <b>Superdiumenge</b>: alguns diumenges, el repte són dues proves especials, una de Seny i una de Rauxa. Qui guanyi s'endú un <b>formatget comodí</b> i tria si el vol a Seny o a Rauxa.</li>
+          <li>{KIND_INFO.super.emoji} <b>Superdiumenge</b>: alguns diumenges, el repte són dues proves especials, una de Seny i una de Rauxa. A cada prova sumes tants punts com el lloc on quedes (1r = 1 punt, 2n = 2…) i guanya qui en sumi <b>menys</b>; si hi ha empat, qui tingui més encerts en total i, després, qui hagi trigat menys a les banderes. Qui guanyi s'endú un <b>formatget comodí</b> i tria si el vol a Seny o a Rauxa.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Màxim 10 segons per pregunta. Si no la saps, «No ho sé» (compta com a fallada amb el temps sencer).</li>
           <li>Si surts a mitja pregunta o prova (enrere, una altra pantalla, tancar l'app), la perds: 0 punts. Les respostes dels altres les veus quan acabes.</li>
@@ -277,7 +279,7 @@ function TodayCard({ st }: { st: TvState | null }) {
         </div>
       </div>
       {st.finished ? (
-        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : st.kind === 'super' ? `${score}/${SUPER_MAX} punts` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
+        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : st.kind === 'super' ? `${score}/${SUPER_MAX} encerts (la classificació es fa per llocs)` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
       ) : (
         <span class="btn primary block">{done > 0 || st.mine.length > 0 ? `Continuar (${done}/${st.rounds})` : 'Jugar'}</span>
       )}
@@ -449,11 +451,9 @@ function WildCard({ days, season, meId }: { days: TvDay[]; season: ReturnType<ty
   );
 }
 
-/** Flags warm-up (2 examples, not scored) shown before the first flag. */
-const WARMUP: { code: string; fx: string | null; why: string }[] = [
-  { code: 'fr', fx: null, why: 'És la de França, tal qual.' },
-  { code: 'es', fx: 'x', why: 'És la d\'Espanya girada com en un mirall: l\'escut hauria d\'estar a l\'esquerra.' },
-];
+/** Flags warm-up (2 examples, not scored) shown before the first flag (never asked for real). */
+const WARMUP_WHY = ['És la de França, tal qual.', 'És la d\'Espanya girada com en un mirall: l\'escut hauria d\'estar a l\'esquerra.'];
+const WARMUP = (FLAG_WARMUP as { id: string; real: boolean }[]).map((f, i) => ({ ...f, why: WARMUP_WHY[i] ?? '' }));
 function FlagsIntro() {
   const [step, setStep] = useState(0);
   const [ans, setAns] = useState<number | null>(null);
@@ -462,19 +462,19 @@ function FlagsIntro() {
     <div class="stack" style={{ textAlign: 'left' }}>
       <span class="big center-text">{CAT_INFO.banderes.emoji}</span>
       <h2 class="center-text">{CAT_INFO.banderes.name}</h2>
-      <p style={{ margin: 0 }}>Sortiran {FLAG_ROUNDS} banderes. Algunes són de països de veritat i d'altres són inventades: girades, amb els colors canviats… Tens 8 segons per decidir si existeix. Guanya qui n'encerti més (i, si hi ha empat, qui trigui menys); després ve la paperera, que també compta.</p>
+      <p style={{ margin: 0 }}>Sortiran {FLAG_ROUNDS} banderes. Algunes són de països de veritat i d'altres són inventades: girades, amb els colors en un altre ordre… Tens 8 segons per decidir si existeix. Després ve la paperera. A cada prova sumes tants punts com el lloc on quedes (1r = 1, 2n = 2…) i guanya qui en sumi menys.</p>
       {step < WARMUP.length ? (
         <div class="card stack tight tv-super-test">
           <span class="small muted">Escalfament {step + 1} de {WARMUP.length} (no compta)</span>
-          <Flag iso={ex.code} fx={ex.fx} />
+          <FlagImg id={ex.id} />
           <div class="row small-gap">
             {FLAG_OPTIONS.map((o, i) => {
-              const right = (ex.fx ? 1 : 0) === i;
+              const right = (ex.real ? 0 : 1) === i;
               return <button type="button" class={'option grow' + (ans !== null ? (right ? ' right' : ans === i ? ' wrong' : '') : '')} disabled={ans !== null} onClick={() => setAns(i)}>{o}</button>;
             })}
           </div>
           {ans !== null && <>
-            <span class="small">{(ex.fx ? 1 : 0) === ans ? '✅ Correcte! ' : '❌ No! '}{ex.why}</span>
+            <span class="small">{(ex.real ? 0 : 1) === ans ? '✅ Correcte! ' : '❌ No! '}{ex.why}</span>
             <button type="button" class="btn small" onClick={() => { setStep(step + 1); setAns(null); }}>{step + 1 < WARMUP.length ? 'Següent exemple ›' : 'Entesos'}</button>
           </>}
         </div>
@@ -597,7 +597,7 @@ function Play() {
           ) : (
             <>
               <span class="big">{st.kind === 'super' ? CAT_INFO.banderes.emoji : '⏱️'}</span>
-              <p style={{ margin: 0 }}>{st.kind === 'super' ? 'Existeix o és inventada? 8 segons per bandera. Si hi ha empat, guanya qui trigui menys.' : 'Quan toquis el botó sortirà la pregunta i començarà el compte enrere. Respon ràpid: si hi ha empat d\'encerts, guanya qui trigui menys.'}</p>
+              <p style={{ margin: 0 }}>{st.kind === 'super' ? 'Existeix o és inventada? 8 segons per bandera. A igualtat d\'encerts, queda per davant qui trigui menys.' : 'Quan toquis el botó sortirà la pregunta i començarà el compte enrere. Respon ràpid: si hi ha empat d\'encerts, guanya qui trigui menys.'}</p>
             </>
           )}
           {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {noun}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
@@ -678,7 +678,7 @@ function Day({ day }: { day: string }) {
                 <>
                   <span class="tag" style={{ alignSelf: 'flex-start' }}>{CAT_INFO[d.cat as keyof typeof CAT_INFO].emoji} {CAT_INFO[d.cat as keyof typeof CAT_INFO].name}</span>
                   <b>{d.q}</b>
-                  {d.flag && <Flag iso={d.flag} fx={d.fx} small />}
+                  {d.flag && <Flag iso={d.flag} small />}{d.img && <FlagImg id={d.img} small />}
                   <span class="small">Resposta: <b class="tv-ok">{it.expected}</b></span>
                 </>
               ) : <b class="small">{GAME_INFO[d.game as TvGame].emoji} {GAME_INFO[d.game as TvGame].name}{roundLabel(d.game, d.params)}</b>}

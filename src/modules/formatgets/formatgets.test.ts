@@ -204,10 +204,18 @@ describe('Superdiumenge', () => {
     expect(dayKind('2026-12-27')).not.toBe('super');
     expect(superFor('2026-12-20')?.seny).toBe('geo');
   });
-  it('ranks by score then time, no guaranteed cheese, wildcard goes where chosen', () => {
-    const b = [row('a', 12, 60000), row('b', 12, 50000), row('c', 20, 99000)];
-    expect(rankBoard('super', b).map((r) => r.member_id)).toEqual(['c', 'b', 'a']);
-    expect(winners('super', [row('a', 12, 60000), row('b', 12, 50000)], '2026-12-20')).toEqual(['b']);
+  it('ranks by places (flags + paper bin), then hits, then time; no guaranteed cheese; wildcard goes where chosen', () => {
+    const r2 = (m: string, flags: number, paper: number, ms: number) => ({ member_id: m, score: flags + paper, p2: paper, ms, answered: 11 });
+    // a: flags 1st, paper 3rd → 4 · b: flags 2nd, paper 1st → 3 · c: flags 3rd, paper 2nd → 5
+    const b = [r2('a', 9, 2, 40000), r2('b', 7, 8, 50000), r2('c', 5, 5, 30000)];
+    const s = rankBoard('super', b);
+    expect(s.map((r) => r.member_id)).toEqual(['b', 'a', 'c']);
+    expect(s.map((r) => r.sp)).toEqual([3, 4, 5]);
+    expect(winners('super', b, '2026-12-20')).toEqual(['b']);
+    // same places → more hits wins; then less time
+    expect(winners('super', [r2('a', 9, 3, 40000), r2('b', 8, 6, 50000)], '2026-12-20')).toEqual(['b']); // 1+2=3 vs 2+1=3, hits 12 vs 14
+    expect(winners('super', [r2('a', 8, 3, 40000), r2('b', 8, 3, 50000)], '2026-12-20')).toEqual(['a']); // flags tie broken by time
+    expect(rankBoard('super', [r2('a', 8, 3, 40000), r2('b', 8, 3, 50000)]).map((r) => [r.posA, r.posB])).toEqual([[1, 1], [2, 1]]);
     const days: DayRow[] = [
       { day: '2026-12-20', kind: 'super' as const, game: null, board: [row('a', 15, 1), row('b', 9, 1)], wild: { a: 'sensorial' } },
       { day: '2026-12-27', kind: 'super' as const, game: null, board: [row('b', 15, 1)], wild: {} },
@@ -217,14 +225,17 @@ describe('Superdiumenge', () => {
     expect(st.cheeses.b).toEqual({ coneixement: 0, sensorial: 0 }); // not chosen yet
     expect(st.wins.b).toBe(1);
   });
-  it('flags: 10, 4–6 fakes, answer = fake', () => {
+  it('flags: 10 different, 4–6 fakes, answer = fake; warm-up never asked', () => {
+    for (const w of banderes.warmup) expect(banderes.flags.some((b) => b.id === w.id)).toBe(false);
     const r = rng(3);
     for (let k = 0; k < 200; k++) {
-      const f = genFlags(r, banderes.real, banderes.fake as any);
+      const f = genFlags(r, banderes.flags);
       expect(f).toHaveLength(FLAG_ROUNDS);
-      const fakes = f.filter((x) => (x.item as any).fx).length;
+      expect(new Set(f.map((x) => (x.item as any).img)).size).toBe(FLAG_ROUNDS);
+      const fakes = f.filter((x) => (x.secret as any).answer === 1).length;
       expect(fakes).toBeGreaterThanOrEqual(4); expect(fakes).toBeLessThanOrEqual(6);
-      for (const x of f) expect((x.secret as any).answer).toBe((x.item as any).fx ? 1 : 0);
+      for (const x of f) expect(banderes.flags.find((b) => b.id === (x.item as any).img)!.easy).not.toBe(true);
+      for (const x of f) expect((x.secret as any).answer).toBe(banderes.flags.find((b) => b.id === (x.item as any).img)!.real ? 0 : 1);
     }
   });
   it('paper bin: every level can be scored, too strong goes long', () => {
