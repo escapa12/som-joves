@@ -573,21 +573,61 @@ function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; 
   const top = P(0, PAPER.rim, l.D), bot = P(0, 0, l.D), rx = PAPER.rOpen * top.k, ry = rx * Math.min(0.55, Math.max(0.12, (1.5 - PAPER.rim) / (l.D + 0.6) * 1.3));
   const brx = PAPER.rOpen * 0.78 * bot.k, bry = brx * 0.3;
   const drawBall = (b: { x: number; y: number; z: number }) => {
-    const s = P(b.x, 0, b.z), p = P(b.x, b.y, b.z), r = Math.max(3, Math.min(34, PAPER.rBall * p.k));
+    const s = P(b.x, 0, b.z), p = P(b.x, b.y, b.z), r = Math.max(3, Math.min(34, PAPER.rBall * p.k)), rot = b.z * 2.2 + b.x;
     if (!inside) { g.fillStyle = '#0005'; g.beginPath(); g.ellipse(s.x, s.y, r, r * 0.35, 0, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = '#f4f1ea'; g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#b9b2a3'; g.lineWidth = Math.max(1, r * 0.12);
-    g.beginPath(); g.moveTo(p.x - r * 0.5, p.y - r * 0.2); g.lineTo(p.x, p.y + r * 0.1); g.lineTo(p.x + r * 0.4, p.y - r * 0.4); g.moveTo(p.x - r * 0.1, p.y + r * 0.5); g.lineTo(p.x + r * 0.2, p.y + r * 0.1); g.stroke();
+    drawCrumple(g, p.x, p.y, r, rot, scene);
+  };
+  // wire-mesh bin: back half → (ball inside) → front half, so a basket is seen through the mesh
+  const ring = (u: number) => ({ x: top.x + (bot.x - top.x) * u, y: top.y + (bot.y - top.y) * u, rx: rx + (brx - rx) * u, ry: ry + (bry - ry) * u });
+  const mesh = (front: boolean) => {
+    const a0 = front ? 0 : Math.PI, a1 = front ? Math.PI : 2 * Math.PI, lw = Math.max(1, 0.012 * top.k);
+    g.strokeStyle = front ? '#c9cfdc' : '#7d8496'; g.lineWidth = lw;
+    for (let k = 0; k <= 12; k++) {
+      const a = a0 + ((a1 - a0) * k) / 12;
+      g.beginPath(); g.moveTo(top.x + rx * Math.cos(a), top.y + ry * Math.sin(a)); g.lineTo(bot.x + brx * Math.cos(a), bot.y + bry * Math.sin(a)); g.stroke();
+    }
+    for (const u of [0.25, 0.5, 0.75]) { const q = ring(u); g.beginPath(); g.ellipse(q.x, q.y, q.rx, q.ry, 0, a0, a1); g.stroke(); }
   };
   const behind = ball && (inside || ball.z > l.D);
-  if (ball && behind) drawBall(ball);
   g.fillStyle = '#0006'; g.beginPath(); g.ellipse(bot.x, bot.y, brx * 1.15, bry * 1.3, 0, 0, Math.PI * 2); g.fill();
-  const body = g.createLinearGradient(top.x - rx, 0, top.x + rx, 0); body.addColorStop(0, '#6b7287'); body.addColorStop(0.5, '#a8afc2'); body.addColorStop(1, '#5d6378');
-  g.fillStyle = body; g.beginPath(); g.moveTo(top.x - rx, top.y); g.lineTo(bot.x - brx, bot.y); g.ellipse(bot.x, bot.y, brx, bry, 0, Math.PI, 0, true); g.lineTo(top.x + rx, top.y); g.closePath(); g.fill();
-  g.fillStyle = '#1d1a26'; g.beginPath(); g.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2); g.fill();
-  if (ball && inside) drawBall(ball); // seen through the opening for a moment
-  g.strokeStyle = '#d6dbe6'; g.lineWidth = Math.max(1.5, 0.025 * top.k); g.beginPath(); g.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+  if (ball && behind && !inside) drawBall(ball);
+  g.fillStyle = '#2a2836'; g.beginPath(); g.ellipse(bot.x, bot.y, brx, bry, 0, 0, Math.PI * 2); g.fill(); // floor of the bin
+  mesh(false);
+  if (ball && inside) drawBall(ball);
+  g.fillStyle = '#a8afc222'; g.beginPath(); g.moveTo(top.x - rx, top.y); g.lineTo(bot.x - brx, bot.y); g.ellipse(bot.x, bot.y, brx, bry, 0, Math.PI, 0, true); g.lineTo(top.x + rx, top.y); g.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI); g.closePath(); g.fill();
+  mesh(true);
+  g.strokeStyle = '#e4e8f0'; g.lineWidth = Math.max(1.5, 0.03 * top.k); g.beginPath(); g.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = Math.max(1.2, 0.022 * bot.k); g.beginPath(); g.ellipse(bot.x, bot.y, brx, bry, 0, 0, Math.PI); g.stroke();
   if (ball && !behind) drawBall(ball);
+}
+
+/** The thrown "ball": crumpled banknotes (bank), a crumpled sheet of song lyrics (rehearsal room), an energy-bar wrapper (road). */
+function drawCrumple(g: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number, scene: PaperScene) {
+  const N = 9, pts: [number, number][] = [];
+  for (let i = 0; i < N; i++) { const a = rot + (i / N) * Math.PI * 2, rr = r * (0.86 + 0.14 * Math.abs(Math.sin(i * 2.7 + 1.3))); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+  const path = () => { g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); };
+  const base = scene === 'banc' ? '#a9d48f' : scene === 'bici' ? '#c9ced8' : '#f6f3ea';
+  g.save(); path(); g.fillStyle = base; g.fill(); g.clip();
+  const lw = Math.max(1, r * 0.1), ca = Math.cos(rot), sa = Math.sin(rot);
+  const L = (ax: number, ay: number, bx: number, by: number) => { g.beginPath(); g.moveTo(x + (ax * ca - ay * sa) * r, y + (ax * sa + ay * ca) * r); g.lineTo(x + (bx * ca - by * sa) * r, y + (bx * sa + by * ca) * r); g.stroke(); };
+  if (scene === 'banc') { // euro notes: green with a beige band and a €
+    g.fillStyle = '#e9dcb5'; g.beginPath(); g.ellipse(x - r * 0.25 * ca, y - r * 0.25 * sa, r * 0.45, r * 0.25, rot, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#5e9a4c'; g.lineWidth = lw; L(-0.8, -0.1, 0.1, 0.25); L(0.1, 0.25, 0.7, -0.4); L(-0.3, 0.6, 0.4, 0.4);
+    if (r > 7) { g.fillStyle = '#2f6b2a'; g.font = `800 ${Math.round(r * 0.8)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('€', x + r * 0.28, y + r * 0.1); }
+  } else if (scene === 'bici') { // foil wrapper with a coloured band
+    g.fillStyle = '#ff7a2f'; g.beginPath(); g.moveTo(x + (-1 * ca - -0.15 * sa) * r, y + (-1 * sa + -0.15 * ca) * r); g.lineTo(x + (1 * ca - -0.35 * sa) * r, y + (1 * sa + -0.35 * ca) * r); g.lineTo(x + (1 * ca - 0.15 * sa) * r, y + (1 * sa + 0.15 * ca) * r); g.lineTo(x + (-1 * ca - 0.35 * sa) * r, y + (-1 * sa + 0.35 * ca) * r); g.closePath(); g.fill();
+    g.strokeStyle = '#ffffffcc'; g.lineWidth = lw; L(-0.6, -0.55, -0.1, -0.7); L(0.2, 0.55, 0.65, 0.35);
+    g.strokeStyle = '#8b93a3'; L(-0.7, 0.5, 0.2, -0.1); L(0.3, -0.5, 0.8, 0.1);
+  } else { // song lyrics: ruled lines + scribbles + a note
+    g.strokeStyle = '#8fb3e8'; g.lineWidth = Math.max(0.8, r * 0.06);
+    for (const v of [-0.5, -0.15, 0.2, 0.55]) L(-1, v, 1, v);
+    g.strokeStyle = '#33313d'; g.lineWidth = Math.max(0.8, r * 0.07);
+    L(-0.7, -0.3, 0.1, -0.3); L(-0.6, 0.05, 0.5, 0.05); L(-0.5, 0.38, 0.2, 0.38);
+    g.strokeStyle = '#b9b2a3'; g.lineWidth = lw; L(-0.8, -0.7, 0.3, 0.6);
+    if (r > 7) { g.fillStyle = '#c0392b'; g.font = `700 ${Math.round(r * 0.7)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('♪', x + r * 0.45, y - r * 0.35); }
+  }
+  g.restore();
+  path(); g.strokeStyle = '#00000040'; g.lineWidth = Math.max(1, r * 0.08); g.stroke();
 }
 
 /** La paperera: 10 throws (one attempt each) or, with `train`, unlimited practice at any level. */
