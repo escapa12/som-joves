@@ -215,10 +215,23 @@ function bancDynamic(g: G, P: Proj, faces: SceneFace[], t: number) {
     g.fillStyle = '#d0263c'; g.beginPath(); g.moveTo(-0.035, -1.38 + bob); g.lineTo(0.035, -1.38 + bob); g.lineTo(0.06, -1.0 + bob); g.lineTo(0, -0.92 + bob); g.lineTo(-0.06, -1.0 + bob); g.closePath(); g.fill();
     g.fillStyle = '#1b2539'; g.beginPath(); g.moveTo(-0.11, -1.42 + bob); g.lineTo(-0.2, -1.42 + bob); g.lineTo(-0.02, -0.95 + bob); g.closePath(); g.fill();
     g.beginPath(); g.moveTo(0.11, -1.42 + bob); g.lineTo(0.2, -1.42 + bob); g.lineTo(0.02, -0.95 + bob); g.closePath(); g.fill();
-    // arms to the keyboard
-    line(g, [-0.26, -1.3 + bob, -0.3, -0.98, -0.12, -0.86 - type], '#25324d', 0.13);
-    line(g, [0.26, -1.3 + bob, 0.3, -0.98, 0.12, -0.86 - (0.02 - type)], '#25324d', 0.13);
-    circ(g, -0.1, -0.86 - type, 0.055, SKIN); circ(g, 0.1, -0.86 - (0.02 - type), 0.055, SKIN);
+    // arms to the keyboard: sleeves rolled up to the elbow, bare forearms; tattoos (palm trees + birds) on his right arm
+    const yl = -0.86 - type, yr = -0.86 - (0.02 - type);
+    line(g, [-0.26, -1.3 + bob, -0.31, -1.0], '#25324d', 0.14);
+    line(g, [0.26, -1.3 + bob, 0.31, -1.0], '#25324d', 0.14);
+    line(g, [-0.31, -1.0, -0.12, yl], SKIN, 0.12); line(g, [0.31, -1.0, 0.12, yr], SKIN, 0.12);
+    line(g, [-0.335, -1.04, -0.285, -0.96], '#e8e8ee', 0.07, 'butt'); line(g, [0.335, -1.04, 0.285, -0.96], '#e8e8ee', 0.07, 'butt'); // rolled cuffs
+    circ(g, -0.1, yl, 0.055, SKIN); circ(g, 0.1, yr, 0.055, SKIN);
+    // tattoos on the left-hand forearm (his right): a palm tree and two birds
+    { const ax = -0.31, ay = -1.0, bx = -0.12, by = yl, at = (u: number) => [ax + (bx - ax) * u, ay + (by - ay) * u];
+      const [px, py] = at(0.4);
+      line(g, [px, py + 0.05, px + 0.012, py - 0.03], '#7a4a22', 0.02);                                   // trunk
+      for (const d of [-1, 1]) line(g, [px + 0.012, py - 0.03, px + 0.012 + d * 0.05, py - 0.008], '#1f8a4c', 0.017); // fronds
+      line(g, [px + 0.012, py - 0.03, px + 0.03, py - 0.07], '#1f8a4c', 0.017);
+      line(g, [px + 0.012, py - 0.03, px - 0.015, py - 0.068], '#1f8a4c', 0.017);
+      const [qx, qy] = at(0.8);
+      for (const [ox, oy] of [[-0.018, -0.014], [0.02, 0.008]]) line(g, [qx + ox - 0.018, qy + oy - 0.009, qx + ox, qy + oy, qx + ox + 0.018, qy + oy - 0.009], '#23305a', 0.011); // birds
+    }
     g.fillStyle = SKIN; g.fillRect(-0.06, -1.52 + bob, 0.12, 0.13);
     head(g, 0, -1.76 + bob, 0.26, 'MonkiBusiness', faces);
   });
@@ -237,7 +250,7 @@ function bancDynamic(g: G, P: Proj, faces: SceneFace[], t: number) {
     g.fillStyle = '#e8c35a'; rr(g, 0, 0, 1.0, 0.24, 0.03); g.fill();
     txt(g, 'SR. MONKI', 0.5, 0.125, 0.15, '#3a2a10');
   });
-  onWallZ(g, P, dz0 - 0.01, -2.55, 0.34, (g) => { txt(g, 'Director (de res)', 0.4, 0.06, 0.09, '#e9d4b0', 'center', '600'); });
+  onWallZ(g, P, dz0 - 0.01, -2.55, 0.34, (g) => { txt(g, 'Subdirector', 0.4, 0.06, 0.09, '#e9d4b0', 'center', '600'); });
 }
 
 // ───────────────────────── scene: assaig ─────────────────────────
