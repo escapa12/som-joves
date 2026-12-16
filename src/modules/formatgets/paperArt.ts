@@ -33,6 +33,18 @@ function load(src: string): HTMLImageElement | null {
   return i.complete && i.naturalWidth > 0 ? i : null;
 }
 
+/** Text that fits a box (w × h px): the largest size up to maxPx that fits. Serif or sans. */
+function fit(g: G, text: string, x: number, y: number, w: number, h: number, color: string, weight = '800', serif = false, stroke?: string) {
+  const fam = serif ? 'Georgia, "Times New Roman", serif' : 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  let size = h;
+  g.font = `${weight} ${size}px ${fam}`;
+  const tw = g.measureText(text).width;
+  if (tw > w) size = (size * w) / tw;
+  if (size < 2.5) return;
+  g.font = `${weight} ${size}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (stroke) { g.lineWidth = Math.max(1, size * 0.12); g.strokeStyle = stroke; g.lineJoin = 'round'; g.strokeText(text, x, y); }
+  g.fillStyle = color; g.fillText(text, x, y);
+}
 function label(g: G, text: string, x: number, y: number, size: number, color: string, weight = '800') {
   if (size < 4) return;
   g.font = `${weight} ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
@@ -52,7 +64,8 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
       const fl = (t % 9) < 0.5 && Math.sin(t * 60) > 0;
       if (fl) { g.fillStyle = '#00000059'; g.fillRect(f.x(0.472), f.y(0.03), f.x(0.53) - f.x(0.472), f.y(0.146) - f.y(0.03)); }
       // big sign above the counter
-      label(g, 'BANC', f.x(0.487), f.y(0.313), (f.y(0.326) - f.y(0.3)) * 1.25, '#2a5a3a', '900');
+      // big sign above the counter (sign box ≈ x 0.37–0.605, y 0.3–0.326)
+      fit(g, 'ARQUIA BANC', f.x(0.487), f.y(0.3135), (f.x(0.6) - f.x(0.375)) * 0.88, (f.y(0.326) - f.y(0.301)) * 0.8, '#1f3b5c', '800', true);
       // wall clock: real time
       const cx = f.x(0.717), cy = f.y(0.322), r = 0.029 * f.W * f.s, d = new Date();
       const hand = (a: number, len: number, lw: number, col: string) => {
@@ -65,9 +78,10 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
       hand((sec / 60) * Math.PI * 2, r * 0.85, r * 0.04, '#b8323a');
       g.fillStyle = '#2b2118'; g.beginPath(); g.arc(cx, cy, Math.max(1, r * 0.08), 0, Math.PI * 2); g.fill();
       // name plate on the desk
-      const ph = f.y(0.633) - f.y(0.617);
-      label(g, 'SR. MONKI', f.x(0.196), f.y(0.621), ph * 0.55, '#3a2a10');
-      label(g, 'Subdirector', f.x(0.196), f.y(0.631), ph * 0.32, '#3a2a10', '600');
+      // name plate on the desk (≈ x 0.145–0.247, y 0.617–0.633): name and, below, the job
+      const pw2 = (f.x(0.243) - f.x(0.149)), ph = f.y(0.633) - f.y(0.617);
+      fit(g, 'SR. MONKI', f.x(0.196), f.y(0.6215), pw2 * 0.9, ph * 0.46, '#3a2a10', '800');
+      fit(g, 'Subdirector', f.x(0.196), f.y(0.6295), pw2 * 0.8, ph * 0.34, '#3a2a10', '600');
       // the poster on the left wall
       const pw = f.x(0.115) - f.x(0.035);
       label(g, '0,01%', f.x(0.074), f.y(0.35), pw * 0.32, '#b8323a', '900');
