@@ -528,6 +528,15 @@ function ResultCard({ kind, r, onNext, last, skipped, paper }: { kind: TvKind; r
   );
 }
 
+/** Progress dot of a played round: green right / red wrong (questions); green / amber / red by score (games). */
+function dotClass(kind: TvKind, i: number, m: { answered: boolean; score: number | null } | undefined): string {
+  if (!m?.answered) return '';
+  const s = m.score ?? 0;
+  if (kind === 'coneixement' || (kind === 'super' && i < FLAG_ROUNDS)) return s > 0 ? 'on' : 'ko';
+  const pct = kind === 'super' ? (s / PAPER_THROWS) * 100 : s;
+  return pct >= 70 ? 'on' : pct >= 40 ? 'meh' : 'ko';
+}
+
 function Play() {
   const st = useTvState();
   const [cur, setCur] = useState<TvItem | null>(null);
@@ -576,7 +585,7 @@ function Play() {
   return (
     <div class="page">
       <Header title={`${info.emoji} ${info.name}`} back="formatgets" right={<HelpButton />} />
-      <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i < done ? 'on' : i === idx ? 'cur' : ''} />)}</div>
+      <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i === idx && !(cur && res) ? 'cur' : dotClass(st.kind, i, st.mine.find((m) => m.idx === i))} />)}</div>
 
       {!cur && st.finished && (
         <Empty emoji="✅" text="Ja has jugat el repte d'avui.">
