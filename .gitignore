@@ -2,3 +2,4 @@ node_modules
 dist
 .env.local
 supabase/seed.local.sql
+art-src/

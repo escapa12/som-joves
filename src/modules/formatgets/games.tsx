@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
+import { preloadArt } from './paperArt';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -642,7 +643,7 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   const cv = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const raf = useRef(0), fly = useRef(0), fanA = useRef(0), sent = useRef(false);
-  useEffect(() => () => cancelAnimationFrame(fly.current), []);
+  useEffect(() => { preloadArt(); return () => cancelAnimationFrame(fly.current); }, []);
   const done = !train && (shots.length >= PAPER_THROWS || !!result);
   const level = train ? trainL : levels[Math.min(i, PAPER_THROWS - 1)];
   const scene = sceneForThrow(train ? tLevel : Math.min(i, PAPER_THROWS - 1));

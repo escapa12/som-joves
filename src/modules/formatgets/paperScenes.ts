@@ -1,3 +1,4 @@
+import { drawArtBackground } from './paperArt';
 // Backgrounds for "La paperera": three cartoon scenes (bank office, rehearsal room, country road)
 // drawn with plain canvas 2D paths, using the game's perspective camera so everything sits on the floor.
 // Layout rule: the central lane (|x| < 1.3 m, z < 9 m) stays clear for the bin, the fan and the ball.
@@ -581,6 +582,7 @@ function staticLayer(scene: PaperScene, w: number, h: number, dpr: number, P: Pr
 
 /** Draws the whole background (wall/sky, floor/ground, decoration, people) for a scene. Called every frame BEFORE the bin, fan and ball. t = seconds. */
 export function drawPaperBackground(g: CanvasRenderingContext2D, w: number, h: number, scene: PaperScene, P: (x: number, y: number, z: number) => { x: number; y: number; k: number }, faces: SceneFace[], t: number): void {
+  if (drawArtBackground(g, w, h, scene, P, faces, t)) return; // illustrated version, when the image exists
   const m = g.getTransform(), dpr = Math.abs(m.a) || 1;
   g.save();
   g.drawImage(staticLayer(scene, w, h, dpr, P), 0, 0, w, h);
