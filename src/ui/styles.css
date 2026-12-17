@@ -502,3 +502,12 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-stable .l { text-align: left; }
 .tv-stable tr.tap { cursor: pointer; }
 .tv-stable small { font-size: .68rem; }
+
+/* paper bin: full-screen layer (training and the real game) */
+body.tv-noscroll { overflow: hidden; }
+.tv-full { position: fixed; inset: 0; z-index: 1000; background: var(--bg, #15131f); overflow-y: auto; overscroll-behavior: contain;
+  padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); }
+.tv-full-in { display: flex; flex-direction: column; gap: .5rem; margin: 0 auto; width: min(100%, calc((100dvh - 7.5rem) / 1.3)); }
+.tv-full .tv-esq-wrap { max-width: none; }
+.tv-full-top { align-items: center; gap: .5rem; min-height: 2.4rem; }
+.tv-warn { display: flex; flex-direction: column; gap: .3rem; padding: .7rem .8rem; border-radius: var(--radius); background: #ffcc3322; border: 1px solid #ffcc3366; }

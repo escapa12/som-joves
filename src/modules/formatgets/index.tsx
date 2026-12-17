@@ -516,15 +516,41 @@ function FlagsIntro() {
   );
 }
 /** Paper bin: rules + unlimited practice before the one real attempt. */
-function PaperIntro() {
+/** Full-screen layer for the paper bin (real fullscreen where the browser allows it, e.g. Android; a fixed layer elsewhere). */
+function FullScreen({ children }: { children: preact.ComponentChildren }) {
+  useEffect(() => {
+    const el = document.documentElement as any;
+    try { const pr = el.requestFullscreen?.({ navigationUI: 'hide' }) ?? el.webkitRequestFullscreen?.(); pr?.catch?.(() => {}); } catch { /* not allowed: the fixed layer is enough */ }
+    document.body.classList.add('tv-noscroll');
+    return () => {
+      document.body.classList.remove('tv-noscroll');
+      const d = document as any;
+      if (d.fullscreenElement) d.exitFullscreen?.().catch(() => {}); else if (d.webkitFullscreenElement) d.webkitExitFullscreen?.();
+    };
+  }, []);
+  return <div class="tv-full"><div class="tv-full-in">{children}</div></div>;
+}
+
+function PaperIntro({ onPlay, busy }: { onPlay: () => void; busy: boolean }) {
+  const [train, setTrain] = useState(false);
   const seed = useMemo(() => (Math.random() * 2 ** 31) | 0, []);
   return (
     <div class="stack" style={{ textAlign: 'left' }}>
       <span class="big center-text">{GAME_INFO.paperera.emoji}</span>
       <h2 class="center-text">{GAME_INFO.paperera.name}</h2>
       <p style={{ margin: 0 }}>{GAME_INFO.paperera.how}</p>
-      <p class="small muted" style={{ margin: 0 }}>Entrena tant com vulguis (tria el nivell amb les fletxes). Quan comencis de veritat, cada tir té 2 intents: si falles el primer, repeteixes el mateix tir. Desempata qui faci menys intents.</p>
-      <Paperera params={{ seed }} train onSubmit={() => {}} result={null} busy={false} resumed={false} />
+      <div class="tv-warn">
+        <b>⚠️ Entrena abans de jugar si no vols quedar en ridícul!</b>
+        <span class="small">L'entrenament és il·limitat i no compta. La partida de veritat només es juga un cop: 10 tirs amb 2 intents cadascun, i si surts a mitges perds la prova.</span>
+      </div>
+      <button class="btn block" onClick={() => setTrain(true)}>🏋️ Entrenar</button>
+      <button class="btn primary block" disabled={busy} onClick={onPlay}>{busy ? '…' : '🗑️ Jugar la partida'}</button>
+      {train && (
+        <FullScreen>
+          <div class="row tv-full-top"><b class="grow">🏋️ Entrenament</b><button class="btn" onClick={() => setTrain(false)}>✕ Tancar</button></div>
+          <Paperera params={{ seed }} train onSubmit={() => {}} result={null} busy={false} resumed={false} />
+        </FullScreen>
+      )}
     </div>
   );
 }
@@ -629,7 +655,7 @@ function Play() {
       {!cur && !st.finished && (
         <div class="card stack center-text tv-intro">
           <span class="small muted">{st.kind === 'super' ? (idx < FLAG_ROUNDS ? `${KIND_INFO.super.emoji} Bandera ${idx + 1} de ${FLAG_ROUNDS}` : `${KIND_INFO.super.emoji} Prova final`) : `${st.kind === 'coneixement' ? 'Pregunta' : 'Prova'} ${idx + 1} de ${st.rounds}`}</span>
-          {st.kind === 'super' && idx === 0 && !started ? <FlagsIntro /> : nextGame === 'paperera' && !started ? <PaperIntro /> : nextGame ? (
+          {st.kind === 'super' && idx === 0 && !started ? <FlagsIntro /> : nextGame === 'paperera' && !started ? <PaperIntro onPlay={start} busy={busy} /> : nextGame ? (
             <>
               <span class="big">{GAME_INFO[nextGame].emoji}</span>
               <h2>{GAME_INFO[nextGame].name}</h2>
@@ -643,18 +669,24 @@ function Play() {
             </>
           )}
           {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {noun}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
-          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : nextGame === 'paperera' ? 'Comença de veritat (2 intents per tir)' : 'Comença'}</button>
+          {!(nextGame === 'paperera' && !started) && <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : 'Comença'}</button>}
         </div>
       )}
 
-      {cur && (curQ ? (
+      {cur && !curQ && (cur.data as any).game === 'paperera' ? (
+        <FullScreen>
+          <div class="row tv-full-top"><b class="grow">{GAME_INFO.paperera.emoji} {GAME_INFO.paperera.name}</b>{res && <button class="btn" onClick={next}>✕</button>}</div>
+          <Game key={cur.idx} game="paperera" params={(cur.data as any).params} resumed={cur.resumed} onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
+          {res && <ResultCard kind="sensorial" paper r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
+        </FullScreen>
+      ) : cur && (curQ ? (
         <Quiz key={cur.idx} item={cur.data as KnowItem} elapsedMs={cur.elapsed_ms} onSubmit={submit} busy={busy}
           result={res ? { answer: res.answer, correct: res.r.correct, expected: res.r.expected } : null} />
       ) : (
         <Game key={cur.idx} game={(cur.data as any).game} params={(cur.data as any).params} resumed={cur.resumed}
           onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
       ))}
-      {cur && res && <ResultCard kind={curQ ? 'coneixement' : 'sensorial'} paper={(cur.data as any)?.game === 'paperera'} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
+      {cur && res && (curQ || (cur.data as any).game !== 'paperera') && <ResultCard kind={curQ ? 'coneixement' : 'sensorial'} paper={(cur.data as any)?.game === 'paperera'} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
     </div>
   );
 }
