@@ -1268,7 +1268,7 @@ create table if not exists tv_lexic (id int primary key, q text not null, a text
 create table if not exists tv_general (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_esports (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_cultura (id int primary key, q text not null, a text not null, w text[] not null);
--- Superdiumenge «Banderes de mentida»: real and fake flags; the image is public/flags/<id>.svg (scripts/gen-flags.ts).
+-- Superdiumenge «Banderes»: real and fake flags; the image is public/flags/<id>.svg (scripts/gen-flags.ts).
 create table if not exists tv_flags (id text primary key, real boolean not null, label text not null);
 alter table tv_flags add column if not exists easy boolean not null default false; -- real flag everybody knows: never asked as real
 -- Superdiumenge: where each winner put the wildcard wedge (comodí).
@@ -1853,7 +1853,7 @@ begin
   insert into tv_days(day, kind) values (p_day, v_kind);
 
   if v_kind = 'super' then
-    -- 0–9 «Banderes de mentida»: 4–6 fakes + real ones, least recently used, shuffled; 10 «La paperera» (client-side game).
+    -- 0–9 «Banderes»: 4–6 fakes + real ones, least recently used, shuffled; 10 «La paperera» (client-side game).
     -- (The two warm-up flags are not in tv_flags.)
     v_frac := random(); k := case when v_frac < 0.5 then 5 when v_frac < 0.75 then 4 else 6 end; i := 0; -- almost half and half
     for b in

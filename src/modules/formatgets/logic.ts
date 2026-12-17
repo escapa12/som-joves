@@ -38,7 +38,7 @@ export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
   general: { name: 'Cultura general', emoji: '📚' },
   esports: { name: 'Esports', emoji: '⚽' },
   cultura: { name: 'Cultura', emoji: '🎬' },
-  banderes: { name: 'Banderes de mentida', emoji: '🏳️' },
+  banderes: { name: 'Banderes', emoji: '🏳️' },
 };
 
 // ───────────── day plan ─────────────
