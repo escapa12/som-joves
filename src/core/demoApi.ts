@@ -3,7 +3,7 @@ import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
 import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow, TvRoundRow } from './types';
-import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, pick, genFlags, scoreSensorial, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
+import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, pick, genFlags, scoreSensorial, paperAttempts, isPaperData, PAPER_THROWS, PAPER_TRIES, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -33,7 +33,7 @@ interface DemoState extends AppData {
 
 const KEY = 'somjoves-demo-v1';
 /** Bump when the shape of the demo's Seny i Rauxa data changes: old data is discarded on load. */
-const TV_DEMO_VERSION = 4;
+const TV_DEMO_VERSION = 5;
 const uid = () => (crypto as any).randomUUID?.() ?? Math.random().toString(36).slice(2);
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 
@@ -92,8 +92,16 @@ function fakeSens(it: { data: TvData }): unknown {
   if (game === 'angle') return Math.max(0, Math.round(p.target + n() * 20));
   if (game === 'split') return Math.round((p.target + n() * 0.09) * 1000) / 1000;
   if (game === 'track') return Math.round(p.land + n() * 110);
-  if (game === 'paperera') return Array.from({ length: 10 }, (_, k) => ({ in: Math.random() < 0.75 - k * 0.06, v: 'x' }));
+  if (game === 'paperera') return Array.from({ length: 10 }, (_, k) => { const p = 0.75 - k * 0.06; return Math.random() < p ? { in: true, v: 'in', n: 1 } : { in: Math.random() < p * 0.7, v: 'x', n: 2 }; });
   return Math.round(2000 + Math.random() * 11000);
+}
+
+/** Board times: ms = answer time (paper bin excluded), t2 = paper bin attempts (its play's ms; 20 if not played). */
+function tvTimes(items: { data: TvData }[], ps: ({ ms: number | null } | undefined)[]) {
+  return {
+    ms: ps.reduce((a, p, idx) => a + (isPaperData(items[idx].data) ? 0 : p?.ms ?? ((items[idx].data as any).limit_s ?? 0) * 1000), 0),
+    t2: ps.reduce((a, p, idx) => a + (isPaperData(items[idx].data) ? p?.ms ?? PAPER_THROWS * PAPER_TRIES : 0), 0),
+  };
 }
 
 export class DemoApi implements Api {
@@ -549,15 +557,15 @@ export class DemoApi implements Api {
       if (demoSuper && this.s.me) {
         if (!who.includes(this.s.me)) who.push(this.s.me);
         d.items.forEach((it, idx) => this.tvP.push({ day, idx, member_id: this.s.me!, started: Date.now() - 1200, answered: Date.now(),
-          answer: 'input' in it.data ? (it.secret as any).answer : Array.from({ length: 10 }, () => ({ in: true, v: 'in' })),
-          correct: 'input' in it.data ? true : null, score: 'input' in it.data ? 1 : 10, ms: 'input' in it.data ? 1200 : 0 }));
+          answer: 'input' in it.data ? (it.secret as any).answer : Array.from({ length: 10 }, () => ({ in: true, v: 'in', n: 1 })),
+          correct: 'input' in it.data ? true : null, score: 'input' in it.data ? 1 : 10, ms: 'input' in it.data ? 1200 : PAPER_THROWS }));
       }
       for (const m of who) if (!(demoSuper && m === this.s.me)) d.items.forEach((it, idx) => {
         const know = 'input' in it.data;
         const ok = Math.random() < 0.62, ms = Math.round(1500 + Math.random() * 8300);
         const ans = know ? fakeAnswer(it, ok) : fakeSens(it);
         this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: ans,
-          correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, ans).score, ms });
+          correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, ans).score, ms: isPaperData(it.data) ? paperAttempts(ans) : ms });
       });
     }
     this.save();
@@ -584,7 +592,7 @@ export class DemoApi implements Api {
     this.need(!p || p.answered === null, 'ronda_jugada');
     if (p) { // started and never answered: the round is lost (same rule as tv_start)
       const lim = (d.items[idx].data as any).limit_s;
-      Object.assign(p, { answered: Date.now(), answer: null, score: 0, correct: 'input' in d.items[idx].data ? false : null, ms: (d.items[idx].data as any).game === 'paperera' ? 0 : lim ? lim * 1000 : Date.now() - p.started });
+      Object.assign(p, { answered: Date.now(), answer: null, score: 0, correct: 'input' in d.items[idx].data ? false : null, ms: (d.items[idx].data as any).game === 'paperera' ? PAPER_THROWS * PAPER_TRIES : lim ? lim * 1000 : Date.now() - p.started });
       this.save();
       return { idx, kind: d.kind, resumed: false, elapsed_ms: 0, lost: true } as TvItem;
     }
@@ -605,7 +613,7 @@ export class DemoApi implements Api {
     } else {
       const res = scoreSensorial((it.data as any).game, (it.data as any).params, answer);
       score = res.score; expected = res.expected;
-      if ((it.data as any).game === 'paperera') ms = 0;
+      if ((it.data as any).game === 'paperera') ms = paperAttempts(answer);
     }
     Object.assign(p!, { answered: Date.now(), answer, correct, score, ms }); this.save();
     return { score, correct, ms, timeout, expected };
@@ -627,7 +635,7 @@ export class DemoApi implements Api {
       return { day: d.day, kind: d.kind, game: null, wild: d.kind === 'super' ? Object.fromEntries((this.s.tvWild ?? []).filter((w) => w.day === d.day).map((w) => [w.member_id, w.kind])) : null, board: ms.map((m) => {
         const ps = d.items.map((it, idx) => this.tvP.find((p) => p.day === d.day && p.idx === idx && p.member_id === m));
         return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + ('input' in d.items[idx].data ? 0 : p?.score ?? 0), 0),
-          ms: ps.reduce((a, p, idx) => a + (p?.ms ?? ((d.items[idx].data as any).limit_s ?? 0) * 1000), 0),
+          ...tvTimes(d.items, ps),
           answered: ps.filter((p) => p?.answered).length };
       }) };
     });
@@ -639,7 +647,7 @@ export class DemoApi implements Api {
     return ms.map((m) => {
       const ps = d.items.map((_, idx) => this.tvP.find((p) => p.day === day && p.idx === idx && p.member_id === m && p.answered !== null));
       return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + ('input' in d.items[idx].data ? 0 : p?.score ?? 0), 0),
-        ms: ps.reduce((a, p, idx) => a + (p?.ms ?? ((d.items[idx].data as any).limit_s ?? 0) * 1000), 0), answered: ps.filter(Boolean).length };
+        ...tvTimes(d.items, ps), answered: ps.filter(Boolean).length };
     });
   }
   async tvStats(): Promise<TvStatRow[]> {
@@ -695,6 +703,7 @@ export class DemoApi implements Api {
       this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : fakeSens(it), correct: know ? ok : null, score: 0, ms });
       const last = this.tvP[this.tvP.length - 1];
       last.score = know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, last.answer).score;
+      if (isPaperData(it.data)) last.ms = paperAttempts(last.answer);
     });
     this.save();
   }

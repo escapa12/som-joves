@@ -7,7 +7,7 @@ import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } fr
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
   CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme, dayRounds,
-  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, superFor,
+  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, PAPER_TRIES, isPaperData, superFor,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game, Paperera } from './games';
@@ -77,8 +77,9 @@ function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
     p2: ps.reduce((a, p) => a + (isQ(items.find((i) => i.idx === p.idx)?.data) ? 0 : p.score ?? 0), 0),
     ms: items.reduce((a, it) => {
       const p = ps.find((x) => x.idx === it.idx);
-      return a + (p?.ms ?? ((it.data as any).limit_s ?? 0) * 1000);
+      return a + (isPaperData(it.data) ? 0 : p?.ms ?? ((it.data as any).limit_s ?? 0) * 1000);
     }, 0),
+    t2: items.reduce((a, it) => a + (isPaperData(it.data) ? ps.find((x) => x.idx === it.idx)?.ms ?? PAPER_THROWS * PAPER_TRIES : 0), 0),
     answered: ps.filter((p) => p.answered).length,
   }));
 }
@@ -102,6 +103,33 @@ export function Cheese({ n, kind, size = 64 }: { n: number; kind: TvKind; size?:
 
 function Pos({ i }: { i: number }) {
   return <span class="tv-pos">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>;
+}
+
+/** Superdiumenge classification: hits per test, paper bin attempts and points (1 per place in each test, fewest wins). */
+function SuperTable({ board, meId, win, rounds, link = false, note }: { board: BoardRow[]; meId: string | null; win: string[]; rounds: number; link?: boolean; note?: string }) {
+  return (
+    <div class="tv-stable-wrap">
+      <table class="tv-stable">
+        <thead><tr><th /><th class="l">Nom</th><th title="Banderes encertades (de 10) · posició">🏳️<br /><span>Banderes</span></th><th title="Cistelles (de 10) · posició">🗑️<br /><span>Cistelles</span></th><th title="Intents a la paperera">🔁<br /><span>Intents</span></th><th title="Punts (1 per posició a cada prova; menys és millor)">Σ<br /><span>Punts</span></th></tr></thead>
+        <tbody>
+          {board.map((r, i) => {
+            const open = link ? () => go('formatgets/p/' + r.member_id) : undefined, paper = r.answered >= rounds;
+            return (
+              <tr class={(r.member_id === meId ? 'tv-me' : '') + (link ? ' tap' : '')} onClick={open}>
+                <td><Pos i={i} /></td>
+                <td class="l nm">{memberById(r.member_id)?.nickname ?? '?'}{win.includes(r.member_id) && ' 🧀'}</td>
+                <td>{r.score - (r.p2 ?? 0)}<small class="muted"> · {r.posA}r</small></td>
+                <td>{paper ? <>{r.p2 ?? 0}<small class="muted"> · {r.posB}r</small></> : <span class="muted">–</span>}</td>
+                <td>{paper ? r.t2 ?? '–' : <span class="muted">–</span>}</td>
+                <td><b>{r.sp}</b></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {note && <span class="muted small">{note}</span>}
+    </div>
+  );
 }
 
 // ───────────────────────── Main page ─────────────────────────
@@ -155,7 +183,12 @@ function Main() {
               <span class="muted small">{st.players === 0 ? 'Encara no ha jugat ningú: estrena-la tu ›' : st.players + (st.players === 1 ? ' persona ja ha jugat' : ' persones ja han jugat') + ' · toca per jugar ›'}</span>
             </a>
           ) : !todayBoard ? <p class="muted">Carregant…</p> : (
+            st.kind === 'super' ? (
             <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
+              <SuperTable board={todayBoard} meId={meId} win={leaders} rounds={st.rounds} />
+              <span class="muted small">Provisional fins a mitjanit · toca per veure les respostes ›</span>
+            </a>
+            ) : <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
               {todayBoard.map((r, i) => (
                 <div class={'row small-gap' + (r.member_id === meId ? ' tv-me' : '')}>
                   <Pos i={i} /><Avatar m={memberById(r.member_id)} size={30} />
@@ -408,7 +441,7 @@ function SuperSpin({ day }: { day: string }) {
         {done && (
           <div class="card stack tight tv-super-test">
             <div class="small">{CAT_INFO[def.seny].emoji} <b>{CAT_INFO[def.seny].name}</b>, versió especial: <b>{CAT_INFO.banderes.emoji} {CAT_INFO.banderes.name}</b>. {FLAG_ROUNDS} banderes: existeix o és inventada?</div>
-            <div class="small">{GAME_INFO.track.emoji} <b>Bàsquet</b>, versió especial: <b>{GAME_INFO.paperera.emoji} {GAME_INFO.paperera.name}</b>. Encistella el paper amb el ventilador en contra. Pots entrenar tant com vulguis, però de veritat només hi ha un intent.</div>
+            <div class="small">{GAME_INFO.track.emoji} <b>Bàsquet</b>, versió especial: <b>{GAME_INFO.paperera.emoji} {GAME_INFO.paperera.name}</b>. Encistella el paper amb el ventilador en contra. Pots entrenar tant com vulguis; de veritat, cada tir té 2 intents.</div>
             <div class="small">🧀 <b>Premi: formatget comodí.</b> El guanyador tria si el vol a Seny o a Rauxa.</div>
           </div>
         )}
@@ -490,7 +523,7 @@ function PaperIntro() {
       <span class="big center-text">{GAME_INFO.paperera.emoji}</span>
       <h2 class="center-text">{GAME_INFO.paperera.name}</h2>
       <p style={{ margin: 0 }}>{GAME_INFO.paperera.how}</p>
-      <p class="small muted" style={{ margin: 0 }}>Entrena tant com vulguis (tria el nivell amb les fletxes). Quan comencis de veritat, cada tir només té un intent.</p>
+      <p class="small muted" style={{ margin: 0 }}>Entrena tant com vulguis (tria el nivell amb les fletxes). Quan comencis de veritat, cada tir té 2 intents: si falles el primer, repeteixes el mateix tir. Desempata qui faci menys intents.</p>
       <Paperera params={{ seed }} train onSubmit={() => {}} result={null} busy={false} resumed={false} />
     </div>
   );
@@ -610,7 +643,7 @@ function Play() {
             </>
           )}
           {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {noun}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
-          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : nextGame === 'paperera' ? 'Comença de veritat (un sol intent)' : 'Comença'}</button>
+          <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : nextGame === 'paperera' ? 'Comença de veritat (2 intents per tir)' : 'Comença'}</button>
         </div>
       )}
 
@@ -664,7 +697,9 @@ function Day({ day }: { day: string }) {
 
       <section class="stack">
         <h3 class="section-title">Classificació</h3>
-        {board.length === 0 ? <p class="muted small">Ningú va jugar 🦗</p> : (
+        {board.length === 0 ? <p class="muted small">Ningú va jugar 🦗</p> : kind === 'super' ? (
+          <div class="card stack tight"><SuperTable board={board} meId={meId} win={w} rounds={items.length} link note={'Punts: 1 per posició a cada prova (banderes: encerts, després temps; paperera: cistelles, després menys intents). Guanya qui en té menys.' + (isToday ? ' 🧀 de moment.' : '')} /></div>
+        ) : (
           <div class="card stack tight">
             {board.map((r, i) => (
               <a class={'row small-gap' + (r.member_id === meId ? ' tv-me' : '')} href={href('formatgets/p/' + r.member_id)}>
@@ -717,7 +752,7 @@ function Day({ day }: { day: string }) {
 function roundLabel(game: TvGame, p: any): string {
   if (game === 'ovelles') return ` · ${p.n} ${OV_NOUN[ovTheme(p)].many}` + (p.others ? ` (també hi havia ${Object.entries(p.others).map(([t, v]) => `${v} ${OV_NOUN[t as keyof typeof OV_NOUN].many}`).join(' i ')})` : '');
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
-  if (game === 'paperera') return ' · 10 tirs amb vent';
+  if (game === 'paperera') return ' · 10 tirs amb vent, 2 intents per tir';
   if (game === 'angle') return ` · ${p.target}°`;
   if (game === 'split') return ` · ${p.label} des de ${p.from === 'left' ? 'l\'esquerra' : 'la dreta'}${p.label.endsWith('%') ? '' : ` (= ${(Math.round((p.from === 'left' ? p.target : 1 - p.target) * 1000) / 10).toString().replace('.', ',')}%)`}`;
   if (game === 'track') return ` · error on cau la pilota (camp de 800)${p.x0 + p.vx * p.T > 800 ? ' · rebota a la paret' : ''}`;

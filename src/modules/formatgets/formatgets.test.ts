@@ -251,3 +251,18 @@ describe('Superdiumenge', () => {
   });
 });
 
+
+import { paperAttempts as _pa, rankBoard as _rb } from './logic';
+describe('paperera: 2 intents', () => {
+  it('compta intents (2 per tir, -1 per cistella al primer)', () => {
+    const a = Array.from({ length: 10 }, (_, k) => (k < 6 ? { in: true, n: 1 } : k < 8 ? { in: true, n: 2 } : { in: false, n: 2 }));
+    expect(_pa(a)).toBe(14); expect(_pa(null)).toBe(20);
+  });
+  it('a la paperera desempata qui fa menys intents', () => {
+    const b = _rb('super', [
+      { member_id: 'a', score: 15, p2: 8, t2: 15, ms: 1000, answered: 11 },
+      { member_id: 'b', score: 15, p2: 8, t2: 12, ms: 1000, answered: 11 },
+    ]);
+    expect(b[0].member_id).toBe('b'); expect(b[0].posB).toBe(1); expect(b[1].posB).toBe(2);
+  });
+});

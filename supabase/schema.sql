@@ -2016,7 +2016,7 @@ begin
   if found then
     update tv_plays set answered_at = clock_timestamp(), answer = null, score = 0,
       correct = case when it.data ? 'input' then false end,
-      ms = case when it.data->>'game' = 'paperera' then 0 else
+      ms = case when it.data->>'game' = 'paperera' then 20 else
         coalesce((it.data->>'limit_s')::int * 1000, round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int) end
       where day = v_day and idx = p_idx and member_id = v_me;
     return jsonb_build_object('idx', p_idx, 'kind', d.kind, 'lost', true);
@@ -2062,12 +2062,14 @@ begin
     pr := it.data->'params'; v_game := it.data->>'game';
     if p_answer is null or jsonb_typeof(p_answer) = 'null' then
       v_score := 0; v_exp := 'Sense resposta';
-      if v_game = 'paperera' then v_ms := 0; end if;
-    elsif v_game = 'paperera' then -- answer: one {in, v} per throw (client-side game); 1 point per basket; no time
+      if v_game = 'paperera' then v_ms := 20; end if;
+    elsif v_game = 'paperera' then -- answer: one {in, v, n} per throw (client-side game, n = attempts used, 2 max); 1 point per basket;
+      -- ms holds the attempts: 2 per throw minus 1 per first-attempt basket (10–20)
       v_score := (select count(*) from jsonb_array_elements(case when jsonb_typeof(p_answer) = 'array' then p_answer else '[]'::jsonb end)
                   with ordinality x(e, k) where x.k <= 10 and jsonb_typeof(x.e) = 'object' and x.e->>'in' = 'true');
-      v_ms := 0;
-      v_exp := v_score::int || ' de 10 a la paperera';
+      v_ms := 20 - (select count(*) from jsonb_array_elements(case when jsonb_typeof(p_answer) = 'array' then p_answer else '[]'::jsonb end)
+                  with ordinality x(e, k) where x.k <= 10 and jsonb_typeof(x.e) = 'object' and x.e->>'in' = 'true' and coalesce(x.e->>'n', '1') = '1');
+      v_exp := v_score::int || ' de 10 a la paperera · ' || v_ms || ' intents';
     elsif v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
@@ -2145,10 +2147,11 @@ drop function if exists tv_history(int);
 create or replace function tv_history(p_limit int default 400) returns table(day date, kind text, game text, board jsonb, wild jsonb)
 language sql stable security definer set search_path = public, extensions as $fn$
   select d.day, d.kind, d.game, coalesce((
-    select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered, 'p2', b.p2))
+    select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered, 'p2', b.p2, 't2', b.t2))
     from (
       select m.member_id, coalesce(sum(p.score), 0) score, coalesce(sum(p.score) filter (where i.data ? 'game'), 0) p2, -- p2: games part (Superdiumenge: paper bin)
-             sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0)))::int ms,
+             coalesce(sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0))) filter (where coalesce(i.data->>'game', '') <> 'paperera'), 0)::int ms,
+             coalesce(sum(coalesce(p.ms, 20)) filter (where i.data->>'game' = 'paperera'), 0)::int t2, -- t2: paper bin attempts
              count(p.answered_at)::int answered
       from (select distinct member_id from tv_plays where day = d.day) m
       cross join tv_items i
@@ -2212,10 +2215,11 @@ grant execute on function tv_rounds() to authenticated;
 create or replace function tv_board(p_day date) returns jsonb
 language sql stable security definer set search_path = public, extensions as $fn$
   select coalesce((select coalesce((
-    select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered, 'p2', b.p2))
+    select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered, 'p2', b.p2, 't2', b.t2))
     from (
       select m.member_id, coalesce(sum(p.score), 0) score, coalesce(sum(p.score) filter (where i.data ? 'game'), 0) p2, -- p2: games part (Superdiumenge: paper bin)
-             sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0)))::int ms,
+             coalesce(sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0))) filter (where coalesce(i.data->>'game', '') <> 'paperera'), 0)::int ms,
+             coalesce(sum(coalesce(p.ms, 20)) filter (where i.data->>'game' = 'paperera'), 0)::int t2, -- t2: paper bin attempts
              count(p.answered_at)::int answered
       from (select distinct member_id from tv_plays where day = p_day) m
       cross join tv_items i
