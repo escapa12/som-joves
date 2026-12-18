@@ -94,11 +94,12 @@ const ART: Partial<Record<PaperScene, ArtDef>> = {
     src: 'assaig-fons.webp',
     vp: [0.512, 0.44],
     people: [
+      { sprite: 'assaig-markina', who: 'Markina', x: 0.82, y: 0.585, h: 0.24, anim: 'bob', phase: 0.2 },
       { sprite: 'assaig-karbon', who: 'KarbonEnergy', x: 0.505, y: 0.515, h: 0.17, anim: 'drum' },
       { sprite: 'assaig-fletxa', who: 'Fletxa Bava', x: 0.33, y: 0.545, h: 0.21, anim: 'sway' },
       { sprite: 'assaig-hanamichi', who: 'Hanamichi', x: 0.69, y: 0.545, h: 0.21, anim: 'bang', phase: 0.4 },
     ],
-    front: [[[0.435, 0.44], [0.6, 0.44], [0.6, 0.53], [0.435, 0.53]]], // the drums hide the drummer's legs
+    front: [[[0.435, 0.44], [0.6, 0.44], [0.6, 0.53], [0.435, 0.53]], [[0.734, 0.47], [0.898, 0.47], [0.898, 0.66], [0.734, 0.66]]], // the drums hide the drummer's legs; the amp stack, the keyboardist's
     top(g, f) { // band name on the bass drum
       const dw = f.x(0.545) - f.x(0.47);
       label(g, 'ELS', f.x(0.507), f.y(0.487), dw * 0.16, '#b8323a', '900'); label(g, 'SORDS', f.x(0.507), f.y(0.5), dw * 0.22, '#1d1a26', '900');

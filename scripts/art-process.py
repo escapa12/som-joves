@@ -62,7 +62,7 @@ def sprite(name, maxh=900, wheels=False, ball=False):
     im.save(OUT + name + '.webp', 'WEBP', quality=85, method=6)
 
 for b_ in ['banc-fons', 'assaig-fons', 'bici-fons']: bg(b_)
-for s in ['banc-monki', 'assaig-fletxa', 'assaig-hanamichi', 'assaig-karbon']: sprite(s)
+for s in ['banc-monki', 'assaig-fletxa', 'assaig-hanamichi', 'assaig-karbon', 'assaig-markina']: sprite(s)
 for s in ['bici-1', 'bici-2', 'bici-3', 'bici-4']: sprite(s, maxh=600, wheels=True)
 for s in ['bola-banc', 'bola-assaig', 'bola-bici']: sprite(s, ball=True)
 json.dump(meta, open('../src/modules/formatgets/art-meta.json', 'w'), indent=1)

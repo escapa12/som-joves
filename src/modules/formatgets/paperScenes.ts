@@ -17,7 +17,7 @@ export const sceneForThrow = (i: number): PaperScene => (i < 3 ? 'banc' : i < 6 
 /** Who appears in each scene (by nickname, as in the app). */
 export const SCENE_PEOPLE: Record<PaperScene, string[]> = {
   banc: ['MonkiBusiness'],
-  assaig: ['Fletxa Bava', 'Hanamichi', 'KarbonEnergy'],
+  assaig: ['Fletxa Bava', 'Hanamichi', 'KarbonEnergy', 'Markina'],
   bici: ['Granate', 'Pere3', 'DjNovita', 'Aniol'],
 };
 
