@@ -266,3 +266,16 @@ describe('paperera: 2 intents', () => {
     expect(b[0].member_id).toBe('b'); expect(b[0].posB).toBe(1); expect(b[1].posB).toBe(2);
   });
 });
+
+import { paperThrow as _pt, paperLevels as _pl, PAPER_SPEED as _ps } from './logic';
+describe('paperera: força per velocitat', () => {
+  it('cada nivell té una finestra de velocitat assumible i s\'arriba sense anar al màxim', () => {
+    for (let seed = 1; seed < 40; seed++) for (const l of _pl({ seed })) {
+      let lo = 2, hi = -1;
+      for (let p = 0; p <= 1; p += 0.002) for (let a = -1; a <= 1; a += 0.02) if (_pt(l, p, a).inBin) { lo = Math.min(lo, p); hi = Math.max(hi, p); break; }
+      const width = (hi - lo) * (_ps.v1 - _ps.v0); // in field heights per second
+      expect(width).toBeGreaterThan(0.25);
+      expect(hi).toBeLessThan(0.85);
+    }
+  });
+});

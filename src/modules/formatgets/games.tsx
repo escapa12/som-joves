@@ -7,7 +7,7 @@ import { preloadArt, ballImage, fanBlades, fanBody } from './paperArt';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
-  PAPER, PAPER_THROWS, PAPER_TRIES, paperLevels, paperThrow, type PaperLevel, type PaperP, type PaperShot, type PaperVerdict,
+  PAPER, PAPER_THROWS, PAPER_TRIES, PAPER_SPEED, paperPower, paperLevels, paperThrow, type PaperLevel, type PaperP, type PaperShot, type PaperVerdict,
   OV_NOUN, ovTheme, type OvTheme, type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
 
@@ -530,7 +530,7 @@ export function Esquiva({ params, onSubmit, result, busy }: GameProps<EsquivaP>)
 
 // ───────────────────────── La paperera (Superdiumenge) ─────────────────────────
 const PAPER_VERDICT: Record<PaperVerdict, string> = {
-  in: 'Dins! 🎉', rim: 'Ha tocat la vora 😬', long: 'Massa fort ↑', short: 'Massa fluix ↓', left: 'Desviada a l\'esquerra ←', right: 'Desviada a la dreta →',
+  in: 'Dins! 🎉', rim: 'Ha tocat la vora 😬', long: 'Massa fort', short: 'Massa fluix', left: 'Desviada a l\'esquerra ←', right: 'Desviada a la dreta →',
 };
 const PAPER_TIME = 1.35; // animation speed (× real time)
 /** Camera behind the thrower: world (m) → canvas px. */
@@ -552,10 +552,11 @@ function sceneFaces(scene: PaperScene): SceneFace[] {
   });
 }
 function drawPaperScene(c: HTMLCanvasElement, l: PaperLevel, ball: { x: number; y: number; z: number } | null, inside: boolean, fanA: number, scene: PaperScene) {
-  const w = c.clientWidth, h = c.clientWidth * 1.3, dpr = window.devicePixelRatio || 1;
-  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  // the scene is laid out for a 1 : 1.3 field; a taller canvas (full screen on a phone) shows it at full height and crops its sides
+  const cw = c.clientWidth, h = c.clientHeight || cw * 1.3, w = Math.max(cw, h / 1.3), off = (w - cw) / 2, dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(h * dpr); }
   const g = c.getContext('2d')!, P = paperCam(w, h);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.setTransform(dpr, 0, 0, dpr, -off * dpr, 0);
   drawPaperBackground(g, w, h, scene, P, sceneFaces(scene), performance.now() / 1000);
   // fan (on the side the wind comes from)
   if (l.wind) {
@@ -645,15 +646,16 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   const [tryN, setTryN] = useState(1); // attempt of the current throw (1..PAPER_TRIES)
   const [flying, setFlying] = useState(false);
   const [verdict, setVerdict] = useState<PaperVerdict | null>(null);
+  const [miss, setMiss] = useState(0);
   const cv = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const raf = useRef(0), fly = useRef(0), fanA = useRef(0), sent = useRef(false);
   // finger trail: drawn bright while swiping, then kept faint (to aim the next attempt) until the next swipe
-  const trail = useRef<{ x: number; y: number }[]>([]), live = useRef(false);
+  const trail = useRef<{ x: number; y: number; t: number }[]>([]), live = useRef(false);
   const drawTrail = () => {
     const c = cv.current, t = trail.current; if (!c || t.length < 2) return;
-    const g = c.getContext('2d')!;
-    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    const g = c.getContext('2d')!, dpr = window.devicePixelRatio || 1;
+    g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round';
     g.strokeStyle = live.current ? '#ffffffb0' : '#ffffff55'; g.lineWidth = live.current ? 10 : 7;
     g.shadowColor = '#0008'; g.shadowBlur = 6;
     g.beginPath(); g.moveTo(t[0].x, t[0].y); for (const p of t) g.lineTo(p.x, p.y); g.stroke();
@@ -670,8 +672,8 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   };
   useEffect(() => { if (!flying && !done) idle(); else if (done && cv.current) { cancelAnimationFrame(raf.current); drawPaperScene(cv.current, level, null, false, fanA.current, scene); } return () => cancelAnimationFrame(raf.current); }, [flying, done, level, scene]);
 
-  const throwIt = (len: number, ang: number) => {
-    const s: PaperShot = paperThrow(level, len, ang), t0 = performance.now();
+  const throwIt = (power: number, ang: number) => {
+    const s: PaperShot = paperThrow(level, power, ang), t0 = performance.now();
     setFlying(true); setVerdict(null); cancelAnimationFrame(raf.current); // (the idle loop uses raf, the flight uses fly)
     const tRim = s.T - (s.inBin ? 0.25 : 0);
     const loop = () => {
@@ -680,7 +682,7 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
       const b = s.pos(Math.min(t, s.T));
       if (cv.current) { drawPaperScene(cv.current, level, b, s.inBin && t > tRim, fanA.current, scene); drawTrail(); }
       if (t < s.T + 0.35) { fly.current = requestAnimationFrame(loop); return; }
-      setVerdict(s.verdict);
+      setVerdict(s.verdict); setMiss(s.miss);
       setTimeout(() => {
         setVerdict(null); setFlying(false);
         if (train) { setTrainL(paperLevels({ seed: (Math.random() * 2 ** 31) | 0 })[tLevel]); return; }
@@ -697,19 +699,26 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
     e.preventDefault(); (e.currentTarget as any).setPointerCapture?.(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY };
     const rc = cv.current!.getBoundingClientRect();
-    trail.current = [{ x: e.clientX - rc.left, y: e.clientY - rc.top }]; live.current = true;
+    trail.current = [{ x: e.clientX - rc.left, y: e.clientY - rc.top, t: e.timeStamp }]; live.current = true;
   };
   const move = (e: PointerEvent) => {
     if (!drag.current) return;
     const rc = cv.current!.getBoundingClientRect();
-    trail.current.push({ x: e.clientX - rc.left, y: e.clientY - rc.top });
+    trail.current.push({ x: e.clientX - rc.left, y: e.clientY - rc.top, t: e.timeStamp });
   };
   const up = (e: PointerEvent) => {
     const d = drag.current; drag.current = null; live.current = false;
     if (!d || flying || done) return;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y, h = cv.current!.getBoundingClientRect().height;
+    const rc = cv.current!.getBoundingClientRect(), dx = e.clientX - d.x, dy = e.clientY - d.y, h = rc.height;
     if (dy > -25) { trail.current = []; return; } // not a throw (tap or downwards)
-    throwIt(Math.hypot(dx, dy) / h, Math.atan2(dx, -dy));
+    // power = how fast the finger was going when it let go: upward speed over the last ~90 ms, in field heights per second
+    // (measured up to the last movement, so a short pause before lifting the finger doesn't kill the throw)
+    const tr = trail.current, end = tr.length > 1 ? tr[tr.length - 1] : { x: e.clientX - rc.left, y: e.clientY - rc.top, t: e.timeStamp };
+    let k = tr.length - 1; while (k > 0 && end.t - tr[k - 1].t <= PAPER_SPEED.win) k--;
+    if (k === tr.length - 1 && k > 0) k--; // at least two samples
+    const a = tr[Math.max(0, k)], dt = Math.max(16, end.t - a.t);
+    const v = Math.max(0, a.y - end.y) / h / (dt / 1000);
+    throwIt(paperPower(v), Math.atan2(dx, -dy));
   };
   const pickLevel = (n: number) => { const k = (n + PAPER_THROWS) % PAPER_THROWS; setTLevel(k); setTrainL(paperLevels({ seed: (Math.random() * 2 ** 31) | 0 })[k]); };
   const made = shots.filter((s) => s.in).length;
@@ -725,14 +734,14 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
         <div class="tv-paper-dots">{Array.from({ length: PAPER_THROWS }, (_, k) => <span class={k < shots.length ? (shots[k].in ? (shots[k].n > 1 ? 'in two' : 'in') : 'out') : k === i ? 'cur' + (tryN > 1 ? ' two' : '') : ''} />)}</div>
       )}
       <div class="tv-esq-wrap">
-        <canvas ref={cv} class="tv-esq tv-paper" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; live.current = false; trail.current = []; }} />
+        <canvas ref={cv} class={'tv-esq tv-paper' + (train ? ' train' : '')} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; live.current = false; trail.current = []; }} />
         <div class="tv-paper-hud">
           <span>{train ? 'Entrenament' : `Tir ${Math.min(i + 1, PAPER_THROWS)}/${PAPER_THROWS}` + (done ? '' : ` · intent ${tryN}/${PAPER_TRIES}`)}</span>
           <span>📏 {String(level.D).replace('.', ',')} m</span>
           <span>{level.wind ? `💨 ${level.wind > 0 ? '→' : '←'} ${String(Math.abs(level.wind)).replace('.', ',')}` : '💨 0'}</span>
         </div>
-        {!flying && !done && !verdict && <div class="tv-esq-hint">👆 Llisca cap amunt per llençar</div>}
-        {verdict && <div class={'tv-esq-hint dead' + (verdict === 'in' ? ' good' : '')}>{PAPER_VERDICT[verdict]}{!train && verdict !== 'in' && tryN < PAPER_TRIES && <><br /><span class="small">Segon intent!</span></>}</div>}
+        {!flying && !done && !verdict && <div class="tv-esq-hint">👆 Llisca cap amunt: com més ràpid, més fort</div>}
+        {verdict && <div class={'tv-esq-hint dead' + (verdict === 'in' ? ' good' : '')}>{PAPER_VERDICT[verdict]}{(verdict === 'short' || verdict === 'long') && miss !== 0 && <><br /><span class="small">{verdict === 'short' ? 'Hi falten' : 'Te\'n passes'} {String(Math.abs(miss)).replace('.', ',')} m</span></>}{!train && verdict !== 'in' && tryN < PAPER_TRIES && <><br /><span class="small">Segon intent!</span></>}</div>}
         {done && <div class="tv-esq-hint dead">Fi!<br /><b>{made}/{PAPER_THROWS}</b><br /><span class="small">{shots.reduce((a, s) => a + (s.n ?? 1), 0)} intents</span>{busy && ' …'}</div>}
       </div>
     </div>

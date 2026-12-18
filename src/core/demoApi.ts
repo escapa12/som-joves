@@ -688,7 +688,7 @@ export class DemoApi implements Api {
     if (!w.some((x) => x.day === day && x.member_id === this.s.me)) { w.push({ day, member_id: this.s.me!, kind }); this.save(); }
   }
   /** Demo only: switch today's challenge (Seny / Rauxa) and wipe my plays of today. */
-  async tvDemoForce(kind: TvKind) {
+  async tvDemoForce(kind: TvKind, skipFlags = false) {
     const day = this.madrid();
     this.s.tvForce = { day, kind };
     this.s.tvDays = this.tvD.filter((d) => d.day !== day);
@@ -704,6 +704,12 @@ export class DemoApi implements Api {
       const last = this.tvP[this.tvP.length - 1];
       last.score = know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, last.answer).score;
       if (isPaperData(it.data)) last.ms = paperAttempts(last.answer);
+    });
+    // demo shortcut: my flags already answered (about 7 of 10 right), so the next test is the paper bin
+    if (skipFlags && kind === 'super') d.items.forEach((it, idx) => {
+      if (!('input' in it.data)) return;
+      const ok = Math.random() < 0.7, ms = Math.round(2000 + Math.random() * 4000);
+      this.tvP.push({ day, idx, member_id: this.s.me!, started: Date.now() - ms, answered: Date.now(), answer: fakeAnswer(it, ok), correct: ok, score: ok ? 1 : 0, ms });
     });
     this.save();
   }

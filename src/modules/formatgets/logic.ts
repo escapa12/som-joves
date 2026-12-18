@@ -28,7 +28,7 @@ export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: strin
   angle: { name: 'Angle', emoji: '📐', how: 'Arrossega l\'agulla en sentit antihorari des de la línia horitzontal (0°) fins a l\'angle que et demanem. Si passa de 360°, cal fer voltes senceres. Sense números! Tens 20 segons.' },
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat. Tens 20 segons.' },
   track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra. Compte: pot rebotar a la paret del fons.' },
-  paperera: { name: 'La paperera', emoji: '🗑️', how: 'Llença la bola de paper a la paperera: llisca el dit cap amunt des de la bola. Com més llarg el gest, més lluny va (si et passes, cau darrere), i la direcció del gest marca cap on va. Compte amb el ventilador: el vent la desvia. 10 tirs, cada cop més lluny i amb més vent, i 2 intents per tir: si falles el primer, tornes a provar el mateix tir. Desempata qui hagi fet servir menys intents.' },
+  paperera: { name: 'La paperera', emoji: '🗑️', how: 'Llença la bola de paper a la paperera: llisca el dit cap amunt des de la bola. Com més ràpid el gest, més lluny va (si et passes, cau darrere; després de cada fallada et diem quants metres t\'hi falten o te\'n passes), i la direcció del gest marca cap on va. Compte amb el ventilador: el vent la desvia. 10 tirs, cada cop més lluny i amb més vent, i 2 intents per tir: si falles el primer, tornes a provar el mateix tir. Desempata qui hagi fet servir menys intents.' },
   esquiva: { name: 'Esquiva', emoji: '☄️', how: 'Posa el dit a la pantalla i no l\'aixequis: arrossega\'l per esquivar les boles, que cada cop van més ràpid. Si et toquen o aixeques el dit, s\'ha acabat.' },
 };
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
@@ -473,7 +473,10 @@ export function genFlags(r: Rand, flags: FlagQ[]): { item: KnowItem; secret: Kno
  */
 export interface PaperP { seed: number }
 export interface PaperLevel { D: number; wind: number } // bin distance (m), wind (+ = to the right)
-export const PAPER = { g: 9.8, elev: (52 * Math.PI) / 180, y0: 1.0, rim: 0.55, rOpen: 0.3, rBall: 0.07, kWind: 0.45, rMin: 1, rMax: 8, angK: 0.6, angMax: (60 * Math.PI) / 180 };
+export const PAPER = { g: 9.8, elev: (52 * Math.PI) / 180, y0: 1.0, rim: 0.55, rOpen: 0.33, rBall: 0.07, kWind: 0.45, rMin: 1, rMax: 10, angK: 0.6, angMax: (60 * Math.PI) / 180, catchK: 0.025 };
+/** Swipe speed (field heights per second, measured over the last moment before release) → power 0–1: a gentle swipe lands ~2.5 m, a quick flick ~6.5 m. */
+export const PAPER_SPEED = { v0: 0.3, v1: 4.5, win: 90 };
+export const paperPower = (v: number) => Math.min(1, Math.max(0, (v - PAPER_SPEED.v0) / (PAPER_SPEED.v1 - PAPER_SPEED.v0)));
 const PAPER_BASE: PaperLevel[] = [
   { D: 2.5, wind: 0 }, { D: 3.5, wind: 0 }, { D: 4.5, wind: 0 }, { D: 3.5, wind: 1 }, { D: 4.5, wind: 1.5 },
   { D: 5.5, wind: 2 }, { D: 4.5, wind: 3 }, { D: 5.5, wind: 3.5 }, { D: 6.5, wind: 4 }, { D: 6.5, wind: 5 },
@@ -498,25 +501,25 @@ function paperSpeed(R: number) {
   return (lo + hi) / 2;
 }
 export type PaperVerdict = 'in' | 'rim' | 'long' | 'short' | 'left' | 'right';
-export interface PaperShot { inBin: boolean; verdict: PaperVerdict; x: number; z: number; T: number; pos: (t: number) => { x: number; y: number; z: number } }
-/** len: swipe length / field height (0–1); ang: swipe angle from straight up (rad, + = right). */
-export function paperThrow(l: PaperLevel, len: number, ang: number): PaperShot {
-  const { g, elev, y0, rim, rOpen, rBall, kWind, rMin, rMax, angK, angMax } = PAPER;
-  const R = rMin + (rMax - rMin) * Math.min(1, Math.max(0, len)) ** 1.5; // eased: finer control on short throws
+export interface PaperShot { inBin: boolean; verdict: PaperVerdict; x: number; z: number; miss: number; T: number; pos: (t: number) => { x: number; y: number; z: number } }
+/** power: 0–1 (from the swipe's speed, paperPower); ang: swipe angle from straight up (rad, + = right). The range grows linearly with the power. */
+export function paperThrow(l: PaperLevel, power: number, ang: number): PaperShot {
+  const { g, elev, y0, rim, rOpen, rBall, kWind, rMin, rMax, angK, angMax, catchK } = PAPER;
+  const R = rMin + (rMax - rMin) * Math.min(1, Math.max(0, power));
   const a = Math.max(-angMax, Math.min(angMax, ang)) * angK;
   const v = paperSpeed(R), vh = v * Math.cos(elev), vy = v * Math.sin(elev), vx = vh * Math.sin(a), vz = vh * Math.cos(a), ax = kWind * l.wind;
   const at = (t: number) => ({ x: vx * t + 0.5 * ax * t * t, y: y0 + vy * t - 0.5 * g * t * t, z: vz * t });
   const tRim = (vy + Math.sqrt(vy * vy + 2 * g * (y0 - rim))) / g;
   const p = at(tRim), d = Math.hypot(p.x, p.z - l.D);
-  const inBin = d < rOpen - rBall;
-  const verdict: PaperVerdict = inBin ? 'in' : d < rOpen + rBall ? 'rim'
+  const inBin = d < rOpen - rBall + catchK * l.D; // a little more forgiving the further the bin
+  const verdict: PaperVerdict = inBin ? 'in' : d < rOpen + rBall + catchK * l.D ? 'rim'
     : Math.abs(p.z - l.D) >= Math.abs(p.x) ? (p.z > l.D ? 'long' : 'short') : p.x > 0 ? 'right' : 'left';
   if (inBin) { // drops into the bin
     const T = tRim + 0.25;
-    return { inBin, verdict, x: p.x, z: p.z, T, pos: (t) => (t <= tRim ? at(t) : { x: p.x + (0 - p.x) * 0.3 * (t - tRim) / 0.25, y: rim - (rim - 0.15) * Math.min(1, (t - tRim) / 0.25), z: p.z + (l.D - p.z) * 0.3 * (t - tRim) / 0.25 }) };
+    return { inBin, verdict, x: p.x, z: p.z, miss: 0, T, pos: (t) => (t <= tRim ? at(t) : { x: p.x + (0 - p.x) * 0.3 * (t - tRim) / 0.25, y: rim - (rim - 0.15) * Math.min(1, (t - tRim) / 0.25), z: p.z + (l.D - p.z) * 0.3 * (t - tRim) / 0.25 }) };
   }
   const tFloor = (vy + Math.sqrt(vy * vy + 2 * g * y0)) / g;
-  return { inBin, verdict, x: p.x, z: p.z, T: tFloor, pos: (t) => at(Math.min(t, tFloor)) };
+  return { inBin, verdict, x: p.x, z: p.z, miss: Math.round((p.z - l.D) * 10) / 10, T: tFloor, pos: (t) => at(Math.min(t, tFloor)) };
 }
 export const paperBaskets = (answer: unknown) =>
   Array.isArray(answer) ? answer.slice(0, PAPER_THROWS).filter((x) => !!x && typeof x === 'object' && (x as any).in === true).length : 0;

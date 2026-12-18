@@ -321,8 +321,8 @@ function TodayCard({ st }: { st: TvState | null }) {
 }
 
 function DemoTools() {
-  const set = async (kind: TvKind) => {
-    await (api as any).tvDemoForce(kind);
+  const set = async (kind: TvKind, skipFlags = false) => {
+    await (api as any).tvDemoForce(kind, skipFlags);
     await loadState();
     toast('Repte d\'avui canviat (només demo)');
   };
@@ -333,6 +333,7 @@ function DemoTools() {
         <button class="btn small" onClick={() => set('coneixement')}>{KIND_INFO.coneixement.emoji} {KIND_INFO.coneixement.name}</button>
         <button class="btn small" onClick={() => set('sensorial')}>{KIND_INFO.sensorial.emoji} {KIND_INFO.sensorial.name}</button>
         <button class="btn small" onClick={async () => { try { localStorage.removeItem(SPIN_KEY); } catch { /* */ } await set('super'); }}>{KIND_INFO.super.emoji} {KIND_INFO.super.name}</button>
+        <button class="btn small" onClick={async () => { try { localStorage.setItem(SPIN_KEY, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())); } catch { /* */ } await set('super', true); go('formatgets/jugar'); }}>🗑️ Directe a La paperera</button>
       </div>
     </details>
   );
