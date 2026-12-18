@@ -17,11 +17,11 @@ export function Avatar({ m, size = 44, dim = false, ring = false }: { m: Pick<Me
   );
 }
 
-export function Header({ title, back, right }: { title: string; back?: string; right?: ComponentChildren }) {
+export function Header({ title, back, right, icon }: { title: string; back?: string; right?: ComponentChildren; icon?: string }) {
   return (
     <header class="topbar">
       {back !== undefined ? <a class="iconbtn" href={href(back)} aria-label="Enrere">‹</a> : <span class="iconbtn ghost" />}
-      <h1>{title}</h1>
+      <h1>{icon && <img class="topbar-icon" src={icon} alt="" />}{title}</h1>
       <div class="right">{right}</div>
     </header>
   );

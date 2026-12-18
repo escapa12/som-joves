@@ -157,7 +157,7 @@ function Main() {
 
   return (
     <div class="page">
-      <Header title="Seny i Rauxa" back="" right={<HelpButton />} />
+      <Header title="Seny i Rauxa" icon={import.meta.env.BASE_URL + 'art/logo-seny-rauxa.webp'} back="" right={<HelpButton />} />
       {days && st && <DailyPopup days={days} today={st.day} meId={meId} />}
       {st?.kind === 'super' && <SuperSpin day={st.day} />}
       {days && season && meId && <WildCard days={days} season={season} meId={meId} />}

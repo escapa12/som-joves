@@ -511,3 +511,5 @@ body.tv-noscroll { overflow: hidden; }
 .tv-full .tv-esq-wrap { max-width: none; }
 .tv-full-top { align-items: center; gap: .5rem; min-height: 2.4rem; }
 .tv-warn { display: flex; flex-direction: column; gap: .3rem; padding: .7rem .8rem; border-radius: var(--radius); background: #ffcc3322; border: 1px solid #ffcc3366; }
+
+.topbar h1 .topbar-icon { height: 1.6em; width: auto; vertical-align: -.45em; margin-right: .35em; }
