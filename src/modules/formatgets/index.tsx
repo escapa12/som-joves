@@ -888,6 +888,7 @@ function Person({ id }: { id: string }) {
 // Demo (npm run dev): unlimited.
 const ord = (n: number) => n + (n === 1 ? 'r' : n === 2 ? 'n' : n === 3 ? 'r' : n === 4 ? 't' : 'è');
 const TRAIN_KEY = 'somjoves-entrena';
+const FREE_TRAIN: Record<string, TvGame[]> = { '2026-12-18': ['tempo'] };
 const madridDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 function trainUsed(): number {
   try { const v = JSON.parse(localStorage.getItem(TRAIN_KEY) || 'null'); return v?.day === madridDay() ? Number(v.n) || 0 : 0; } catch { return 0; }
@@ -934,12 +935,14 @@ function Train({ game }: { game?: string }) {
   const g = GAMES.includes(game as TvGame) ? (game as TvGame) : null;
   const days = useHistory();
   const { meId } = useStore();
-  const lim = api.demo ? { max: Infinity, pos: null } : days ? trainLimit(days, meId, madridDay()) : null;
+  // FREE_TRAIN: one-off days when a game can be practised without limit (and without spending attempts).
+  const free = api.demo || (!!g && FREE_TRAIN[madridDay()]?.includes(g));
+  const lim = free ? { max: Infinity, pos: null } : days ? trainLimit(days, meId, madridDay()) : null;
   const [n, setN] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const params = useMemo<SensParams | null>(() => {
     if (!g || !lim || trainUsed() >= lim.max) return null;
-    trainCount();
+    if (!free) trainCount();
     return genSensorial(g, Math.random);
   }, [g, n, lim?.max]);
   const [res, setRes] = useState<{ answer: unknown; score: number; expected: string } | null>(null);

@@ -146,6 +146,26 @@ function click(ctx: AudioContext, at: number, accent: boolean) {
   o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.08);
 }
 
+// iOS: Web Audio is muted by the silent switch unless the page's audio session is 'playback'.
+// Safari 16.4+ has navigator.audioSession; older ones switch when an <audio> element plays, so loop a silent one.
+let silentEl: HTMLAudioElement | null = null;
+function silentWav(): string {
+  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o: number, t: string) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
+}
+function iosUnmute() {
+  try { const s = (navigator as any).audioSession; if (s) s.type = 'playback'; } catch { /* ignore */ }
+  try {
+    if (!silentEl) { silentEl = new Audio(silentWav()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
+    silentEl.play()?.catch(() => {});
+  } catch { /* ignore */ }
+}
+function iosUnmuteStop() { try { silentEl?.pause(); } catch { /* ignore */ } }
+
 export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const I = 60000 / params.bpm;
   const [phase, setPhase] = useState<'ready' | 'listen' | 'tap' | 'done'>(result ? 'done' : 'ready');
@@ -157,7 +177,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const timers = useRef<any[]>([]);
   const sent = useRef(false);
   const ac = useRef<AudioContext | null>(null);
-  useEffect(() => () => { timers.current.forEach(clearTimeout); ac.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => { timers.current.forEach(clearTimeout); ac.current?.close().catch(() => {}); iosUnmuteStop(); }, []);
 
   const finish = () => {
     if (sent.current) return;
@@ -167,6 +187,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const start = async () => {
     if (phase !== 'ready') return;
     setPhase('listen');
+    iosUnmute(); // must run inside the tap, before any await
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
     let ctx: AudioContext | null = null;
     try { ctx = AC ? new AC() : null; } catch { ctx = null; }
