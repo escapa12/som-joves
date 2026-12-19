@@ -2,7 +2,7 @@
 // Starts on the first touch (browsers only allow sound after a gesture), cross-fades on scene change, 🔇 remembered per device.
 import type { PaperScene } from './paperScenes';
 
-const TRACKS: Partial<Record<PaperScene, string>> = { banc: 'music/banc.mp3' };
+const TRACKS: Partial<Record<PaperScene, string>> = { banc: 'music/banc.mp3', assaig: 'music/assaig.mp3', bici: 'music/bici.mp3' };
 const VOL = 0.35, FADE = 0.7;
 const KEY = 'somjoves-paper-music';
 
