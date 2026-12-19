@@ -267,15 +267,28 @@ describe('paperera: 2 intents', () => {
   });
 });
 
-import { paperThrow as _pt, paperLevels as _pl, PAPER_SPEED as _ps } from './logic';
+import { paperThrow as _pt, paperLevels as _pl, paperSpeedFor as _sf, paperPower as _pp, swipeSpeed as _sw } from './logic';
 describe('paperera: força per velocitat', () => {
   it('cada nivell té una finestra de velocitat assumible i s\'arriba sense anar al màxim', () => {
     for (let seed = 1; seed < 40; seed++) for (const l of _pl({ seed })) {
       let lo = 2, hi = -1;
       for (let p = 0; p <= 1; p += 0.002) for (let a = -1; a <= 1; a += 0.02) if (_pt(l, p, a).inBin) { lo = Math.min(lo, p); hi = Math.max(hi, p); break; }
-      const width = (hi - lo) * (_ps.v1 - _ps.v0); // in field heights per second
-      expect(width).toBeGreaterThan(0.25);
-      expect(hi).toBeLessThan(0.85);
+      const rel = _sf(hi) / _sf(lo); // speed window, relative (±rel/2 around the middle)
+      expect(rel).toBeGreaterThan(1.25); // ≥ ±12 % at every level (the linear scale gave ±7 % far away)
+      expect(hi).toBeLessThan(0.92);
     }
+  });
+});
+
+describe('paperera: escala logarítmica', () => {
+  it('doblar la velocitat sempre suma la mateixa força', () => {
+    expect(_pp(0.8) - _pp(0.4)).toBeCloseTo(_pp(4) - _pp(2), 6);
+    expect(_pp(0.1)).toBe(0); expect(_pp(50)).toBe(1);
+  });
+  it('la velocitat del gest ignora un pic aïllat', () => {
+    const tr = [0, 16, 32, 48, 64, 80].map((t, i) => ({ y: 500 - i * 10 - (i === 3 ? 30 : 0), t }));
+    tr[4].y -= 30; tr[5].y -= 30; // a spike at sample 3 then back on track
+    const v = _sw(tr, 1000);
+    expect(v).toBeGreaterThan(0.5); expect(v).toBeLessThan(1.3);
   });
 });
