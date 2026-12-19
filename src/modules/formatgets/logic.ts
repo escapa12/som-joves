@@ -468,28 +468,53 @@ export function genFlags(r: Rand, flags: FlagQ[]): { item: KnowItem; secret: Kno
 
 /**
  * La paperera: throw a paper ball into a bin with a fan blowing sideways. World in metres: x to the right, y up,
- * z away from the player. The ball leaves the hand at (0, Y0, 0) at a fixed elevation; the swipe sets the range
- * (its length) and the direction (its angle). Wind = sideways acceleration. Same levels for everyone (seed).
+ * z away from the player. The ball leaves the hand at (0, Y0, 0); every throw is the ideal shot for the bin
+ * (paperThrow) scaled in depth by the swipe's power (paperDepth: wide sweet spot), aimed by the swipe's angle. Wind = sideways acceleration. Same levels for everyone (seed).
  */
 export interface PaperP { seed: number }
 export interface PaperLevel { D: number; wind: number } // bin distance (m), wind (+ = to the right)
-export const PAPER = { g: 9.8, elev: (52 * Math.PI) / 180, y0: 1.0, rim: 0.55, rOpen: 0.33, rBall: 0.07, kWind: 0.45, rMin: 1.5, rMax: 8.5, angK: 0.6, angMax: (60 * Math.PI) / 180, catchK: 0.03 };
-/** Swipe speed = AVERAGE upward speed of the whole swipe (field heights per second) → power 0–1, on a LOG scale:
- * doubling the speed always adds the same metres. The average over the whole gesture is far steadier than the speed at the
- * instant of release (which made some throws shoot off), and it's lower, so v1 is reachable without an exaggerated flick. */
-export const PAPER_SPEED = { v0: 0.25, v1: 4.5, still: 6 };
-export const paperPower = (v: number) => (v <= PAPER_SPEED.v0 ? 0 : Math.min(1, Math.log(v / PAPER_SPEED.v0) / Math.log(PAPER_SPEED.v1 / PAPER_SPEED.v0)));
-/** Inverse of paperPower: the swipe speed that gives this power. */
-export const paperSpeedFor = (p: number) => PAPER_SPEED.v0 * (PAPER_SPEED.v1 / PAPER_SPEED.v0) ** p;
-/** Average upward speed of a swipe (trail in px, h = field height in px). Ignores the finger resting before it starts moving
- * and any pause before lifting it: the swipe runs from the first sample `still` px below where it ends going up, to the
- * highest point reached. */
-export function swipeSpeed(tr: { y: number; t: number }[], h: number): number {
-  if (tr.length < 2) return 0;
-  let e = 0; tr.forEach((p, i) => { if (p.y < tr[e].y) e = i; }); // highest point (end of the upward movement)
-  let s = 0; while (s < e && tr[s + 1].y >= tr[0].y - PAPER_SPEED.still) s++; // finger resting at the start
-  const dy = tr[s].y - tr[e].y, dt = Math.max(40, tr[e].t - tr[s].t);
-  return dy <= 0 ? 0 : dy / h / (dt / 1000);
+export const PAPER = { g: 9.8, y0: 1.0, rim: 0.55, rOpen: 0.33, rBall: 0.07, kWind: 0.45, tNear: 0.95, tFar: 1.35, dNear: 2.5, dFar: 6.5, hSens: 0.78, angMax: (40 * Math.PI) / 180, catchK: 0.03 };
+/** Swipe → raw power 0–1, mostly from the swipe's LENGTH (fingers control length far better than speed), a bit from its
+ * average speed. Lengths in viewport heights, speeds in viewport heights per second, so it feels the same on every screen. */
+export const PAPER_INPUT = { dead: 0.04, d0: 0.05, dSpan: 0.35, s0: 0.4, sSpan: 2.2, wDist: 0.65, win: 100, startFrac: 0.2 };
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+export const paperRawPower = (up: number, speed: number) => {
+  const { d0, dSpan, s0, sSpan, wDist } = PAPER_INPUT;
+  return wDist * clamp01((up - d0) / dSpan) + (1 - wDist) * clamp01((speed - s0) / sSpan);
+};
+/** Raw power → depth factor (landing distance / bin distance): short if too soft, a wide plateau around 1 (the sweet spot:
+ * any normal, decided swipe reaches the bin, near or far), long if overdone. Smoothstep inside each stretch. */
+const DEPTH_KNOTS: [number, number][] = [[0, 0.72], [0.22, 0.94], [0.78, 1.06], [1, 1.2]];
+export function paperDepth(raw: number): number {
+  const x = clamp01(raw);
+  for (let k = 1; k < DEPTH_KNOTS.length; k++) {
+    const [x0, y0] = DEPTH_KNOTS[k - 1], [x1, y1] = DEPTH_KNOTS[k];
+    if (x <= x1) { const u = (x - x0) / (x1 - x0), sm = u * u * (3 - 2 * u); return y0 + (y1 - y0) * sm; }
+  }
+  return DEPTH_KNOTS[DEPTH_KNOTS.length - 1][1];
+}
+export type SwipePt = { x: number; y: number; t: number };
+/** Reads a swipe (points in CSS px, vh = viewport height in px). null = cancelled (too short, or downwards). */
+export function readSwipe(tr: SwipePt[], vh: number): { raw: number; up: number; speed: number; ang: number } | null {
+  if (tr.length < 2) return null;
+  const { dead, win, startFrac } = PAPER_INPUT;
+  let e = 0; tr.forEach((p, i) => { if (p.y < tr[e].y) e = i; }); // highest point = end of the upward movement
+  let s = 0; while (s < e && tr[s + 1].y >= tr[0].y - 6) s++; // finger resting before it starts moving
+  const upPx = tr[s].y - tr[e].y, up = upPx / vh;
+  if (up < dead || tr[tr.length - 1].y > tr[s].y) return null;
+  const speed = up / (Math.max(40, tr[e].t - tr[s].t) / 1000);
+  // release point: mean of the last `win` ms of the upward stroke, without the last sample if the finger braked hard (lift-off jitter)
+  let last = tr.slice(s, e + 1).filter((p) => tr[e].t - p.t <= win);
+  if (last.length >= 3) {
+    const sp = (a: SwipePt, b: SwipePt) => Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, b.t - a.t), n = last.length;
+    if (sp(last[n - 2], last[n - 1]) < 0.4 * sp(last[n - 3], last[n - 2])) last = last.slice(0, -1);
+  }
+  const rel = { x: last.reduce((a, p) => a + p.x, 0) / last.length, y: last.reduce((a, p) => a + p.y, 0) / last.length };
+  // aim: from the point at 20 % of the stroke to the smoothed release point
+  let k = s; while (k < e && tr[s].y - tr[k].y < startFrac * upPx) k++;
+  const from = tr[k === e ? s : k];
+  const ang = Math.atan2(rel.x - from.x, Math.max(1, from.y - rel.y));
+  return { raw: paperRawPower(up, speed), up, speed, ang };
 }
 const PAPER_BASE: PaperLevel[] = [
   { D: 2.5, wind: 0 }, { D: 3.5, wind: 0 }, { D: 4.5, wind: 0 }, { D: 3.5, wind: 1 }, { D: 4.5, wind: 1.5 },
@@ -504,26 +529,19 @@ export function paperLevels(p: PaperP): PaperLevel[] {
     wind: l.wind ? (r() < 0.5 ? -1 : 1) * Math.max(0.3, Math.round((l.wind + (r() - 0.5) * 1.6) * 10) / 10) : 0,
   }));
 }
-/** Launch speed so that, without wind, the ball crosses the rim height at horizontal distance R. */
-function paperSpeed(R: number) {
-  const { g, elev, y0, rim } = PAPER, c = Math.cos(elev), s = Math.sin(elev);
-  let lo = 0.1, hi = 40;
-  for (let i = 0; i < 50; i++) {
-    const v = (lo + hi) / 2, vy = v * s, t = (vy + Math.sqrt(vy * vy + 2 * g * (y0 - rim))) / g;
-    if (v * c * t < R) lo = v; else hi = v;
-  }
-  return (lo + hi) / 2;
-}
+/** Flight time to the rim height: readable, a bit longer for far bins. */
+export const paperFlight = (D: number) => { const { tNear, tFar, dNear, dFar } = PAPER; return tNear + (tFar - tNear) * clamp01((D - dNear) / (dFar - dNear)); };
 export type PaperVerdict = 'in' | 'rim' | 'long' | 'short' | 'left' | 'right';
 export interface PaperShot { inBin: boolean; verdict: PaperVerdict; x: number; z: number; miss: number; T: number; pos: (t: number) => { x: number; y: number; z: number } }
-/** power: 0–1 (from the swipe's speed, paperPower); ang: swipe angle from straight up (rad, + = right). The range grows linearly with the power (so logarithmically with the swipe speed). */
-export function paperThrow(l: PaperLevel, power: number, ang: number): PaperShot {
-  const { g, elev, y0, rim, rOpen, rBall, kWind, rMin, rMax, angK, angMax, catchK } = PAPER;
-  const R = rMin + (rMax - rMin) * Math.min(1, Math.max(0, power));
-  const a = Math.max(-angMax, Math.min(angMax, ang)) * angK;
-  const v = paperSpeed(R), vh = v * Math.cos(elev), vy = v * Math.sin(elev), vx = vh * Math.sin(a), vz = vh * Math.cos(a), ax = kWind * l.wind;
+/** raw: 0–1 swipe power (readSwipe); ang: swipe angle from straight up (rad, + = right).
+ * The ideal shot for this bin (lands in its centre after paperFlight(D), coming down) is scaled in depth by paperDepth(raw). */
+export function paperThrow(l: PaperLevel, raw: number, ang: number): PaperShot {
+  const { g, y0, rim, rOpen, rBall, kWind, hSens, angMax, catchK } = PAPER;
+  const T = paperFlight(l.D), f = paperDepth(raw);
+  const vz = (f * l.D) / T, vy = (rim - y0 + 0.5 * g * T * T) / T;
+  const a = Math.max(-angMax, Math.min(angMax, ang * hSens)), vx = vz * Math.tan(a), ax = kWind * l.wind;
   const at = (t: number) => ({ x: vx * t + 0.5 * ax * t * t, y: y0 + vy * t - 0.5 * g * t * t, z: vz * t });
-  const tRim = (vy + Math.sqrt(vy * vy + 2 * g * (y0 - rim))) / g;
+  const tRim = T;
   const p = at(tRim), d = Math.hypot(p.x, p.z - l.D);
   const inBin = d < rOpen - rBall + catchK * l.D; // a little more forgiving the further the bin
   const verdict: PaperVerdict = inBin ? 'in' : d < rOpen + rBall + catchK * l.D ? 'rim'

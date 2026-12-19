@@ -267,27 +267,33 @@ describe('paperera: 2 intents', () => {
   });
 });
 
-import { paperThrow as _pt, paperLevels as _pl, paperSpeedFor as _sf, paperPower as _pp, swipeSpeed as _sw } from './logic';
-describe('paperera: força per velocitat', () => {
-  it('cada nivell té una finestra de velocitat assumible i s\'arriba sense anar al màxim', () => {
-    for (let seed = 1; seed < 40; seed++) for (const l of _pl({ seed })) {
-      let lo = 2, hi = -1;
-      for (let p = 0; p <= 1; p += 0.002) for (let a = -1; a <= 1; a += 0.02) if (_pt(l, p, a).inBin) { lo = Math.min(lo, p); hi = Math.max(hi, p); break; }
-      const rel = _sf(hi) / _sf(lo); // speed window, relative (±rel/2 around the middle)
-      expect(rel).toBeGreaterThan(1.25); // ≥ ±12 % at every level (the linear scale gave ±7 % far away)
-      expect(hi).toBeLessThan(0.92);
+import { paperThrow as _pt, paperLevels as _pl, paperDepth as _pd, readSwipe as _rs, paperRawPower as _rp } from './logic';
+describe('paperera: llançament', () => {
+  it('sense vent, un gest normal (força 0,3–0,7) i recte encistella a tots els nivells', () => {
+    for (let seed = 1; seed < 30; seed++) for (const l of _pl({ seed })) for (const p of [0.3, 0.5, 0.7]) {
+      if (!l.wind) expect(_pt(l, p, 0).inBin).toBe(true);
     }
   });
-});
-
-describe('paperera: escala logarítmica', () => {
-  it('doblar la velocitat sempre suma la mateixa força', () => {
-    expect(_pp(0.8) - _pp(0.4)).toBeCloseTo(_pp(4) - _pp(2), 6);
-    expect(_pp(0.1)).toBe(0); expect(_pp(50)).toBe(1);
+  it('massa fluix es queda curt i massa fort es passa', () => {
+    const l = { D: 6.5, wind: 0 };
+    expect(_pt(l, 0.02, 0).verdict).toBe('short');
+    expect(_pt(l, 1, 0).verdict).toBe('long');
   });
-  it('la velocitat és la mitjana del gest, sense la pausa inicial ni la final', () => {
-    // rest 200 ms, then 300 px up in 150 ms, then a 100 ms pause before lifting: 300/1000 h in 0.15 s = 2 h/s
-    const tr = [{ y: 800, t: 0 }, { y: 801, t: 200 }, ...[1, 2, 3, 4, 5, 6].map((k) => ({ y: 800 - 50 * k, t: 200 + 25 * k })), { y: 500, t: 450 }];
-    expect(_sw(tr, 1000)).toBeCloseTo(2, 1);
+  it('la corba de profunditat és creixent i plana a la zona dolça', () => {
+    let prev = 0; for (let x = 0; x <= 1.0001; x += 0.01) { const y = _pd(x); expect(y).toBeGreaterThanOrEqual(prev); prev = y; }
+    expect(_pd(0.78) - _pd(0.22)).toBeLessThan(0.13);
+  });
+  it('la bola sempre entra baixant i amb l\'arc ben per sobre de la paperera', () => {
+    for (const D of [2, 4.5, 7]) { const s = _pt({ D, wind: 0 }, 0.5, 0); const y = (t: number) => s.pos(t).y;
+      expect(y(s.T - 0.3) ).toBeGreaterThan(0.55); let top = 0; for (let t = 0; t < s.T; t += 0.01) top = Math.max(top, y(t)); expect(top).toBeGreaterThan(1.8 * 0.55); }
+  });
+  it('gest massa curt o cap avall = no es llença', () => {
+    expect(_rs([{ x: 0, y: 500, t: 0 }, { x: 0, y: 480, t: 100 }], 1000)).toBeNull(); // 2 % de pantalla
+    expect(_rs([{ x: 0, y: 500, t: 0 }, { x: 0, y: 300, t: 100 }, { x: 0, y: 700, t: 200 }], 1000)).toBeNull(); // acaba més avall
+  });
+  it('la força ve sobretot de la llargada: un gest del 22 % de pantalla a velocitat normal ≈ 0,5', () => {
+    const tr = Array.from({ length: 11 }, (_, k) => ({ x: 0, y: 800 - 22 * k, t: 20 * k })); // 220 px en 200 ms (1,1 alçades/s)
+    const r = _rs(tr, 1000)!; expect(r.up).toBeCloseTo(0.22, 2); expect(r.raw).toBeGreaterThan(0.4); expect(r.raw).toBeLessThan(0.6);
+    expect(_rp(0.22, 1.1)).toBeCloseTo(r.raw, 6); expect(Math.abs(r.ang)).toBeLessThan(0.01);
   });
 });

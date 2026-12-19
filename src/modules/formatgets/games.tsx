@@ -7,7 +7,7 @@ import { preloadArt, ballImage, fanBlades, fanBody } from './paperArt';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
-  PAPER, PAPER_THROWS, PAPER_TRIES, paperPower, swipeSpeed, paperLevels, paperThrow, type PaperLevel, type PaperP, type PaperShot, type PaperVerdict,
+  PAPER, PAPER_THROWS, PAPER_TRIES, readSwipe, paperLevels, paperThrow, type PaperLevel, type PaperP, type PaperShot, type PaperVerdict,
   OV_NOUN, ovTheme, type OvTheme, type AngleP, type OvellesP, type SplitP, type TempoP, type TrackP, type TvGame, type SensParams,
 } from './logic';
 
@@ -553,7 +553,7 @@ export function Esquiva({ params, onSubmit, result, busy }: GameProps<EsquivaP>)
 const PAPER_VERDICT: Record<PaperVerdict, string> = {
   in: 'Dins! 🎉', rim: 'Ha tocat la vora 😬', long: 'Massa fort', short: 'Massa fluix', left: 'Desviada a l\'esquerra ←', right: 'Desviada a la dreta →',
 };
-const PAPER_TIME = 1.35; // animation speed (× real time)
+const PAPER_TIME = 1; // animation speed (× real time): the flight time is already tuned to be readable (paperFlight)
 /** Camera behind the thrower: world (m) → canvas px. */
 function paperCam(w: number, h: number) {
   const camH = 1.5, zc = 0.6, F = w * 0.95, hy = h * 0.3;
@@ -731,13 +731,13 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   const up = (e: PointerEvent) => {
     const d = drag.current; drag.current = null; live.current = false;
     if (!d || flying || done) return;
-    const rc = cv.current!.getBoundingClientRect(), dx = e.clientX - d.x, dy = e.clientY - d.y, h = rc.height;
-    if (dy > -25) { trail.current = []; return; } // not a throw (tap or downwards)
-    // power = average speed of the whole upward swipe (swipeSpeed), on a log scale (paperPower)
+    const rc = cv.current!.getBoundingClientRect();
     const tr = trail.current.length > 1 ? trail.current : [...trail.current, { x: e.clientX - rc.left, y: e.clientY - rc.top, t: e.timeStamp }];
-    const v = swipeSpeed(tr, h);
-    if (train) setPow(Math.round(paperPower(v) * 100));
-    throwIt(paperPower(v), Math.atan2(dx, -dy));
+    // power mostly from the swipe's length (in viewport heights), aim from its smoothed direction (readSwipe)
+    const sw = readSwipe(tr, window.innerHeight || rc.height);
+    if (!sw) { trail.current = []; return; } // too short or downwards: no throw
+    if (train) setPow(Math.round(sw.raw * 100));
+    throwIt(sw.raw, sw.ang);
   };
   const pickLevel = (n: number) => { const k = (n + PAPER_THROWS) % PAPER_THROWS; setTLevel(k); setTrainL(paperLevels({ seed: (Math.random() * 2 ** 31) | 0 })[k]); };
   const made = shots.filter((s) => s.in).length;
@@ -760,7 +760,7 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
           <span>{level.wind ? `💨 ${level.wind > 0 ? '→' : '←'} ${String(Math.abs(level.wind)).replace('.', ',')}` : '💨 0'}</span>
           {train && pow !== null && <span>💪 {pow} %</span>}
         </div>
-        {!flying && !done && !verdict && <div class="tv-esq-hint">👆 Llisca cap amunt: com més ràpid, més fort</div>}
+        {!flying && !done && !verdict && <div class="tv-esq-hint">👆 Llisca cap amunt: com més llarg, més fort</div>}
         {verdict && <div class={'tv-esq-hint dead' + (verdict === 'in' ? ' good' : '')}>{PAPER_VERDICT[verdict]}{(verdict === 'short' || verdict === 'long') && miss !== 0 && <><br /><span class="small">{verdict === 'short' ? 'Hi falten' : 'Te\'n passes'} {String(Math.abs(miss)).replace('.', ',')} m</span></>}{!train && verdict !== 'in' && tryN < PAPER_TRIES && <><br /><span class="small">Segon intent!</span></>}</div>}
         {done && <div class="tv-esq-hint dead">Fi!<br /><b>{made}/{PAPER_THROWS}</b><br /><span class="small">{shots.reduce((a, s) => a + (s.n ?? 1), 0)} intents</span>{busy && ' …'}</div>}
       </div>
