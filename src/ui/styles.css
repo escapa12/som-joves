@@ -480,6 +480,7 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .tv-paper-dots span.cur.two { outline-color: #f2c94c; }
 .tv-paper-hud { position: absolute; top: .5rem; left: .6rem; right: .6rem; display: flex; justify-content: space-between; font-weight: 700; font-size: .85rem; pointer-events: none; text-shadow: 0 1px 3px #000; }
 .tv-esq-hint.dead.good { color: #5be3a8; }
+.tv-paper-mute { position: absolute; right: .5rem; bottom: .5rem; z-index: 2; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 0; background: #0006; font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .tv-fx-flag { transition: none; }
 .tv-spin { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .tv-reel-box { text-align: center; }

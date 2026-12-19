@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
 import { preloadArt, ballImage, fanBlades, fanBody } from './paperArt';
+import { hasMusic, musicMuted, musicPlay, musicStop, musicUnlock, setMusicMuted } from './paperMusic';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -688,6 +689,9 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   const done = !train && (shots.length >= PAPER_THROWS || !!result);
   const level = train ? trainL : levels[Math.min(i, PAPER_THROWS - 1)];
   const scene = sceneForThrow(train ? tLevel : Math.min(i, PAPER_THROWS - 1));
+  const [muted, setMuted] = useState(musicMuted());
+  useEffect(() => { musicPlay(done ? null : scene); }, [scene, done]);
+  useEffect(() => () => musicStop(), []);
   const idle = () => {
     const loop = () => { fanA.current += 0.02 + Math.abs(level.wind) * 0.06; if (cv.current) { drawPaperScene(cv.current, level, { x: 0, y: PAPER.y0, z: 0 }, false, fanA.current, scene); drawTrail(); } raf.current = requestAnimationFrame(loop); };
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(loop);
@@ -717,6 +721,7 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
     fly.current = requestAnimationFrame(loop);
   };
   const down = (e: PointerEvent) => {
+    musicUnlock();
     if (flying || done || busy) return;
     e.preventDefault(); (e.currentTarget as any).setPointerCapture?.(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY };
@@ -754,6 +759,8 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
       )}
       <div class="tv-esq-wrap">
         <canvas ref={cv} class={'tv-esq tv-paper' + (train ? ' train' : '')} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; live.current = false; trail.current = []; }} />
+        {hasMusic(scene) && !done && <button type="button" class="tv-paper-mute" aria-label={muted ? 'Activa la música' : 'Silencia la música'}
+          onClick={() => { setMusicMuted(!muted); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>}
         <div class="tv-paper-hud">
           <span>{train ? 'Entrenament' : `Tir ${Math.min(i + 1, PAPER_THROWS)}/${PAPER_THROWS}` + (done ? '' : ` · intent ${tryN}/${PAPER_TRIES}`)}</span>
           <span>📏 {String(level.D).replace('.', ',')} m</span>
