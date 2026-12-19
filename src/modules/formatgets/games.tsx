@@ -733,7 +733,7 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
     if (!d || flying || done) return;
     const rc = cv.current!.getBoundingClientRect(), dx = e.clientX - d.x, dy = e.clientY - d.y, h = rc.height;
     if (dy > -25) { trail.current = []; return; } // not a throw (tap or downwards)
-    // power = how fast the finger was going when it let go (last ~150 ms, see swipeSpeed), on a log scale (paperPower)
+    // power = average speed of the whole upward swipe (swipeSpeed), on a log scale (paperPower)
     const tr = trail.current.length > 1 ? trail.current : [...trail.current, { x: e.clientX - rc.left, y: e.clientY - rc.top, t: e.timeStamp }];
     const v = swipeSpeed(tr, h);
     if (train) setPow(Math.round(paperPower(v) * 100));

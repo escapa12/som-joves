@@ -473,24 +473,23 @@ export function genFlags(r: Rand, flags: FlagQ[]): { item: KnowItem; secret: Kno
  */
 export interface PaperP { seed: number }
 export interface PaperLevel { D: number; wind: number } // bin distance (m), wind (+ = to the right)
-export const PAPER = { g: 9.8, elev: (52 * Math.PI) / 180, y0: 1.0, rim: 0.55, rOpen: 0.33, rBall: 0.07, kWind: 0.45, rMin: 1.5, rMax: 8.5, angK: 0.6, angMax: (60 * Math.PI) / 180, catchK: 0.02 };
-/** Swipe speed (field heights per second, measured over the last ~150 ms before release) → power 0–1, on a LOG scale:
- * doubling the speed always adds the same metres. A finger's speed error grows with the speed (Weber), so this gives the same
- * margin in metres at every distance (a linear scale made far throws ~2× harder than near ones). */
-export const PAPER_SPEED = { v0: 0.4, v1: 7.3, win: 150 };
+export const PAPER = { g: 9.8, elev: (52 * Math.PI) / 180, y0: 1.0, rim: 0.55, rOpen: 0.33, rBall: 0.07, kWind: 0.45, rMin: 1.5, rMax: 8.5, angK: 0.6, angMax: (60 * Math.PI) / 180, catchK: 0.03 };
+/** Swipe speed = AVERAGE upward speed of the whole swipe (field heights per second) → power 0–1, on a LOG scale:
+ * doubling the speed always adds the same metres. The average over the whole gesture is far steadier than the speed at the
+ * instant of release (which made some throws shoot off), and it's lower, so v1 is reachable without an exaggerated flick. */
+export const PAPER_SPEED = { v0: 0.25, v1: 4.5, still: 6 };
 export const paperPower = (v: number) => (v <= PAPER_SPEED.v0 ? 0 : Math.min(1, Math.log(v / PAPER_SPEED.v0) / Math.log(PAPER_SPEED.v1 / PAPER_SPEED.v0)));
 /** Inverse of paperPower: the swipe speed that gives this power. */
 export const paperSpeedFor = (p: number) => PAPER_SPEED.v0 * (PAPER_SPEED.v1 / PAPER_SPEED.v0) ** p;
-/** Upward swipe speed from the finger trail: last `win` ms, dropping the single fastest segment (sensor spikes). */
+/** Average upward speed of a swipe (trail in px, h = field height in px). Ignores the finger resting before it starts moving
+ * and any pause before lifting it: the swipe runs from the first sample `still` px below where it ends going up, to the
+ * highest point reached. */
 export function swipeSpeed(tr: { y: number; t: number }[], h: number): number {
   if (tr.length < 2) return 0;
-  const end = tr[tr.length - 1];
-  const seg: { dy: number; dt: number }[] = [];
-  for (let k = tr.length - 1; k > 0 && end.t - tr[k - 1].t <= PAPER_SPEED.win; k--) seg.push({ dy: tr[k - 1].y - tr[k].y, dt: tr[k].t - tr[k - 1].t });
-  if (!seg.length) seg.push({ dy: tr[tr.length - 2].y - end.y, dt: end.t - tr[tr.length - 2].t });
-  if (seg.length >= 3) { let m = 0; seg.forEach((x, i) => { if (x.dy / Math.max(1, x.dt) > seg[m].dy / Math.max(1, seg[m].dt)) m = i; }); seg.splice(m, 1); }
-  const dy = seg.reduce((a, x) => a + x.dy, 0), dt = Math.max(16, seg.reduce((a, x) => a + x.dt, 0));
-  return Math.max(0, dy) / h / (dt / 1000);
+  let e = 0; tr.forEach((p, i) => { if (p.y < tr[e].y) e = i; }); // highest point (end of the upward movement)
+  let s = 0; while (s < e && tr[s + 1].y >= tr[0].y - PAPER_SPEED.still) s++; // finger resting at the start
+  const dy = tr[s].y - tr[e].y, dt = Math.max(40, tr[e].t - tr[s].t);
+  return dy <= 0 ? 0 : dy / h / (dt / 1000);
 }
 const PAPER_BASE: PaperLevel[] = [
   { D: 2.5, wind: 0 }, { D: 3.5, wind: 0 }, { D: 4.5, wind: 0 }, { D: 3.5, wind: 1 }, { D: 4.5, wind: 1.5 },

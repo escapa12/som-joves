@@ -285,10 +285,9 @@ describe('paperera: escala logarítmica', () => {
     expect(_pp(0.8) - _pp(0.4)).toBeCloseTo(_pp(4) - _pp(2), 6);
     expect(_pp(0.1)).toBe(0); expect(_pp(50)).toBe(1);
   });
-  it('la velocitat del gest ignora un pic aïllat', () => {
-    const tr = [0, 16, 32, 48, 64, 80].map((t, i) => ({ y: 500 - i * 10 - (i === 3 ? 30 : 0), t }));
-    tr[4].y -= 30; tr[5].y -= 30; // a spike at sample 3 then back on track
-    const v = _sw(tr, 1000);
-    expect(v).toBeGreaterThan(0.5); expect(v).toBeLessThan(1.3);
+  it('la velocitat és la mitjana del gest, sense la pausa inicial ni la final', () => {
+    // rest 200 ms, then 300 px up in 150 ms, then a 100 ms pause before lifting: 300/1000 h in 0.15 s = 2 h/s
+    const tr = [{ y: 800, t: 0 }, { y: 801, t: 200 }, ...[1, 2, 3, 4, 5, 6].map((k) => ({ y: 800 - 50 * k, t: 200 + 25 * k })), { y: 500, t: 450 }];
+    expect(_sw(tr, 1000)).toBeCloseTo(2, 1);
   });
 });
