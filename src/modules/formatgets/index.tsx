@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { musicPreload, musicPrime } from './paperMusic';
 import { SoundTest } from './SoundTest';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
@@ -536,6 +537,7 @@ function FullScreen({ children }: { children: preact.ComponentChildren }) {
 function PaperIntro({ onPlay, busy }: { onPlay: () => void; busy: boolean }) {
   const [train, setTrain] = useState(false);
   const seed = useMemo(() => (Math.random() * 2 ** 31) | 0, []);
+  useEffect(() => { musicPreload(); }, []);
   return (
     <div class="stack" style={{ textAlign: 'left' }}>
       <span class="big center-text">{GAME_INFO.paperera.emoji}</span>
@@ -545,8 +547,9 @@ function PaperIntro({ onPlay, busy }: { onPlay: () => void; busy: boolean }) {
         <b>⚠️ Entrena abans de jugar si no vols quedar en ridícul!</b>
         <span class="small">L'entrenament és il·limitat i no compta. La partida de veritat només es juga un cop: 10 tirs amb 2 intents cadascun, i si surts a mitges perds la prova.</span>
       </div>
-      <button class="btn block" onClick={() => setTrain(true)}>🏋️ Entrenar</button>
-      <button class="btn primary block" disabled={busy} onClick={onPlay}>{busy ? '…' : '🗑️ Jugar la partida'}</button>
+      {/* musicPrime inside these taps: the game itself is all swipes, and an iPhone never lets a swipe start sound */}
+      <button class="btn block" onClick={() => { musicPrime(); setTrain(true); }}>🏋️ Entrenar</button>
+      <button class="btn primary block" disabled={busy} onClick={() => { musicPrime(); onPlay(); }}>{busy ? '…' : '🗑️ Jugar la partida'}</button>
       {train && (
         <FullScreen>
           <div class="row tv-full-top"><b class="grow">🏋️ Entrenament</b><button class="btn" onClick={() => setTrain(false)}>✕ Tancar</button></div>

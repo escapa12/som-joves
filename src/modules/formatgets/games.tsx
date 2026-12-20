@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
 import { preloadArt, ballImage, fanBlades, fanBody } from './paperArt';
-import { iosUnmute, iosUnmuteStop } from './iosAudio';
-import { hasMusic, musicMuted, musicPlay, musicStop, musicUnlock, setMusicMuted } from './paperMusic';
+import { isIOS, isStandalone, prepareSession, silentStop, useAudioState } from './sound';
+import { hasMusic, musicMuted, musicPlay, musicPrime, musicStop, setMusicMuted } from './paperMusic';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
   sheepLayout, trackAt, TEMPO_REF, TEMPO_TAPS, TRACK_H, TRACK_W,
@@ -159,7 +159,8 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const timers = useRef<any[]>([]);
   const sent = useRef(false);
   const ac = useRef<AudioContext | null>(null);
-  useEffect(() => () => { timers.current.forEach(clearTimeout); ac.current?.close().catch(() => {}); iosUnmuteStop(); }, []);
+  const [noSound, setNoSound] = useState(false); // the phone wouldn't start the audio: visual beats only
+  useEffect(() => () => { timers.current.forEach(clearTimeout); ac.current?.close().catch(() => {}); silentStop(); }, []);
 
   const finish = () => {
     if (sent.current) return;
@@ -169,7 +170,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const start = async () => {
     if (phase !== 'ready') return;
     setPhase('listen');
-    iosUnmute().catch(() => {}); // must run inside the tap, before any await
+    prepareSession(); // iPhone silent switch: must run inside the tap, before the context exists and before any await
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
     let ctx: AudioContext | null = null;
     try { ctx = AC ? new AC() : null; } catch { ctx = null; }
@@ -180,10 +181,14 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
     // Wait until the audio clock really runs (resume is async; a suspended context's clock is frozen) and
     // give it a moment so getOutputTimestamp() is meaningful.
     if (ctx) {
-      try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignore */ }
-      if (ctx.state !== 'running') { ctx.close().catch(() => {}); ctx = null; ac.current = null; }
-      else await new Promise((r) => setTimeout(r, 200));
+      const c = ctx, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      try { await Promise.race([c.resume(), wait(1500)]); } catch { /* ignore */ }
+      // iOS can sit in 'interrupted' for a moment while the audio session switches: one more try before giving up
+      if (c.state !== 'running') { try { await Promise.race([c.resume(), wait(1000)]); } catch { /* ignore */ } }
+      if (c.state !== 'running') { c.close().catch(() => {}); ctx = null; ac.current = null; }
+      else await wait(200);
     }
+    if (!ctx) setNoSound(true);
     if (sent.current) return;
     const lead = 600;
     // beatAt[k] = performance.now() time when beat k is HEARD. With audio, map the audio clock to the page clock
@@ -242,6 +247,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
       )}
       {phase === 'tap' && <div class="tv-dots">{Array.from({ length: TEMPO_TAPS }, (_, i) => <span class={i < n ? 'on' : ''} />)}</div>}
       {phase === 'listen' && <p class="muted small center-text" style={{ margin: 0 }}>Escolta… El 1r toc teu va on aniria el {TEMPO_REF + 1}è cop.</p>}
+      {noSound && <p class="small tv-lost center-text" style={{ margin: 0 }}>🔇 Aquest mòbil no ha deixat arrencar el so: segueix els flaixos. <a href="#/formatgets/so">Per què?</a></p>}
       {phase === 'done' && !result && <p class="muted center-text">{busy ? 'Calculant…' : '…'}</p>}
       {mine && (
         <div class="card stack tight">
@@ -671,6 +677,10 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
   const level = train ? trainL : levels[Math.min(i, PAPER_THROWS - 1)];
   const scene = sceneForThrow(train ? tLevel : Math.min(i, PAPER_THROWS - 1));
   const [muted, setMuted] = useState(musicMuted());
+  const au = useAudioState();
+  const [late, setLate] = useState(false); // give the unlock a moment before offering the «activa la música» button
+  const [help, setHelp] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLate(true), 700); return () => clearTimeout(t); }, []);
   useEffect(() => { musicPlay(done ? null : scene); }, [scene, done]);
   useEffect(() => () => musicStop(), []);
   const idle = () => {
@@ -702,7 +712,6 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
     fly.current = requestAnimationFrame(loop);
   };
   const down = (e: PointerEvent) => {
-    musicUnlock();
     if (flying || done || busy) return;
     e.preventDefault(); (e.currentTarget as any).setPointerCapture?.(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY };
@@ -742,6 +751,25 @@ export function Paperera({ params, onSubmit, result, busy, train = false }: Game
         <canvas ref={cv} class={'tv-esq tv-paper' + (train ? ' train' : '')} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; live.current = false; trail.current = []; }} />
         {hasMusic(scene) && !done && <button type="button" class="tv-paper-mute" aria-label={muted ? 'Activa la música' : 'Silencia la música'}
           onClick={() => { setMusicMuted(!muted); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>}
+        {/* An iPhone only lets sound start in a tap, never in a swipe: if the music isn't running, offer a real button */}
+        {hasMusic(scene) && !done && !muted && late && au !== 'running' && !help && (
+          <button type="button" class="tv-paper-sound" onClick={() => { if (au === 'broken') setHelp(true); else musicPrime(); }}>
+            {au === 'broken' ? '🔇 Sense so? Toca aquí' : '🔇 Toca aquí per activar la música'}
+          </button>
+        )}
+        {help && (
+          <div class="tv-paper-help">
+            <b>🔇 Aquest {isIOS() ? 'iPhone' : 'mòbil'} no deixa arrencar el so</b>
+            {isIOS() && isStandalone()
+              ? <span class="small">Passa en alguns iPhones quan el joc s'obre des de la icona de la pantalla d'inici (és un error d'iOS). Obre'l a Safari i hi sonarà, o actualitza l'iPhone.</span>
+              : <span class="small">Tanca el joc del tot, torna'l a obrir i puja el volum amb els botons del lateral.</span>}
+            <span class="small">Pots seguir jugant sense música: no afecta la partida.</span>
+            <div class="row" style={{ gap: '.5rem', justifyContent: 'center' }}>
+              <button type="button" class="btn small" onClick={() => { setHelp(false); musicPrime(); }}>Torna-ho a provar</button>
+              <button type="button" class="btn small" onClick={() => { setHelp(false); setMusicMuted(true); setMuted(true); }}>Jugar sense música</button>
+            </div>
+          </div>
+        )}
         <div class="tv-paper-hud">
           <span>{train ? 'Entrenament' : `Tir ${Math.min(i + 1, PAPER_THROWS)}/${PAPER_THROWS}` + (done ? '' : ` · intent ${tryN}/${PAPER_TRIES}`)}</span>
           <span>📏 {String(level.D).replace('.', ',')} m</span>
