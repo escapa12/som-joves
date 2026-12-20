@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { getState } from '../../core/store';
 import { drawPaperBackground, sceneForThrow, SCENE_PEOPLE, type PaperScene, type SceneFace } from './paperScenes';
 import { preloadArt, ballImage, fanBlades, fanBody } from './paperArt';
+import { iosUnmute, iosUnmuteStop } from './iosAudio';
 import { hasMusic, musicMuted, musicPlay, musicStop, musicUnlock, setMusicMuted } from './paperMusic';
 import {
   esquivaBalls, ESQ_H, ESQ_MAX_MS, ESQ_PR, type EsquivaP,
@@ -146,26 +147,6 @@ function click(ctx: AudioContext, at: number, accent: boolean) {
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
   o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.08);
 }
-
-// iOS: Web Audio is muted by the silent switch unless the page's audio session is 'playback'.
-// Safari 16.4+ has navigator.audioSession; older ones switch when an <audio> element plays, so loop a silent one.
-let silentEl: HTMLAudioElement | null = null;
-function silentWav(): string {
-  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
-  const w = (o: number, t: string) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
-  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
-  v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true);
-  v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
-  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
-}
-function iosUnmute() {
-  try { const s = (navigator as any).audioSession; if (s) s.type = 'playback'; } catch { /* ignore */ }
-  try {
-    if (!silentEl) { silentEl = new Audio(silentWav()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
-    silentEl.play()?.catch(() => {});
-  } catch { /* ignore */ }
-}
-function iosUnmuteStop() { try { silentEl?.pause(); } catch { /* ignore */ } }
 
 export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const I = 60000 / params.bpm;

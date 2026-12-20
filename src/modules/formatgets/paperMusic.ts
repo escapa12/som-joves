@@ -1,6 +1,7 @@
 // Background music for La paperera: one looping track per scene (public/music/<scene>.mp3), Web Audio so the loop is gapless.
 // Starts on the first touch (browsers only allow sound after a gesture), cross-fades on scene change, 🔇 remembered per device.
 import type { PaperScene } from './paperScenes';
+import { iosUnmute, iosUnmuteStop } from './iosAudio';
 
 const TRACKS: Partial<Record<PaperScene, string>> = { banc: 'music/banc.mp3', assaig: 'music/assaig.mp3', bici: 'music/bici.mp3' };
 const VOL = 0.35, FADE = 0.7;
@@ -38,6 +39,7 @@ function fadeOut() {
 /** Play this scene's track (or fade out if it has none / music is muted). Safe to call repeatedly. */
 export async function musicPlay(scene: PaperScene | null) {
   want = scene;
+  listen(!!scene);
   if (!scene || musicMuted() || !TRACKS[scene]) { fadeOut(); return; }
   if (cur?.scene === scene) return;
   const c = audio(); if (!c) return;
@@ -51,8 +53,22 @@ export async function musicPlay(scene: PaperScene | null) {
   src.start(); cur = { scene, src, gain };
 }
 /** Call from a touch/click: lets the audio start (iOS/Chrome keep it suspended until a gesture). */
-export function musicUnlock() { const c = audio(); if (c && c.state !== 'running') c.resume().catch(() => {}); }
-export function musicStop() { want = null; fadeOut(); }
+export function musicUnlock() {
+  if (musicMuted()) return;
+  iosUnmute(); // silent switch / ringer volume → media volume
+  const c = audio(); if (c && c.state !== 'running') c.resume().catch(() => {});
+}
+// iOS only counts touchend / click as a gesture that may start audio (not pointerdown / touchstart),
+// so listen for any of them anywhere while music is wanted.
+const GESTURES = ['touchend', 'pointerup', 'click', 'keydown'] as const;
+let listening = false;
+const onGesture = () => { if (want) musicUnlock(); };
+function listen(on: boolean) {
+  if (on === listening || typeof document === 'undefined') return;
+  listening = on;
+  GESTURES.forEach((ev) => (on ? document.addEventListener(ev, onGesture, true) : document.removeEventListener(ev, onGesture, true)));
+}
+export function musicStop() { want = null; fadeOut(); listen(false); iosUnmuteStop(); }
 export function setMusicMuted(m: boolean) {
   try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* ignore */ }
   if (m) fadeOut(); else { musicUnlock(); musicPlay(want); }
