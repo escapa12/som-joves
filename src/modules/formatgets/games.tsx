@@ -169,7 +169,7 @@ export function Tempo({ params, onSubmit, result, busy }: GameProps<TempoP>) {
   const start = async () => {
     if (phase !== 'ready') return;
     setPhase('listen');
-    iosUnmute(); // must run inside the tap, before any await
+    iosUnmute().catch(() => {}); // must run inside the tap, before any await
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
     let ctx: AudioContext | null = null;
     try { ctx = AC ? new AC() : null; } catch { ctx = null; }

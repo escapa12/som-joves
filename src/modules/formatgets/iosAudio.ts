@@ -1,20 +1,30 @@
 // iOS: Web Audio is muted by the silent switch unless the page's audio session is 'playback'.
-// Safari 16.4+ has navigator.audioSession; older ones switch when an <audio> element plays, so loop a silent one.
-// Must be called inside a user gesture (touchend / click), before any await.
+// Safari 16.4+ has navigator.audioSession; older ones switch to 'playback' while an <audio> element plays,
+// so loop a silent mp3 (a real file: iOS refuses some data-URI WAVs). Call inside a tap/click, before any await,
+// and BEFORE creating the AudioContext.
 let silentEl: HTMLAudioElement | null = null;
-function silentWav(): string {
-  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
-  const w = (o: number, t: string) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
-  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
-  v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true);
-  v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
-  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
-}
-export function iosUnmute() {
-  try { const s = (navigator as any).audioSession; if (s && s.type !== 'playback') s.type = 'playback'; } catch { /* ignore */ }
+const BASE = ((import.meta as any).env?.BASE_URL as string | undefined) ?? '/';
+
+export function setPlaybackSession(): string {
   try {
-    if (!silentEl) { silentEl = new Audio(silentWav()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
-    if (silentEl.paused) silentEl.play()?.catch(() => {});
-  } catch { /* ignore */ }
+    const s = (navigator as any).audioSession;
+    if (!s) return 'no suportat';
+    if (s.type !== 'playback') s.type = 'playback';
+    return s.type;
+  } catch (e) { return 'error: ' + String(e); }
+}
+/** Returns the play() promise (for diagnostics); never throws. */
+export function iosUnmute(): Promise<void> {
+  setPlaybackSession();
+  try {
+    if (!silentEl) {
+      silentEl = new Audio(BASE + 'silence.mp3');
+      silentEl.loop = true; silentEl.preload = 'auto';
+      silentEl.setAttribute('playsinline', ''); silentEl.setAttribute('webkit-playsinline', '');
+    }
+    if (!silentEl.paused) return Promise.resolve();
+    const p = silentEl.play();
+    return p ? p.catch((e) => { throw e; }) : Promise.resolve();
+  } catch (e) { return Promise.reject(e); }
 }
 export function iosUnmuteStop() { try { silentEl?.pause(); } catch { /* ignore */ } }

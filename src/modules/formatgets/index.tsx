@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { SoundTest } from './SoundTest';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
@@ -982,6 +983,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'p' && id) return <Person id={id} key={id} />;
   if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
   if (p === 'stats') return <Stats />;
+  if (p === 'so') return <SoundTest />;
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;
   return <Main />;
 }
