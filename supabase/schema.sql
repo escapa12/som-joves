@@ -1277,6 +1277,15 @@ create table if not exists tv_wild (
   kind text not null check (kind in ('coneixement', 'sensorial')), created_at timestamptz not null default now(),
   primary key (day, member_id)
 );
+-- «Qui vol ser milionari?» (SuperNadal). The general questions are private: they are loaded by hand, never in this file (public repo).
+-- slot: 'easy' (questions 1 and 3), 'mid' (6 and 9), '11'…'15', 'spare' (when the app has no data for one of its own questions). o[1] = right answer.
+create table if not exists tv_milio_bank (
+  id text primary key, slot text not null, q text not null, o text[] not null check (array_length(o, 1) = 4), fact text not null default '', used_on date
+);
+-- One game per member and day. state: {i, status, at (epoch ms), hidden, used, pick, timeout, joke, picks, extra}; same rules as milio.ts.
+create table if not exists tv_milio_games (
+  day date not null references tv_days(day) on delete cascade, member_id uuid not null references members(id) on delete cascade, state jsonb not null, primary key (day, member_id)
+);
 create table if not exists tv_places (iso text primary key, country text not null, capital text not null, country_acc text[] not null, capital_acc text[] not null);
 alter table tv_places add column if not exists de text; -- 'de França', 'del Brasil', "d'Itàlia"…
 create table if not exists tv_days (
@@ -1315,11 +1324,13 @@ alter table tv_esports enable row level security;
 alter table tv_cultura enable row level security;
 alter table tv_flags enable row level security;
 alter table tv_wild enable row level security;
+alter table tv_milio_bank enable row level security;
+alter table tv_milio_games enable row level security;
 alter table tv_places enable row level security;
 alter table tv_days enable row level security;
 alter table tv_items enable row level security;
 alter table tv_plays enable row level security;
-revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_flags, tv_wild, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
+revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_flags, tv_wild, tv_milio_bank, tv_milio_games, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
 
 -- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)
 insert into tv_lexic(id, q, a, w) values
@@ -1820,7 +1831,8 @@ $fn$;
 -- Superdiumenges: each one has hand-built special tests, so only the listed Sundays are super (same as SUPER_DAYS in logic.ts).
 create or replace function tv_super_for(p_day date) returns text
 language sql immutable as $fn$
-  select case p_day when date '2026-12-20' then 'banderes+paperera' end
+  select case p_day when date '2026-12-20' then 'banderes+paperera'
+                    when date '2026-12-25' then 'milionari+mida' end -- SuperNadal
 $fn$;
 create or replace function tv_kind_for(p_day date) returns text
 language sql immutable as $fn$
@@ -1839,6 +1851,121 @@ $fn$;
 create or replace function tv_rand(lo int, hi int) returns int
 language sql volatile as $fn$ select lo + floor(random() * (hi - lo + 1))::int $fn$;
 
+-- ── «Qui vol ser milionari?»: the 15 questions of a day ──
+-- Question «who is first?» from a ranking (best first): the right option is ids[1]; the runner-up is always there and nobody
+-- tied with the first can be a wrong option. null if there aren't enough people.
+create or replace function tv_milio_who(p_id text, p_q text, p_fact text, p_ids uuid[], p_vals numeric[]) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $fn$
+declare v_rest uuid[]; v_o uuid[];
+begin
+  if coalesce(array_length(p_ids, 1), 0) < 4 then return null; end if;
+  select array_agg(p_ids[k] order by k) into v_rest from generate_subscripts(p_ids, 1) k where p_vals[k] is distinct from p_vals[1];
+  if coalesce(array_length(v_rest, 1), 0) < 3 then return null; end if;
+  v_o := array[p_ids[1], v_rest[1]] || array(select x from unnest(v_rest[2:]) x order by random() limit 2);
+  return jsonb_build_object('id', p_id, 'app', true, 'q', p_q, 'fact', p_fact, 'o',
+    (select jsonb_agg(jsonb_build_object('t', m.nickname, 'm', m.id) order by u.k) from unnest(v_o) with ordinality u(id, k) join members m on m.id = u.id));
+end $fn$;
+revoke execute on function tv_milio_who(text, text, text, uuid[], numeric[]) from public, anon, authenticated;
+
+-- Everything is computed from closed days, once, when the day is created: the same 15 questions for everybody.
+create or replace function tv_milio_build(p_day date) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $fn$
+declare
+  v_ids uuid[]; v_vals numeric[]; v_app jsonb[] := array[]::jsonb[]; v_raw jsonb[] := array[]::jsonb[]; v_q jsonb; r record; v_s text; v_seen text[] := array[]::text[];
+  v_out jsonb := '[]'; v_opts jsonb; v_a int; v_ok int; v_sr int[]; v_res int[]; v_k int; v_is_app boolean;
+begin
+  -- 1 bici
+  v_q := null;
+  select (t.rule->>'early')::int early, t.rule->>'cutoff' cutoff into r from att_event_types t where t.rule->>'kind' = 'meet_time' order by t.active desc limit 1;
+  if found and r.early is not null and r.early <> -1 and r.early <> 1 and r.early <> 3 then
+    v_a := r.early;
+    v_q := jsonb_build_object('id', 'bici', 'app', true, 'fact', 'Llevar-se d''hora té càstig.',
+      'q', 'Quants punts de rànquing val una sortida en bici si quedeu abans de les ' || split_part(r.cutoff, ':', 1)::int || '?',
+      'o', (select jsonb_agg(jsonb_build_object('t', replace(x::text, '-', '−')) order by o) from unnest(array[v_a, v_a + 2, v_a - 2, 1]) with ordinality u(x, o)));
+  end if;
+  v_app := v_app || coalesce(v_q, 'null'::jsonb);
+  -- 2 enquestes proposades
+  select array_agg(x.id order by x.n desc, x.id), array_agg(x.n order by x.n desc, x.id) into v_ids, v_vals from (
+    select m.id, (select count(*) from eq_days d where d.author_id = m.id and d.day < p_day)::numeric n from members m where m.active) x;
+  v_app := v_app || coalesce(case when v_vals[1] > 0 then tv_milio_who('enq', 'Qui ha proposat més enquestes del dia?', 'N''ha proposat ' || v_vals[1]::int || '.', v_ids, v_vals) end, 'null'::jsonb);
+  -- 3 tier del dia: a day with just one S (average ≥ 4,5); if there is none, any day with a clear first
+  v_q := null;
+  for r in
+    with av as (select v.day, v.target_id, avg(case v.tier when 'S' then 5 when 'A' then 4 when 'B' then 3 when 'C' then 2 when 'D' then 1 else 0 end) mean
+                from td_votes v join members m on m.id = v.target_id and m.active where v.day < p_day group by v.day, v.target_id),
+         g as (select day, array_agg(target_id order by mean desc, target_id) ids, array_agg(mean order by mean desc, target_id) vals from av group by day having count(*) >= 4)
+    select g.*, d.category, (g.vals[1] >= 4.5 and g.vals[2] < 4.5) s from g join td_days d on d.day = g.day where g.vals[1] > g.vals[2]
+    order by (g.vals[1] >= 4.5 and g.vals[2] < 4.5) desc, random()
+  loop
+    v_q := tv_milio_who('tier', case when r.s then 'Qui va quedar S a la tier «' else 'Qui va quedar més amunt a la tier «' end || r.category || '»?', 'Ho vau votar vosaltres.', r.ids, r.vals);
+    exit when v_q is not null;
+  end loop;
+  v_app := v_app || coalesce(v_q, 'null'::jsonb);
+  -- 4 el menys votat a l'enquesta del primer formatget (no question if two options tie for last)
+  v_q := null;
+  select d.question, array_agg(o.t order by o.n, o.k) t, array_agg(o.n order by o.n, o.k) n into r from eq_days d
+    cross join lateral (select u.t, u.k, (select count(*) from eq_votes v where v.day = d.day and v.option = u.k - 1) n from unnest(d.options) with ordinality u(t, k)) o
+    where d.day < p_day and d.question ilike '%primer formatge%' group by d.day, d.question order by d.day desc limit 1;
+  if found and r.n[1] < r.n[2] then
+    v_q := jsonb_build_object('id', 'primer', 'app', true, 'q', 'Qui va ser el menys votat a l''enquesta «' || r.question || '»?',
+      'fact', case r.n[1] when 0 then 'No el va votar ningú.' when 1 then 'Només 1 vot.' else 'Només ' || r.n[1] || ' vots.' end,
+      'o', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('t', u.t, 'm', (select m.id from members m where lower(m.nickname) = lower(btrim(u.t))))) order by u.k)
+            from unnest(r.t) with ordinality u(t, k)));
+  end if;
+  v_app := v_app || coalesce(v_q, 'null'::jsonb);
+  -- 5, 6 pitjor mitjana a Contar polles i a Tempo · 7 rècord d'Esquiva (people with 3+ rounds, if there are at least 4)
+  foreach v_s in array array['ovelles', 'tempo', 'esquiva'] loop
+    with g as (
+      select p.member_id, count(*) n, case when v_s = 'esquiva' then max(least(60000, (p.answer #>> '{}')::numeric)) / 1000 else avg(coalesce(p.score, 0)) end v
+      from tv_plays p join tv_days d on d.day = p.day and d.kind = 'sensorial' join tv_items i on i.day = p.day and i.idx = p.idx
+        join members m on m.id = p.member_id and m.active
+      where p.day < p_day and p.answered_at is not null and i.data->>'game' = v_s group by p.member_id),
+    f as (select * from g where v is not null and (n >= 3 or (select count(*) from g where n >= 3) < 4))
+    select array_agg(member_id order by case when v_s = 'esquiva' then -v else v end, member_id), array_agg(v order by case when v_s = 'esquiva' then -v else v end, member_id) into v_ids, v_vals from f;
+    v_app := v_app || coalesce(tv_milio_who(v_s,
+      case v_s when 'ovelles' then 'Qui té la pitjor mitjana a Contar polles?' when 'tempo' then 'Qui té la pitjor mitjana al Tempo?' else 'Qui té el rècord de temps a l''Esquiva?' end,
+      case v_s when 'esquiva' then 'Va aguantar ' || replace(round(v_vals[1], 1)::text, '.', ',') || ' segons.'
+        else replace(round(v_vals[1], 1)::text, '.', ',') || ' sobre 100 de mitjana.' || case v_s when 'tempo' then ' Al ball, millor que s''assegui.' else ' Li ballen.' end end,
+      v_ids, v_vals), 'null'::jsonb);
+  end loop;
+  -- 8 fill de puta
+  select array_agg(x.id order by x.v desc, x.id), array_agg(x.v order by x.v desc, x.id) into v_ids, v_vals from (
+    select m.id, avg(f.fdp) * 10 v from fs_votes f join members m on m.id = f.target_id and m.active where f.day < p_day group by m.id) x;
+  v_app := v_app || coalesce(tv_milio_who('fdp', 'Qui és el més fill de puta, segons els vots de tothom?', 'Un ' || round(v_vals[1])::int || ' % fill de puta. Enhorabona.', v_ids, v_vals), 'null'::jsonb);
+
+  -- order: easy, app, easy, app, app, mid, app, app, mid, app, then 11–15. The app ones: bike, least voted, tier, two of the three about
+  -- Rauxa games (at random) and fdp. An app question without data is replaced by a reserve (surveys, the third game), then by a spare.
+  v_sr := array(select x from unnest(array[5, 6, 7]) x order by v_app[x] = 'null'::jsonb, random());
+  v_res := array[2, v_sr[3]];
+  foreach v_s in array array['easy', 'a1', 'easy', 'a4', 'a3', 'mid', 's1', 's2', 'mid', 'a8', '11', '12', '13', '14', '15'] loop
+    v_is_app := left(v_s, 1) in ('a', 's'); v_q := null;
+    if v_is_app then
+      v_k := right(v_s, 1)::int;
+      v_q := nullif(v_app[case when left(v_s, 1) = 's' then v_sr[v_k] else v_k end], 'null'::jsonb);
+      while v_q is null and cardinality(v_res) > 0 loop v_q := nullif(v_app[v_res[1]], 'null'::jsonb); v_res := v_res[2:]; end loop;
+    end if;
+    if v_q is null then
+      select b.id, b.q, b.o, b.fact into r from tv_milio_bank b
+        where b.slot in ('spare', case when v_is_app then 'spare' else v_s end) and (b.used_on is null or b.used_on = p_day) and not b.id = any(v_seen)
+        order by b.slot = 'spare', random() limit 1;
+      if not found then
+        select 'g' || g.id id, g.q, array[g.a] || g.w o, '' fact into r from tv_general g where not ('g' || g.id) = any(v_seen) and array_length(g.w, 1) = 3 order by random() limit 1;
+      end if;
+      update tv_milio_bank set used_on = p_day where id = r.id;
+      v_q := jsonb_build_object('id', r.id, 'app', false, 'q', r.q, 'fact', r.fact, 'o', (select jsonb_agg(jsonb_build_object('t', t) order by k) from unnest(r.o) with ordinality u(t, k)));
+    end if;
+    v_seen := v_seen || (v_q->>'id');
+    v_raw := v_raw || v_q;
+  end loop;
+  foreach v_q in array v_raw loop
+    select jsonb_agg(x.e order by x.z), min(x.pos) filter (where x.k = 1) into v_opts, v_ok
+      from (select e, k, z, row_number() over (order by z) - 1 pos from (select e, k, random() z from jsonb_array_elements(v_q->'o') with ordinality t(e, k)) y) x;
+    v_out := v_out || jsonb_build_array((v_q - 'o') || jsonb_build_object('opts', v_opts, 'ok', v_ok));
+  end loop;
+  return v_out;
+end $fn$;
+revoke execute on function tv_milio_build(date) from public, anon, authenticated;
+
 -- Internal: create the day's items (not callable from the app).
 create or replace function tv_ensure_day(p_day date) returns void
 language plpgsql security definer set search_path = public, extensions as $fn$
@@ -1852,7 +1979,27 @@ begin
   if exists(select 1 from tv_days where day = p_day) then return; end if;
   insert into tv_days(day, kind) values (p_day, v_kind);
 
-  if v_kind = 'super' then
+  if tv_super_for(p_day) = 'milionari+mida' then
+    -- 0 «Qui vol ser milionari?» (15 questions, played through tv_milio) · 1–12 «La mida importa» (same list and order as MIDA_QS in mida.ts)
+    insert into tv_items(day, idx, data, secret) values (p_day, 0, jsonb_build_object('game', 'milio', 'params', '{}'::jsonb), jsonb_build_object('qs', tv_milio_build(p_day)));
+    insert into tv_items(day, idx, data)
+      select p_day, x.k, jsonb_build_object('game', 'mida', 'params', jsonb_build_object('id', x.id, 'cm', x.cm, 'tol', x.tol)) from (values
+        -- >>> mida
+        (1, 'karbon', 2::float8, 0.2::float8),
+        (2, 'fletxa', 5::float8, 0.2::float8),
+        (3, 'aniol', 35::float8, 0.2::float8),
+        (4, 'pere3', 175::float8, 0.2::float8),
+        (5, 'djnovita', 175::float8, 0.2::float8),
+        (6, 'monki', 175::float8, 0.2::float8),
+        (7, 'hanamichi', 21::float8, 0.2::float8),
+        (8, 'escarpa', 193::float8, 0.2::float8),
+        (9, 'markina', 196::float8, 0.2::float8),
+        (10, 'granate', 1102.5::float8, 0.2::float8),
+        (11, 'roc', 290::float8, 0.2::float8),
+        (12, 'willy', 15000::float8, 0.35::float8)
+        -- <<< mida
+      ) x(k, id, cm, tol);
+  elsif v_kind = 'super' then
     -- 0–9 «Banderes»: 4–6 fakes + real ones, least recently used, shuffled; 10 «La paperera» (client-side game).
     -- (The two warm-up flags are not in tv_flags.)
     v_frac := random(); k := case when v_frac < 0.5 then 5 when v_frac < 0.75 then 4 else 6 end; i := 0; -- almost half and half
@@ -2013,6 +2160,9 @@ begin
   end if;
   select * into pl from tv_plays where day = v_day and idx = p_idx and member_id = v_me;
   if found and pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
+  if found and it.data->>'game' = 'milio' then -- the only round you can leave and come back to: it has its own clock (tv_milio)
+    return jsonb_build_object('idx', p_idx, 'kind', d.kind, 'resumed', true, 'elapsed_ms', 0, 'data', it.data);
+  end if;
   if found then
     update tv_plays set answered_at = clock_timestamp(), answer = null, score = 0,
       correct = case when it.data ? 'input' then false end,
@@ -2042,6 +2192,7 @@ begin
   select * into pl from tv_plays where day = v_day and idx = p_idx and member_id = v_me for update;
   if not found then raise exception 'ronda_no_comencada'; end if;
   if pl.answered_at is not null then raise exception 'ronda_jugada'; end if;
+  if it.data->>'game' = 'milio' then raise exception 'ronda_invalida'; end if; -- only tv_milio can close it
   v_ms := round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int;
 
   if it.data ? 'input' then -- a question (Seny, or Superdiumenge flags)
@@ -2070,6 +2221,15 @@ begin
       v_ms := 20 - (select count(*) from jsonb_array_elements(case when jsonb_typeof(p_answer) = 'array' then p_answer else '[]'::jsonb end)
                   with ordinality x(e, k) where x.k <= 10 and jsonb_typeof(x.e) = 'object' and x.e->>'in' = 'true' and coalesce(x.e->>'n', '1') = '1');
       v_exp := v_score::int || ' de 10 a la paperera · ' || v_ms || ' intents';
+    elsif v_game = 'mida' then -- answer = size given to the object, in cm. Same as scoreMida() in mida.ts: whole-% precision, error on |ln(answer / real)|
+      v_a := (p_answer #>> '{}')::float8;
+      if v_ms > 22500 then v_score := 0; v_exp := 'Temps esgotat (20 s)';
+      elsif v_a is null or not (v_a > 0 and v_a < 1e300) then v_score := 0; v_exp := 'Sense resposta';
+      else
+        v_err := v_a / (pr->>'cm')::float8;
+        v_score := case when floor((v_err - 1) * 100 + 0.5) = 0 then 100 else tv_gauss(abs(ln(v_err)), (pr->>'tol')::float8) end;
+        v_exp := (floor((least(v_err, 1e6) - 1) * 100 + 0.5))::int || ' %';
+      end if;
     elsif v_game = 'ovelles' then
       v_a := greatest(0, round(coalesce((p_answer #>> '{}')::float8, 0)));
       v_err := abs(v_a - (pr->>'n')::float8) / (pr->>'n')::float8; v_score := tv_gauss(v_err, 0.2);
@@ -2124,6 +2284,86 @@ exception when invalid_text_representation or numeric_value_out_of_range then
   raise exception 'resposta_invalida';
 end $fn$;
 
+-- ── «Qui vol ser milionari?»: the game, all on the server (the right answer only travels once you've answered) ──
+-- p_act: get · answer (p_arg = option) · next · walk · fifty · public · expert · extra (once it's over: the questions left, for fun:
+-- without p_arg shows the next one, with p_arg answers it; no clock and no points). Same rules as milio.ts: safe levels 5 and 10,
+-- walking away keeps the level, 20 s (30 s from question 6) + 2,5 s for the network, no clock on the question where the expert was called.
+create or replace function tv_milio(p_act text, p_arg int default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare
+  v_day date := eq_today_date(); v_me uuid := current_member(); it tv_items; pl tv_plays; s jsonb; q jsonb; v_now bigint := floor(extract(epoch from clock_timestamp()) * 1000);
+  v_i int; v_st text; v_left bigint; v_lv int; v_over boolean; v_k int; v_ans jsonb; v_new boolean := false;
+begin
+  if v_me is null or not is_member() then raise exception 'no_membre'; end if;
+  select * into it from tv_items where day = v_day and data->>'game' = 'milio';
+  if not found then raise exception 'ronda_invalida'; end if;
+  select * into pl from tv_plays where day = v_day and idx = it.idx and member_id = v_me for update;
+  if not found then raise exception 'ronda_no_comencada'; end if;
+  select g.state into s from tv_milio_games g where g.day = v_day and g.member_id = v_me;
+  if s is null then
+    s := jsonb_build_object('i', 0, 'status', 'q', 'at', v_now, 'hidden', '[]'::jsonb, 'used', '{}'::jsonb, 'pick', null, 'timeout', false, 'joke', tv_rand(0, 2), 'picks', '[]'::jsonb, 'extra', '[]'::jsonb);
+  end if;
+  v_i := (s->>'i')::int; v_st := s->>'status'; q := it.secret->'qs'->v_i;
+  v_left := case when (s->'used'->>'expert')::int = v_i then null else (s->>'at')::bigint + case when v_i < 5 then 20000 else 30000 end - v_now end;
+
+  if v_st = 'q' and v_left < -2500 then
+    s := s || jsonb_build_object('status', 'lost', 'pick', null, 'timeout', true);
+  elsif v_st = 'q' and p_act = 'answer' then
+    if p_arg is null then -- the app says time is up
+      if v_left is not null and v_left <= 1500 then s := s || jsonb_build_object('status', 'lost', 'pick', null, 'timeout', true); end if;
+    elsif p_arg not between 0 and 3 or s->'hidden' @> to_jsonb(p_arg) then raise exception 'resposta_invalida';
+    else s := s || jsonb_build_object('pick', p_arg, 'picks', (s->'picks') || to_jsonb(p_arg), 'status', case when p_arg <> (q->>'ok')::int then 'lost' when v_i = 14 then 'won' else 'ok' end);
+    end if;
+  elsif v_st = 'ok' and p_act = 'next' then
+    v_i := v_i + 1; q := it.secret->'qs'->v_i;
+    s := s || jsonb_build_object('i', v_i, 'status', 'q', 'at', v_now, 'hidden', '[]'::jsonb, 'pick', null);
+  elsif p_act = 'walk' and v_st = 'q' then s := s || jsonb_build_object('status', 'left', 'pick', null);
+  elsif p_act = 'walk' and v_st = 'ok' then s := s || jsonb_build_object('status', 'left', 'i', v_i + 1);
+  elsif v_st = 'q' and p_act in ('fifty', 'public', 'expert') and not s->'used' ? p_act then
+    s := jsonb_set(s, array['used', p_act], to_jsonb(v_i));
+    if p_act = 'fifty' then
+      s := s || jsonb_build_object('hidden', (select jsonb_agg(x) from (select x from generate_series(0, 3) x where x <> (q->>'ok')::int order by random() limit 2) y));
+    elsif p_act = 'public' then s := s || jsonb_build_object('at', (s->>'at')::bigint + 12000); -- the clock waits for the vote
+    end if;
+  end if;
+
+  v_i := (s->>'i')::int; v_st := s->>'status';
+  v_lv := case v_st when 'won' then 15 when 'ok' then v_i + 1 when 'lost' then case when v_i >= 10 then 10 when v_i >= 5 then 5 else 0 end else v_i end;
+  v_over := v_st in ('lost', 'left', 'won');
+  if p_act = 'extra' then
+    if v_st not in ('lost', 'left') then raise exception 'ronda_invalida'; end if;
+    v_k := case when v_st = 'lost' then v_i + 1 else v_i end + jsonb_array_length(s->'extra');
+    if p_arg is not null and v_k <= 14 then
+      if p_arg not between 0 and 3 then raise exception 'resposta_invalida'; end if;
+      s := s || jsonb_build_object('extra', (s->'extra') || to_jsonb(p_arg)); v_new := true;
+    end if;
+  end if;
+  insert into tv_milio_games(day, member_id, state) values (v_day, v_me, s) on conflict (day, member_id) do update set state = excluded.state;
+  -- what everyone sees in the results: options picked, question of each lifeline, and the ones tried afterwards
+  v_ans := jsonb_build_object('right', case v_st when 'won' then 15 when 'ok' then v_i + 1 else v_i end, 'status', v_st, 'timeout', s->'timeout', 'picks', s->'picks', 'used', s->'used', 'extra', s->'extra');
+  -- the score is kept up to date: a game still open at midnight counts as walking away
+  if pl.answered_at is null then
+    update tv_plays set score = v_lv, answered_at = case when v_over then clock_timestamp() end,
+      ms = round(extract(epoch from clock_timestamp() - pl.started_at) * 1000)::int, answer = v_ans
+      where day = v_day and idx = it.idx and member_id = v_me;
+  elsif v_new then
+    update tv_plays set answer = v_ans where day = v_day and idx = it.idx and member_id = v_me;
+  end if;
+  if p_act = 'extra' then
+    q := it.secret->'qs'->v_k;
+    return jsonb_build_object('i', v_k, 'done', v_k > 14, 'q', q - 'ok' - 'fact' - 'id') || case when v_new then jsonb_build_object('pick', p_arg, 'ok', q->'ok', 'fact', q->'fact') else '{}'::jsonb end;
+  end if;
+
+  v_k := case when v_st = 'left' and s->>'pick' is not null then v_i - 1 else v_i end; -- walked away right after a hit: show that question
+  q := it.secret->'qs'->v_k;
+  v_left := case when v_st <> 'q' or (s->'used'->>'expert')::int = v_i then null else greatest(0, (s->>'at')::bigint + case when v_i < 5 then 20000 else 30000 end - v_now) end;
+  return (s - 'at' - 'picks' - 'extra') || jsonb_build_object('left', v_left, 'level', v_lv, 'q', q - 'ok' - 'fact' - 'id')
+    || case when v_st <> 'q' and not (v_st = 'left' and s->>'pick' is null) then jsonb_build_object('ok', q->'ok', 'fact', q->'fact') else '{}'::jsonb end
+    || case when v_st = 'q' and (s->'used'->>'public')::int = v_i then jsonb_build_object('hint', q->'ok') else '{}'::jsonb end;
+end $fn$;
+revoke execute on function tv_milio(text, int) from public, anon;
+grant execute on function tv_milio(text, int) to authenticated;
+
 -- Everyone's plays of a day: visible once you've finished that day, or once the day is over.
 create or replace function tv_results(p_day date)
 returns table(member_id uuid, idx smallint, answered boolean, score numeric, ms int, correct boolean, answer jsonb)
@@ -2136,7 +2376,7 @@ $fn$;
 -- The day's items with their solution (same visibility).
 create or replace function tv_items_reveal(p_day date) returns table(idx smallint, data jsonb, expected text)
 language sql stable security definer set search_path = public, extensions as $fn$
-  select i.idx, i.data, case when i.data ? 'input' then tv_expected(i.data, i.secret) end from tv_items i
+  select i.idx, i.data, case when i.data ? 'input' then tv_expected(i.data, i.secret) when i.data->>'game' = 'milio' then (i.secret->'qs')::text end from tv_items i
   where i.day = p_day and is_member() and (p_day < eq_today_date() or tv_finished(p_day, current_member()))
   order by i.idx
 $fn$;
@@ -2149,8 +2389,8 @@ language sql stable security definer set search_path = public, extensions as $fn
   select d.day, d.kind, d.game, coalesce((
     select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered, 'p2', b.p2, 't2', b.t2))
     from (
-      select m.member_id, coalesce(sum(p.score), 0) score, coalesce(sum(p.score) filter (where i.data ? 'game'), 0) p2, -- p2: games part (Superdiumenge: paper bin)
-             coalesce(sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0))) filter (where coalesce(i.data->>'game', '') <> 'paperera'), 0)::int ms,
+      select m.member_id, coalesce(sum(p.score), 0) score, coalesce(sum(p.score) filter (where i.data ? 'game' and i.data->>'game' <> 'milio'), 0) p2, -- p2: Superdiumenge, points of the Rauxa test
+             coalesce(sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0))) filter (where coalesce(i.data->>'game', '') not in ('paperera', 'milio', 'mida')), 0)::int ms,
              coalesce(sum(coalesce(p.ms, 20)) filter (where i.data->>'game' = 'paperera'), 0)::int t2, -- t2: paper bin attempts
              count(p.answered_at)::int answered
       from (select distinct member_id from tv_plays where day = d.day) m
@@ -2217,8 +2457,8 @@ language sql stable security definer set search_path = public, extensions as $fn
   select coalesce((select coalesce((
     select jsonb_agg(jsonb_build_object('member_id', b.member_id, 'score', b.score, 'ms', b.ms, 'answered', b.answered, 'p2', b.p2, 't2', b.t2))
     from (
-      select m.member_id, coalesce(sum(p.score), 0) score, coalesce(sum(p.score) filter (where i.data ? 'game'), 0) p2, -- p2: games part (Superdiumenge: paper bin)
-             coalesce(sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0))) filter (where coalesce(i.data->>'game', '') <> 'paperera'), 0)::int ms,
+      select m.member_id, coalesce(sum(p.score), 0) score, coalesce(sum(p.score) filter (where i.data ? 'game' and i.data->>'game' <> 'milio'), 0) p2, -- p2: Superdiumenge, points of the Rauxa test
+             coalesce(sum(coalesce(p.ms, coalesce((i.data->>'limit_s')::int * 1000, 0))) filter (where coalesce(i.data->>'game', '') not in ('paperera', 'milio', 'mida')), 0)::int ms,
              coalesce(sum(coalesce(p.ms, 20)) filter (where i.data->>'game' = 'paperera'), 0)::int t2, -- t2: paper bin attempts
              count(p.answered_at)::int answered
       from (select distinct member_id from tv_plays where day = p_day) m

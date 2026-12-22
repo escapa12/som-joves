@@ -4,7 +4,7 @@
 
 /** 'super' = Superdiumenge: a special Seny test + a special Rauxa test; the winner gets a wildcard wedge (comodí). */
 export type TvKind = 'coneixement' | 'sensorial' | 'super';
-export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva' | 'paperera';
+export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva' | 'paperera' | 'milio' | 'mida';
 export type TvCat = 'lexic' | 'mates' | 'geo' | 'general' | 'esports' | 'cultura' | 'banderes';
 export type ChoiceCat = 'lexic' | 'general' | 'esports' | 'cultura';
 
@@ -29,6 +29,8 @@ export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: strin
   split: { name: 'Fraccions', emoji: '📏', how: 'Marca sobre la línia la fracció que et demanem, comptant des de l\'extrem indicat. Tens 20 segons.' },
   track: { name: 'Track', emoji: '🏀', how: 'Una pilota surt disparada i desapareix a mig vol. Marca on tocarà a terra. Compte: pot rebotar a la paret del fons.' },
   paperera: { name: 'La paperera', emoji: '🗑️', how: 'Llença la bola de paper a la paperera: llisca el dit cap amunt des de la bola. Com més ràpid el gest, més lluny va (si et passes, cau darrere; després de cada fallada et diem quants metres t\'hi falten o te\'n passes), i la direcció del gest marca cap on va. Compte amb el ventilador: el vent la desvia. 10 tirs, cada cop més lluny i amb més vent, i 2 intents per tir: si falles el primer, tornes a provar el mateix tir. Desempata qui hagi fet servir menys intents.' },
+  milio: { name: 'Qui vol ser milionari?', emoji: '🤑', how: '15 preguntes, cada cop més difícils. Si et plantes, et quedes el nivell on ets; si falles, caus a l\'última pregunta segura (la 5 o la 10) o a zero.' },
+  mida: { name: 'La mida importa', emoji: '📏', how: 'Un dels dos objectes ja està a escala. Fes l\'altre més gran o més petit fins que la proporció sigui la real. Tens 20 segons per comparació.' },
   esquiva: { name: 'Esquiva', emoji: '☄️', how: 'Posa el dit a la pantalla i no l\'aixequis: arrossega\'l per esquivar les boles, que cada cop van més ràpid. Si et toquen o aixeques el dit, s\'ha acabat.' },
 };
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
@@ -48,18 +50,29 @@ const dayNum = (day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - EPO
  * (any other Sunday is a normal day). `seny` / `rauxa` = the normal category/game it is a special version of
  * (what the roulette lands on). Same list as tv_super_for() in schema.sql.
  */
-export interface SuperDef { seny: TvCat; rauxa: TvGame; senyTest: 'banderes'; rauxaTest: 'paperera' }
+export interface SuperDef {
+  seny: TvCat; rauxa: TvGame; senyTest: 'banderes' | 'milio'; rauxaTest: 'paperera' | 'mida';
+  name: string; emoji: string; rounds: number;
+  /** emoji of each test, for the short scores */ icons: [string, string];
+}
 export const SUPER_DAYS: Record<string, SuperDef> = {
-  '2026-12-20': { seny: 'geo', rauxa: 'track', senyTest: 'banderes', rauxaTest: 'paperera' },
+  '2026-12-20': { seny: 'geo', rauxa: 'track', senyTest: 'banderes', rauxaTest: 'paperera', name: 'Superdiumenge', emoji: '🌑', rounds: 11, icons: ['🏳️', '🗑️'] },
+  // Christmas Day: round 0 = the whole «Qui vol ser milionari?», rounds 1–12 = the comparisons of «La mida importa»
+  '2026-12-25': { seny: 'general', rauxa: 'split', senyTest: 'milio', rauxaTest: 'mida', name: 'SuperNadal', emoji: '🎄', rounds: 13, icons: ['🤑', '📏'] },
 };
 export const superFor = (day: string): SuperDef | null => SUPER_DAYS[day] ?? null;
+/** Demo only: the challenge of `day` plays as the Superdiumenge of another day (`as`). */
+const superAlias: Record<string, string> = {};
+export const setSuperAlias = (day: string, as: string | null) => { if (as) superAlias[day] = as; else delete superAlias[day]; };
+/** Tests of a day already known to be super (without a day: the first Superdiumenge). */
+export const superDef = (day?: string): SuperDef => (day && (SUPER_DAYS[superAlias[day] ?? day])) || SUPER_DAYS['2026-12-20'];
+export const kindInfo = (kind: TvKind, day?: string) => (kind === 'super' ? { ...KIND_INFO.super, name: superDef(day).name, emoji: superDef(day).emoji } : KIND_INFO[kind]);
 export const FLAG_ROUNDS = 10;
-export const SUPER_ROUNDS = FLAG_ROUNDS + 1; // 10 flags + the paper bin
 /** Superdiumenge hits: 1 per flag right + 1 per basket → out of 20 (the ranking is by places, see rankBoard). */
 export const SUPER_MAX = FLAG_ROUNDS + 10;
 /** Days alternate: even → coneixement, odd → sensorial (a listed Superdiumenge replaces that day). */
 export const dayKind = (day: string): TvKind => (superFor(day) ? 'super' : ((dayNum(day) % 2) + 2) % 2 === 0 ? 'coneixement' : 'sensorial');
-export const dayRounds = (kind: TvKind, day?: string) => (kind === 'coneixement' ? knowCats(day).length : kind === 'super' ? SUPER_ROUNDS : SENS_ROUNDS);
+export const dayRounds = (kind: TvKind, day?: string) => (kind === 'coneixement' ? knowCats(day).length : kind === 'super' ? superDef(day).rounds : SENS_ROUNDS);
 
 // ───────────── scoring ─────────────
 /**
@@ -134,7 +147,15 @@ export interface AngleP { target: number }
 export interface SplitP { label: string; from: 'left' | 'right'; target: number /* position from the left, 0..1 */ }
 export interface TrackP { x0: number; y0: number; vx: number; vy: number; g: number; T: number; hide: number; land: number }
 export interface EsquivaP { seed: number }
-export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP | EsquivaP | PaperP;
+/** «La mida importa»: id of the comparison (MIDA_QS), real size of the target (cm) and tolerance. */
+export interface MidaP { id: string; cm: number; tol: number }
+/** guess in cm. Error on |ln(guess / real)|, at whole-% precision. Same as tv_answer in schema.sql. */
+export function midaScore(cm: number, tol: number, guess: number | null): { score: number; pct: number } {
+  if (guess === null || !(guess > 0)) return { score: 0, pct: -100 };
+  const r = guess / cm, pct = Math.round((r - 1) * 100);
+  return { score: pct === 0 ? 100 : gauss(Math.abs(Math.log(r)), tol), pct };
+}
+export type SensParams = OvellesP | TempoP | AngleP | SplitP | TrackP | EsquivaP | PaperP | MidaP;
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -157,7 +178,7 @@ export const ovTotal = (p: OvellesP) => p.n + Object.values(p.others ?? {}).redu
 
 export function genSensorial(game: TvGame, r: Rand): SensParams {
   switch (game) {
-    case 'paperera': return { seed: randInt(r, 1, 2 ** 31 - 1) };
+    case 'paperera': case 'milio': case 'mida': return { seed: randInt(r, 1, 2 ** 31 - 1) };
     case 'ovelles': return genOvelles(r);
     case 'tempo': return { bpm: randInt(r, 80, 130) };
     case 'esquiva': return { seed: randInt(r, 1, 2 ** 31 - 1) };
@@ -206,6 +227,11 @@ export function scoreSensorial(game: TvGame, p: SensParams, answer: unknown): Se
     case 'paperera': { // answer: one {in, v} per throw; 1 point per basket (same as tv_answer)
       const n = paperBaskets(answer);
       return { score: n, err: PAPER_THROWS - n, expected: `${n} de ${PAPER_THROWS} a la paperera · ${paperAttempts(answer)} intents` };
+    }
+    case 'milio': return { score: 0, err: Infinity, expected: '' }; // scored by its own rules (milio.ts / tv_milio)
+    case 'mida': {
+      const { cm, tol } = p as MidaP, r = midaScore(cm, tol, Number(answer) || 0);
+      return { score: r.score, err: Math.abs(r.pct), expected: Number(answer) > 0 ? `${r.pct} %` : 'Sense resposta' };
     }
     case 'ovelles': {
       const { n } = p as OvellesP, g = Math.max(0, Math.round(Number(answer) || 0)), noun = OV_NOUN[ovTheme(p as OvellesP)].many;
@@ -293,6 +319,11 @@ export function exactLabel(game: TvGame, p: SensParams, answer: unknown): string
   if (answer === null || answer === undefined) return '';
   switch (game) {
     case 'paperera': return `${paperBaskets(answer)}/${PAPER_THROWS} cistelles · ${paperAttempts(answer)} intents`;
+    case 'milio': {
+      const a = answer as { right?: number; status?: string }, n = a.right ?? 0, hits = `${n} ${n === 1 ? 'encertada' : 'encertades'}`;
+      return a.status === 'won' ? 'les 15 encertades 🤑' : a.status === 'left' ? `s'ha plantat amb ${hits}` : a.status === 'lost' ? `ha caigut després de ${hits}` : `a mitges, ${hits}`;
+    }
+    case 'mida': { const pct = midaScore((p as MidaP).cm, (p as MidaP).tol, Number(answer) || 0).pct; return pct >= 200 ? `×${Math.round(pct / 100 + 1)} de la mida` : `${sign(pct)} %`; }
     case 'ovelles': { const g = Math.round(Number(answer) || 0), n = (p as OvellesP).n; return `ha dit ${g} (${sign(g - n)})`; }
     case 'tempo': {
       const t = Array.isArray(answer) ? answer.map(Number) : [];
@@ -368,7 +399,7 @@ export function checkKnow(item: KnowItem, secret: KnowSecret, answer: unknown): 
 
 // ───────────── winners & seasons ─────────────
 /**
- * p2: points from the games part of the day (Superdiumenge: the paper bin; flags = score − p2). t2: paper bin attempts (its play's ms); ms excludes it.
+ * p2: points from the games part of the day (Superdiumenge: its Rauxa test; Seny test = score − p2). t2: paper bin attempts (its play's ms); ms excludes it.
  * Superdiumenge only, set by rankBoard: posA / posB = place in flags / paper bin, sp = posA + posB (lower is better).
  */
 export interface BoardRow { member_id: string; score: number; ms: number; answered: number; p2?: number; t2?: number; posA?: number; posB?: number; sp?: number }
@@ -382,18 +413,25 @@ function places<T>(rows: T[], better: (a: T, b: T) => number): Map<T, number> {
   s.forEach((r, i) => out.set(r, i > 0 && better(s[i - 1], r) === 0 ? out.get(s[i - 1])! : i + 1));
   return out;
 }
+/** From this day on, everyone tied on points for the first place of a Superdiumenge wins the wildcard wedge (before, the tie-break decided). */
+export const SHARED_FROM = '2026-12-21';
 /**
- * Superdiumenge: 1 point per place in each test (flags: hits, then time; paper bin: baskets, then fewer attempts), summed; fewest points wins.
- * Ties: more hits in total (flags + baskets), then less time on the flags, then fewer attempts.
+ * Superdiumenge: 1 point per place in each test, summed; fewest points wins. Then a tie-break, only to order the table.
+ * - Flags + paper bin: places by hits then time / baskets then fewer attempts. Tie-break: more hits in total, less time on the flags, fewer attempts.
+ * - Milionari + La mida importa: places by level (ties share the place) / total score. Tie-break: total score of La mida importa.
  */
-function rankSuper(board: BoardRow[]): BoardRow[] {
+function rankSuper(board: BoardRow[], day?: string): BoardRow[] {
+  if (superDef(day).senyTest === 'milio') {
+    const lv = (r: BoardRow) => r.score - (r.p2 ?? 0), a = places(board, (x, y) => lv(y) - lv(x)), b = places(board, (x, y) => (y.p2 ?? 0) - (x.p2 ?? 0));
+    return board.map((r) => ({ ...r, posA: a.get(r)!, posB: b.get(r)!, sp: a.get(r)! + b.get(r)! })).sort((x, y) => x.sp! - y.sp! || (y.p2 ?? 0) - (x.p2 ?? 0));
+  }
   const flags = (r: BoardRow) => r.score - (r.p2 ?? 0);
   const a = places(board, (x, y) => flags(y) - flags(x) || x.ms - y.ms), b = places(board, (x, y) => (y.p2 ?? 0) - (x.p2 ?? 0) || (x.t2 ?? 0) - (y.t2 ?? 0));
   return board.map((r) => ({ ...r, posA: a.get(r)!, posB: b.get(r)!, sp: a.get(r)! + b.get(r)! }))
     .sort((x, y) => x.sp! - y.sp! || y.score - x.score || x.ms - y.ms || (x.t2 ?? 0) - (y.t2 ?? 0));
 }
-export function rankBoard(kind: TvKind, board: BoardRow[]): BoardRow[] {
-  if (kind === 'super') return rankSuper(board);
+export function rankBoard(kind: TvKind, board: BoardRow[], day?: string): BoardRow[] {
+  if (kind === 'super') return rankSuper(board, day);
   return [...board].sort((a, b) => (b.score - a.score) || (kind !== 'sensorial' ? a.ms - b.ms : 0)); // Seny and Superdiumenge: time breaks ties
 }
 /**
@@ -406,8 +444,9 @@ export const sureCheese = (kind: TvKind, r: BoardRow, day?: string) =>
   !!day && day >= SURE_FROM && kind !== 'super' && (kind === 'sensorial' ? r.score >= SURE_RAUXA : r.score >= dayRounds(kind, day));
 /** Winners of a day (ties share the cheese) plus, from SURE_FROM, everyone with a guaranteed cheese. Nobody wins with 0 points. */
 export function winners(kind: TvKind, board: BoardRow[], day?: string): string[] {
-  const s = rankBoard(kind, board);
+  const s = rankBoard(kind, board, day);
   if (!s.length || s[0].score <= 0) return [];
+  if (kind === 'super' && day && day >= SHARED_FROM) return s.filter((r) => r.sp === s[0].sp && r.score > 0).map((r) => r.member_id);
   const top = s.filter((r) => r.score === s[0].score && (kind === 'sensorial' || r.ms === s[0].ms) && (kind !== 'super' || r.sp === s[0].sp));
   return s.filter((r) => top.includes(r) || sureCheese(kind, r, day)).map((r) => r.member_id);
 }
@@ -559,4 +598,6 @@ export const paperBaskets = (answer: unknown) =>
 export const PAPER_TRIES = 2;
 export const paperAttempts = (answer: unknown) =>
   PAPER_THROWS * PAPER_TRIES - (Array.isArray(answer) ? answer.slice(0, PAPER_THROWS).filter((x) => !!x && typeof x === 'object' && (x as any).in === true && ((x as any).n ?? 1) === 1).length : 0);
+/** Rounds whose time doesn't count for the board. */
+export const isUntimed = (data: unknown) => ['paperera', 'milio', 'mida'].includes((data as any)?.game);
 export const isPaperData = (data: unknown) => !!data && typeof data === 'object' && (data as any).game === 'paperera';

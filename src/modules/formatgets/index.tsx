@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { musicPreload, musicPrime } from './paperMusic';
 import { SoundTest } from './SoundTest';
+import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './Mida';
+import { fmtSize, MIDA_QS } from './mida';
+import type { MQ } from './milio';
+import { MilioGame, MilioPage, MilioResults, MilioRules } from './Milio';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
@@ -9,7 +13,7 @@ import type { TvAnswer, TvDay, TvItem, TvPlay, TvReveal, TvState, TvStatRow } fr
 import { Avatar, Empty, Header, Sheet, fmtDate } from '../../ui/components';
 import {
   CAT_INFO, CHEESE, GAMES, GAME_INFO, KIND_INFO, KNOW_CATS, SENS_ROUNDS, exactLabel, fmtMs, genSensorial, rankBoard, scoreSensorial, seasons, winners, SURE_RAUXA, OV_NOUN, ovTheme, dayRounds,
-  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, PAPER_TRIES, isPaperData, superFor,
+  SUPER_MAX, FLAG_ROUNDS, FLAG_OPTIONS, PAPER_THROWS, PAPER_TRIES, isPaperData, isUntimed, kindInfo, superDef,
   type BoardRow, type KnowItem, type SensParams, type TvGame, type TvKind,
 } from './logic';
 import { Game, Paperera } from './games';
@@ -66,8 +70,9 @@ function useHistory(): TvDay[] | null {
 }
 
 const isQ = (data: unknown) => !!data && typeof data === 'object' && 'input' in (data as object);
+const gameOf = (data: unknown): TvGame | undefined => (data as any)?.game;
 const kindOf = (items: TvReveal[]): TvKind =>
-  items.some((i) => isQ(i.data)) && items.some((i) => !isQ(i.data)) ? 'super' : isQ(items[0]?.data) ? 'coneixement' : 'sensorial';
+  items.some((i) => gameOf(i.data) === 'milio') ? 'super' : items.some((i) => isQ(i.data)) && items.some((i) => !isQ(i.data)) ? 'super' : isQ(items[0]?.data) ? 'coneixement' : 'sensorial';
 
 /** Board (per member totals) from the raw plays. Unanswered questions count their full time limit. */
 function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
@@ -76,18 +81,20 @@ function boardFromPlays(items: TvReveal[], plays: TvPlay[]): BoardRow[] {
   return [...by.entries()].map(([member_id, ps]) => ({
     member_id,
     score: ps.reduce((a, p) => a + (p.score ?? 0), 0),
-    p2: ps.reduce((a, p) => a + (isQ(items.find((i) => i.idx === p.idx)?.data) ? 0 : p.score ?? 0), 0),
+    p2: ps.reduce((a, p) => a + (isQ(items.find((i) => i.idx === p.idx)?.data) || gameOf(items.find((i) => i.idx === p.idx)?.data) === 'milio' ? 0 : p.score ?? 0), 0),
     ms: items.reduce((a, it) => {
       const p = ps.find((x) => x.idx === it.idx);
-      return a + (isPaperData(it.data) ? 0 : p?.ms ?? ((it.data as any).limit_s ?? 0) * 1000);
+      return a + (isUntimed(it.data) ? 0 : p?.ms ?? ((it.data as any).limit_s ?? 0) * 1000);
     }, 0),
     t2: items.reduce((a, it) => a + (isPaperData(it.data) ? ps.find((x) => x.idx === it.idx)?.ms ?? PAPER_THROWS * PAPER_TRIES : 0), 0),
     answered: ps.filter((p) => p.answered).length,
   }));
 }
 
-const fmtScore = (kind: TvKind, r: BoardRow, rounds: number) =>
-  kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : kind === 'super' ? (r.sp != null ? `${r.sp} pts (${r.posA}r 🏳️ + ${r.posB}r 🗑️)` : `${r.score}/${SUPER_MAX}`) : `${Math.round(r.score)}/${rounds * 100}`;
+const fmtScore = (kind: TvKind, r: BoardRow, rounds: number, day?: string) => {
+  const [a, b] = superDef(day).icons;
+  return kind === 'coneixement' ? `${r.score}/${rounds} · ${fmtMs(r.ms)}` : kind === 'super' ? (r.sp != null ? `${r.sp} pts (${r.posA}r ${a} + ${r.posB}r ${b})` : `${r.score}/${SUPER_MAX}`) : `${Math.round(r.score)}/${rounds * 100}`;
+};
 
 // ───────────────────────── Cheese ─────────────────────────
 export function Cheese({ n, kind, size = 64 }: { n: number; kind: TvKind; size?: number }) {
@@ -108,11 +115,12 @@ function Pos({ i }: { i: number }) {
 }
 
 /** Superdiumenge classification: hits per test, paper bin attempts and points (1 per place in each test, fewest wins). */
-function SuperTable({ board, meId, win, rounds, link = false, note }: { board: BoardRow[]; meId: string | null; win: string[]; rounds: number; link?: boolean; note?: string }) {
+function SuperTable({ day, board, meId, win, rounds, link = false, note }: { day: string; board: BoardRow[]; meId: string | null; win: string[]; rounds: number; link?: boolean; note?: string }) {
+  const mil = superDef(day).senyTest === 'milio';
   return (
     <div class="tv-stable-wrap">
       <table class="tv-stable">
-        <thead><tr><th /><th class="l">Nom</th><th title="Banderes encertades (de 10) · posició">🏳️<br /><span>Banderes</span></th><th title="Cistelles (de 10) · posició">🗑️<br /><span>Cistelles</span></th><th title="Intents a la paperera">🔁<br /><span>Intents</span></th><th title="Punts (1 per posició a cada prova; menys és millor)">Σ<br /><span>Punts</span></th></tr></thead>
+        <thead>{mil ? <tr><th /><th class="l">Nom</th><th title="Nivell al milionari (de 15) · posició">🤑<br /><span>Milionari</span></th><th title="Punts a La mida importa (de 1.200) · posició">📏<br /><span>Mida</span></th><th title="Punts (1 per posició a cada prova; menys és millor)">Σ<br /><span>Punts</span></th></tr> : <tr><th /><th class="l">Nom</th><th title="Banderes encertades (de 10) · posició">🏳️<br /><span>Banderes</span></th><th title="Cistelles (de 10) · posició">🗑️<br /><span>Cistelles</span></th><th title="Intents a la paperera">🔁<br /><span>Intents</span></th><th title="Punts (1 per posició a cada prova; menys és millor)">Σ<br /><span>Punts</span></th></tr>}</thead>
         <tbody>
           {board.map((r, i) => {
             const open = link ? () => go('formatgets/p/' + r.member_id) : undefined, paper = r.answered >= rounds;
@@ -122,7 +130,7 @@ function SuperTable({ board, meId, win, rounds, link = false, note }: { board: B
                 <td class="l nm">{memberById(r.member_id)?.nickname ?? '?'}{win.includes(r.member_id) && ' 🧀'}</td>
                 <td>{r.score - (r.p2 ?? 0)}<small class="muted"> · {r.posA}r</small></td>
                 <td>{paper ? <>{r.p2 ?? 0}<small class="muted"> · {r.posB}r</small></> : <span class="muted">–</span>}</td>
-                <td>{paper ? r.t2 ?? '–' : <span class="muted">–</span>}</td>
+                {!mil && <td>{paper ? r.t2 ?? '–' : <span class="muted">–</span>}</td>}
                 <td><b>{r.sp}</b></td>
               </tr>
             );
@@ -152,7 +160,7 @@ function Main() {
   const standings = season ? members.map((m) => ({ m, c: season.cheeses[m.id] ?? { coneixement: 0, sensorial: 0 }, w: season.wins[m.id] ?? 0 }))
     .sort((a, b) => (b.c.coneixement + b.c.sensorial) - (a.c.coneixement + a.c.sensorial) || b.w - a.w || a.m.sort_order - b.m.sort_order) : [];
   const mine = season?.cheeses[meId ?? ''] ?? { coneixement: 0, sensorial: 0 };
-  const todayBoard = today && st ? rankBoard(st.kind, today) : null;
+  const todayBoard = today && st ? rankBoard(st.kind, today, st.day) : null;
   const leaders = todayBoard && st ? winners(st.kind, todayBoard, st.day) : [];
   const notYet = todayBoard ? members.filter((m) => !todayBoard.some((r) => r.member_id === m.id)) : [];
   const cracks = useMemo(() => (statRows && days ? awards(buildStats(members.map((m) => m.id), statRows, days)) : null), [statRows, days, members.length]);
@@ -187,7 +195,7 @@ function Main() {
           ) : !todayBoard ? <p class="muted">Carregant…</p> : (
             st.kind === 'super' ? (
             <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
-              <SuperTable board={todayBoard} meId={meId} win={leaders} rounds={st.rounds} />
+              <SuperTable day={st.day} board={todayBoard} meId={meId} win={leaders} rounds={st.rounds} />
               <span class="muted small">Provisional fins a mitjanit · toca per veure les respostes ›</span>
             </a>
             ) : <a class="card stack tight" href={href('formatgets/d/' + st.day)}>
@@ -288,7 +296,7 @@ function HelpButton() {
           <li><b>Rauxa</b>: {SENS_ROUNDS} proves, una de cada ({GAMES.map((g) => GAME_INFO[g].name).join(', ')}). Cada prova té una nota sobre 100 segons com t'hi has acostat (el dia és sobre {SENS_ROUNDS * 100}). Guanya qui sumi més.</li>
           <li>El guanyador del dia s'endú un tros ({CHEESE} per formatge) de la categoria del dia. Si hi ha empat, tots s'emporten el tros. A mitjanit es tanca el dia.</li>
           <li><b>Formatget assegurat</b>: a Seny, si les encertes totes; a Rauxa, si fas {SURE_RAUXA} punts o més. Tothom qui ho aconsegueixi s'endú el tros, a més del guanyador del dia.</li>
-          <li>{KIND_INFO.super.emoji} <b>Superdiumenge</b>: alguns diumenges, el repte són dues proves especials, una de Seny i una de Rauxa. A cada prova sumes tants punts com el lloc on quedes (1r = 1 punt, 2n = 2…) i guanya qui en sumi <b>menys</b>; si hi ha empat, qui tingui més encerts en total i, després, qui hagi trigat menys a les banderes. Qui guanyi s'endú un <b>formatget comodí</b> i tria si el vol a Seny o a Rauxa.</li>
+          <li>{KIND_INFO.super.emoji} <b>Superdiumenge</b>: alguns diumenges (i per Nadal), el repte són dues proves especials, una de Seny i una de Rauxa. A cada prova sumes tants punts com el lloc on quedes (1r = 1 punt, 2n = 2…) i guanya qui en sumi <b>menys</b>. Qui guanyi s'endú un <b>formatget comodí</b> i tria si el vol a Seny o a Rauxa; si hi ha empat a punts al primer lloc, se l'enduen tots els empatats. La resta de la taula es desempata amb la nota de la prova.</li>
           <li>Qui completi els dos formatges guanya la temporada i tothom torna a començar.</li>
           <li>Màxim 10 segons per pregunta. Si no la saps, «No ho sé» (compta com a fallada amb el temps sencer).</li>
           <li>Si surts a mitja pregunta o prova (enrere, una altra pantalla, tancar l'app), la perds: 0 punts. Les respostes dels altres les veus quan acabes.</li>
@@ -300,7 +308,7 @@ function HelpButton() {
 
 function TodayCard({ st }: { st: TvState | null }) {
   if (!st) return <div class="card"><p class="muted">Carregant…</p></div>;
-  const info = KIND_INFO[st.kind];
+  const info = kindInfo(st.kind, st.day), def = superDef(st.day), mil = def.senyTest === 'milio';
   const done = st.mine.filter((m) => m.answered).length;
   const score = st.mine.reduce((a, m) => a + (m.score ?? 0), 0);
   const ms = st.mine.reduce((a, m) => a + (m.ms ?? 0), 0);
@@ -310,25 +318,32 @@ function TodayCard({ st }: { st: TvState | null }) {
         <span class="emoji">{info.emoji}</span>
         <div class="grow">
           <span class="small muted">Repte d'avui · {info.name}</span>
-          <h2>{st.kind === 'coneixement' ? `${st.rounds} preguntes contra rellotge` : st.kind === 'super' ? `${CAT_INFO.banderes.emoji} ${CAT_INFO.banderes.name} + ${GAME_INFO.paperera.emoji} ${GAME_INFO.paperera.name}` : `${st.rounds} proves: ${GAMES.map((g) => GAME_INFO[g].emoji).join(' ')}`}</h2>
+          <h2>{st.kind === 'coneixement' ? `${st.rounds} preguntes contra rellotge` : st.kind === 'super' ? mil ? '🤑 Qui vol ser milionari? + 📏 La mida importa' : `${CAT_INFO.banderes.emoji} ${CAT_INFO.banderes.name} + ${GAME_INFO.paperera.emoji} ${GAME_INFO.paperera.name}` : `${st.rounds} proves: ${GAMES.map((g) => GAME_INFO[g].emoji).join(' ')}`}</h2>
         </div>
       </div>
       {st.finished ? (
-        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : st.kind === 'super' ? `${score}/${SUPER_MAX} encerts (la classificació es fa per llocs)` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
+        <span class="small"><b>Fet ✅</b> {st.kind === 'coneixement' ? `${score}/${st.rounds} encerts · ${fmtMs(ms)}` : st.kind === 'super' ? mil ? `nivell ${st.mine.find((m) => m.idx === 0)?.score ?? 0} 🤑 · ${score - (st.mine.find((m) => m.idx === 0)?.score ?? 0)} punts 📏` : `${score}/${SUPER_MAX} encerts (la classificació es fa per llocs)` : `${Math.round(score)}/${st.rounds * 100} punts`} · veure resultats ›</span>
       ) : (
-        <span class="btn primary block">{done > 0 || st.mine.length > 0 ? `Continuar (${done}/${st.rounds})` : 'Jugar'}</span>
+        <span class="btn primary block">{done > 0 || st.mine.length > 0 ? (st.kind === 'super' && mil && !done ? 'Continuar el milionari' : `Continuar (${done}/${st.rounds})`) : 'Jugar'}</span>
       )}
     </a>
   );
 }
 
 function DemoTools() {
-  const set = async (kind: TvKind, skipFlags = false) => {
-    await (api as any).tvDemoForce(kind, skipFlags);
+  const set = async (kind: TvKind, skipFlags = false, as?: string) => {
+    await (api as any).tvDemoForce(kind, skipFlags, as);
     await loadState();
     toast('Repte d\'avui canviat (només demo)');
   };
   return (
+    <>
+    <div class="card stack tight" style={{ borderColor: 'var(--accent)' }}>
+      <b>🎄 Prova el SuperNadal</b>
+      <span class="small muted">El repte del dia de Nadal sencer: milionari, La mida importa i classificació. Preguntes de mostra i rivals inventats.</span>
+      <button class="btn primary block" onClick={async () => { try { localStorage.removeItem(SPIN_KEY); } catch { /* */ } await set('super', false, '2026-12-25'); window.scrollTo(0, 0); }}>Començar el SuperNadal de prova</button>
+      <div class="row small-gap"><a class="btn small grow" href={href('formatgets/milio')}>🤑 Només el milionari</a><a class="btn small grow" href={href('formatgets/mida')}>📏 Només la mida</a></div>
+    </div>
     <details class="card small">
       <summary>🧪 Demo: canviar el repte d'avui</summary>
       <div class="row wrap small-gap" style={{ marginTop: '.6rem' }}>
@@ -338,6 +353,7 @@ function DemoTools() {
         <button class="btn small" onClick={async () => { try { localStorage.setItem(SPIN_KEY, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())); } catch { /* */ } await set('super', true); go('formatgets/jugar'); }}>🗑️ Directe a La paperera</button>
       </div>
     </details>
+    </>
   );
 }
 
@@ -345,10 +361,10 @@ function DemoTools() {
 // Shown once a day per device (the first time you open Seny i Rauxa). «Novetats» shows until seen once.
 const POPUP_KEY = 'somjoves-tv-popup';
 const NEWS_KEY = 'somjoves-tv-novetats';
-const NEWS_ID = '2026-12-17';
+const NEWS_ID = '2026-12-22';
 const NEWS: [string, string][] = [
-  ['⚽', 'Seny passa a 6 preguntes a partir de dijous 17: s’hi afegeixen Esports i Cultura (música, cinema i literatura). Per al formatget assegurat cal encertar-les totes 6.'],
-  ['🌑', 'Diumenge 20: primer Superdiumenge. Proves que no has vist mai i un formatget comodí en joc. La ruleta decidirà… o això sembla.'],
+  ['🎄', 'Divendres, dia de Nadal: SuperNadal. Com un Superdiumenge, amb dues proves noves i un formatget comodí en joc. Reserva\'t una estona entre l\'escudella i els torrons.'],
+  ['🧀', 'Norma nova: si hi ha empat a punts al primer lloc d\'un Superdiumenge, el comodí se l\'enduen tots els empatats.'],
 ];
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
@@ -361,7 +377,7 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
   const [open, setOpen] = useState(() => news || (lsGet(POPUP_KEY) !== today && champs.length > 0));
   if (!open) return null;
   const close = () => { lsSet(POPUP_KEY, today); lsSet(NEWS_KEY, NEWS_ID); setOpen(false); };
-  const board = last ? rankBoard(last.kind, last.board) : [];
+  const board = last ? rankBoard(last.kind, last.board, last.day) : [];
   const rounds = last ? dayRounds(last.kind, last.day) : SENS_ROUNDS;
   const yesterday = new Date(new Date(today + 'T12:00:00').getTime() - 864e5).toISOString().slice(0, 10);
   const when = last?.day === yesterday ? "d'ahir" : last ? `del ${fmtDate(last.day)}` : '';
@@ -377,7 +393,7 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
                   <div class="tv-champ">
                     <div class="tv-crowned"><span class="tv-crown" aria-hidden="true">👑</span><Avatar m={m} size={champs.length > 1 ? 84 : 112} /></div>
                     <b class="tv-champ-name">{m?.nickname ?? '?'}{id === meId ? ' (tu!)' : ''}</b>
-                    <span class="small muted">{KIND_INFO[last.kind].emoji} {KIND_INFO[last.kind].name} · {fmtScore(last.kind, row, rounds)}</span>
+                    <span class="small muted">{kindInfo(last.kind, last.day).emoji} {kindInfo(last.kind, last.day).name} · {fmtScore(last.kind, row, rounds, last.day)}</span>
                   </div>
                 );
               })}
@@ -390,7 +406,7 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
                 <div class={'row small-gap' + (r.member_id === meId ? ' me' : '')}>
                   <Pos i={i} /><Avatar m={memberById(r.member_id)} size={24} />
                   <span class="grow small">{memberById(r.member_id)?.nickname ?? '?'}</span>
-                  <span class="small">{fmtScore(last.kind, r, rounds)}</span>
+                  <span class="small">{fmtScore(last.kind, r, rounds, last.day)}</span>
                 </div>
               ))}
               {board.length > 6 && <a class="small muted center-text" href={href('formatgets/d/' + last.day)} onClick={close}>i {board.length - 6} més · veure el dia ›</a>}
@@ -413,7 +429,7 @@ function DailyPopup({ days, today, meId }: { days: TvDay[]; today: string; meId:
 const SPIN_KEY = 'somjoves-tv-spin';
 /** Sunday roulette: both reels spin and "land" on the categories this Superdiumenge is a special version of (fixed). */
 function SuperSpin({ day }: { day: string }) {
-  const def = superFor(day) ?? { seny: 'geo', rauxa: 'track', senyTest: 'banderes', rauxaTest: 'paperera' } as const;
+  const def = superDef(day), mil = def.senyTest === 'milio';
   const [open, setOpen] = useState(() => lsGet(SPIN_KEY) !== day);
   const [go, setGo] = useState(false);
   const [landed, setLanded] = useState(0);
@@ -434,18 +450,23 @@ function SuperSpin({ day }: { day: string }) {
   };
   const done = landed >= 2;
   return (
-    <Sheet open onClose={close} title={`${KIND_INFO.super.emoji} Superdiumenge!`}>
+    <Sheet open onClose={close} title={`${def.emoji} ${def.name}!`}>
       <div class="stack">
-        <p class="center-text small" style={{ margin: 0 }}>Avui no és un dia normal. La ruleta tria les proves…</p>
+        <p class="center-text small" style={{ margin: 0 }}>{mil ? 'Bon Nadal! La ruleta tria les proves…' : 'Avui no és un dia normal. La ruleta tria les proves…'}</p>
         <div class="tv-spin">
           <div class="tv-reel-box stack tight"><b class="small">{KIND_INFO.coneixement.emoji} Seny</b>{reel(KNOW_CATS.map((c) => ({ id: c, e: CAT_INFO[c].emoji, n: CAT_INFO[c].name })), def.seny, 3.6)}</div>
           <div class="tv-reel-box stack tight"><b class="small">{KIND_INFO.sensorial.emoji} Rauxa</b>{reel(GAMES.map((g) => ({ id: g, e: GAME_INFO[g].emoji, n: g === 'track' ? 'Bàsquet' : GAME_INFO[g].name })), def.rauxa, 4.6)}</div>
         </div>
         {done && (
           <div class="card stack tight tv-super-test">
+            {mil ? <>
+              <div class="small">📚 <b>Cultura general</b>, versió especial: <b>🤑 Qui vol ser milionari?</b> 15 preguntes, 3 comodins, i plantar-se a temps.</div>
+              <div class="small">📏 <b>Fraccions</b>, versió especial: <b>📏 La mida importa</b>. {MIDA_QS.length} comparacions de mida. Pots entrenar abans.</div>
+            </> : <>
             <div class="small">{CAT_INFO[def.seny].emoji} <b>{CAT_INFO[def.seny].name}</b>, versió especial: <b>{CAT_INFO.banderes.emoji} {CAT_INFO.banderes.name}</b>. {FLAG_ROUNDS} banderes: existeix o és inventada?</div>
             <div class="small">{GAME_INFO.track.emoji} <b>Bàsquet</b>, versió especial: <b>{GAME_INFO.paperera.emoji} {GAME_INFO.paperera.name}</b>. Encistella el paper amb el ventilador en contra. Pots entrenar tant com vulguis; de veritat, cada tir té 2 intents.</div>
-            <div class="small">🧀 <b>Premi: formatget comodí.</b> El guanyador tria si el vol a Seny o a Rauxa.</div>
+            </>}
+            <div class="small">🧀 <b>Premi: formatget comodí.</b> El guanyador tria si el vol a Seny o a Rauxa. Si hi ha empat a punts al primer lloc, n'hi ha per a tots.</div>
           </div>
         )}
         <button class="btn primary block" disabled={!done} onClick={close}>{done ? 'Som-hi!' : '…'}</button>
@@ -480,7 +501,7 @@ function WildCard({ days, season, meId }: { days: TvDay[]; season: ReturnType<ty
   return (
     <>{pending.map((d) => (
       <div class="card stack tight tv-super-test">
-        <span class="small muted">{KIND_INFO.super.emoji} Superdiumenge del {fmtDate(d.day)}</span>
+        <span class="small muted">{kindInfo('super', d.day).emoji} {kindInfo('super', d.day).name} del {fmtDate(d.day)}</span>
         <WildPick day={d.day} picked={null} />
       </div>
     ))}</>
@@ -593,9 +614,10 @@ function ResultCard({ kind, r, onNext, last, skipped, paper }: { kind: TvKind; r
 }
 
 /** Progress dot of a played round: green right / red wrong (questions); green / amber / red by score (games). */
-function dotClass(kind: TvKind, i: number, m: { answered: boolean; score: number | null } | undefined): string {
+function dotClass(kind: TvKind, day: string, i: number, m: { answered: boolean; score: number | null } | undefined): string {
   if (!m?.answered) return '';
   const s = m.score ?? 0;
+  if (kind === 'super' && superDef(day).senyTest === 'milio') { const p = i === 0 ? (s / 15) * 100 : s; return p >= 66 ? 'on' : p >= 33 ? 'meh' : 'ko'; }
   if (kind === 'coneixement' || (kind === 'super' && i < FLAG_ROUNDS)) return s > 0 ? 'on' : 'ko';
   const pct = kind === 'super' ? (s / PAPER_THROWS) * 100 : s;
   return pct >= 70 ? 'on' : pct >= 40 ? 'meh' : 'ko';
@@ -609,27 +631,31 @@ function Play() {
   // Leaving in the middle of a round (back, another screen, closing the app) loses it: we close it with no answer.
   // If this request never arrives (app killed), the server closes it as lost on the next tv_start anyway.
   const open = useRef<number | null>(null);
-  open.current = cur && !res && !cur.lost ? cur.idx : null;
+  // «Qui vol ser milionari?» is the exception: it keeps its own clock on the server and you can come back.
+  open.current = cur && !res && !cur.lost && gameOf(cur.data) !== 'milio' ? cur.idx : null;
+  const [moreMilio, setMoreMilio] = useState(false);
+  useMidaMusic(gameOf(cur?.data) === 'mida');
+  const mid = !!st && st.kind === 'super' && superDef(st.day).senyTest === 'milio' && st.mine.some((m) => m.idx === 0 && !m.answered);
+  useEffect(() => { if (mid && !cur && !busy) start(); }, [mid]); // a millionaire game half-way: straight back to it
   useEffect(() => {
     const abandon = () => { if (open.current !== null) { const i = open.current; open.current = null; api.tvAnswer(i, null).catch(() => {}).then(() => loadState()); } };
     window.addEventListener('pagehide', abandon);
     return () => { window.removeEventListener('pagehide', abandon); abandon(); };
   }, []);
-  if (!st) return <div class="page"><Header title="Seny i Rauxa" back="formatgets" /><p class="muted">Carregant…</p></div>;
-  const done = st.mine.filter((m) => m.answered).length;
+  const done = st?.mine.filter((m) => m.answered).length ?? 0;
   const idx = cur ? cur.idx : done;
-  const info = KIND_INFO[st.kind];
-  const started = st.mine.some((m) => m.idx === idx && !m.answered);
-
-  const start = async () => {
+  const start = async (at = idx) => {
     setBusy(true);
     try {
-      const it = await api.tvStart(idx);
-      if (it.lost) { toast(`${noun[0].toUpperCase() + noun.slice(1)} perduda per sortir a mitges 💀`, 'err'); await loadState(); }
-      else { setCur(it); setRes(null); }
+      const it = await api.tvStart(at);
+      if (it.lost) { toast('Ronda perduda per sortir a mitges 💀', 'err'); await loadState(); }
+      else { setCur(it); setRes(null); window.scrollTo(0, 0); }
     } catch (e) { toast(humanError(e), 'err'); await loadState(); }
     setBusy(false);
   };
+  if (!st) return <div class="page"><Header title="Seny i Rauxa" back="formatgets" /><p class="muted">Carregant…</p></div>;
+  const info = kindInfo(st.kind, st.day), mil = st.kind === 'super' && superDef(st.day).senyTest === 'milio';
+  const started = st.mine.some((m) => m.idx === idx && !m.answered);
   const submit = async (answer: unknown) => {
     if (!cur || res || busy) return;
     setBusy(true);
@@ -639,17 +665,20 @@ function Play() {
   };
   const next = () => {
     const last = cur!.idx + 1 >= st.rounds;
+    const at = cur!.idx;
     setCur(null); setRes(null);
+    if (mil && at > 0 && !last) return void start(at + 1); // the comparisons go one after the other
     if (last) { loadHistory(); go('formatgets/d/' + st.day); }
   };
 
-  const nextGame = st.kind === 'sensorial' ? GAMES[idx] : st.kind === 'super' && idx >= FLAG_ROUNDS ? 'paperera' : null; // Rauxa rounds always follow GAMES order
+  const nextGame = mil ? (idx === 0 ? 'milio' : 'mida') : st.kind === 'sensorial' ? GAMES[idx] : st.kind === 'super' && idx >= FLAG_ROUNDS ? 'paperera' : null; // Rauxa rounds always follow GAMES order
   const curQ = cur ? isQ(cur.data) : false;
-  const noun = st.kind === 'super' ? (idx >= FLAG_ROUNDS ? 'prova' : 'bandera') : st.kind === 'coneixement' ? 'pregunta' : 'prova';
+  const midaQ = gameOf(cur?.data) === 'mida' ? MIDA_QS.find((q) => q.id === (cur!.data as any).params.id) : undefined;
+  const noun = mil ? 'comparació' : st.kind === 'super' ? (idx >= FLAG_ROUNDS ? 'prova' : 'bandera') : st.kind === 'coneixement' ? 'pregunta' : 'prova';
   return (
     <div class="page">
       <Header title={`${info.emoji} ${info.name}`} back="formatgets" right={<HelpButton />} />
-      <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i === idx && !(cur && res) ? 'cur' : dotClass(st.kind, i, st.mine.find((m) => m.idx === i))} />)}</div>
+      <div class="tv-dots">{Array.from({ length: st.rounds }, (_, i) => <span class={i === idx && !(cur && res) ? 'cur' : dotClass(st.kind, st.day, i, st.mine.find((m) => m.idx === i))} />)}</div>
 
       {!cur && st.finished && (
         <Empty emoji="✅" text="Ja has jugat el repte d'avui.">
@@ -657,10 +686,38 @@ function Play() {
         </Empty>
       )}
 
-      {!cur && !st.finished && (
+      {!cur && !st.finished && mil && (moreMilio ? (
+        <MilioGame act={(a, arg) => api.tvMilio(a, arg)} extra={(p) => api.tvMilioExtra(p)} end={<button class="btn primary block" onClick={() => { setMoreMilio(false); window.scrollTo(0, 0); }}>Anar a La mida importa ›</button>} />
+      ) : idx === 0 ? (
+        <div class="card stack center-text tv-intro">
+          <span class="small muted">{info.emoji} Prova 1 de 2</span><span class="big">🤑</span><h2>Qui vol ser milionari?</h2>
+          <MilioRules />
+          <button class="btn primary block" disabled={busy} onClick={() => start()}>{busy ? '…' : started ? 'Continuar la partida' : 'Comença'}</button>
+          <p class="small muted" style={{ margin: 0 }}>Després ve La mida importa. A cada prova sumes tants punts com el lloc on quedes (mateix nivell, mateixos punts) i guanya qui en sumi menys.</p>
+        </div>
+      ) : idx === 1 && !started ? (
+        <MidaIntro busy={busy} onPlay={() => start()}><button class="btn ghost block" onClick={() => setMoreMilio(true)}>🤑 Tornar al final del milionari</button></MidaIntro>
+      ) : (
+        <div class="card stack center-text tv-intro">
+          <span class="big">📏</span><h2>Comparació {idx} de {MIDA_QS.length}</h2>
+          {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja comparació: compta com a perduda (0 punts).</p>}
+          <button class="btn primary block" disabled={busy} onClick={() => { musicPrime(); start(); }}>{busy ? '…' : 'Continuar'}</button>
+        </div>
+      ))}
+      {cur && gameOf(cur.data) === 'milio' && (
+        <MilioGame act={(a, arg) => api.tvMilio(a, arg)} extra={(p) => api.tvMilioExtra(p)} end={<button class="btn primary block" onClick={async () => { await loadState(); next(); window.scrollTo(0, 0); }}>Següent prova: La mida importa ›</button>} />
+      )}
+      {cur && midaQ && (
+        <>
+          <div class="row small-gap"><b class="grow small">Comparació {cur.idx} de {MIDA_QS.length}</b><MusicButton /></div>
+          <MidaRound key={cur.idx} q={midaQ} train={false} last={cur.idx + 1 >= st.rounds} busy={busy} saved={res ? res.r : null} onLock={submit} onDone={next} />
+        </>
+      )}
+
+      {!cur && !st.finished && !mil && (
         <div class="card stack center-text tv-intro">
           <span class="small muted">{st.kind === 'super' ? (idx < FLAG_ROUNDS ? `${KIND_INFO.super.emoji} Bandera ${idx + 1} de ${FLAG_ROUNDS}` : `${KIND_INFO.super.emoji} Prova final`) : `${st.kind === 'coneixement' ? 'Pregunta' : 'Prova'} ${idx + 1} de ${st.rounds}`}</span>
-          {st.kind === 'super' && idx === 0 && !started ? <FlagsIntro /> : nextGame === 'paperera' && !started ? <PaperIntro onPlay={start} busy={busy} /> : nextGame ? (
+          {st.kind === 'super' && idx === 0 && !started ? <FlagsIntro /> : nextGame === 'paperera' && !started ? <PaperIntro onPlay={() => start()} busy={busy} /> : nextGame ? (
             <>
               <span class="big">{GAME_INFO[nextGame].emoji}</span>
               <h2>{GAME_INFO[nextGame].name}</h2>
@@ -674,7 +731,7 @@ function Play() {
             </>
           )}
           {started && <p class="small tv-lost" style={{ margin: 0 }}>💀 Vas sortir a mitja {noun}: compta com a perduda (0 punts). Segueix amb la següent.</p>}
-          {!(nextGame === 'paperera' && !started) && <button class="btn primary block" disabled={busy} onClick={start}>{busy ? '…' : started ? 'D\'acord, següent' : 'Comença'}</button>}
+          {!(nextGame === 'paperera' && !started) && <button class="btn primary block" disabled={busy} onClick={() => start()}>{busy ? '…' : started ? 'D\'acord, següent' : 'Comença'}</button>}
         </div>
       )}
 
@@ -684,14 +741,14 @@ function Play() {
           <Game key={cur.idx} game="paperera" params={(cur.data as any).params} resumed={cur.resumed} onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
           {res && <ResultCard kind="sensorial" paper r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
         </FullScreen>
-      ) : cur && (curQ ? (
+      ) : cur && !mil && (curQ ? (
         <Quiz key={cur.idx} item={cur.data as KnowItem} elapsedMs={cur.elapsed_ms} onSubmit={submit} busy={busy}
           result={res ? { answer: res.answer, correct: res.r.correct, expected: res.r.expected } : null} />
       ) : (
         <Game key={cur.idx} game={(cur.data as any).game} params={(cur.data as any).params} resumed={cur.resumed}
           onSubmit={submit} busy={busy} result={res ? { answer: res.answer } : null} />
       ))}
-      {cur && res && (curQ || (cur.data as any).game !== 'paperera') && <ResultCard kind={curQ ? 'coneixement' : 'sensorial'} paper={(cur.data as any)?.game === 'paperera'} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
+      {cur && res && !mil && (curQ || (cur.data as any).game !== 'paperera') && <ResultCard kind={curQ ? 'coneixement' : 'sensorial'} paper={(cur.data as any)?.game === 'paperera'} r={res.r} onNext={next} last={cur.idx + 1 >= st.rounds} skipped={res.answer === null} />}
     </div>
   );
 }
@@ -718,24 +775,26 @@ function Day({ day }: { day: string }) {
     </div>
   );
   const kind = kindOf(items);
-  const board = rankBoard(kind, boardFromPlays(items, plays));
+  const board = rankBoard(kind, boardFromPlays(items, plays), day);
   const w = isToday ? winners(kind, board, day) : season?.dayWinners[day] ?? winners(kind, board, day);
-  const ids = board.map((r) => r.member_id);
+  const ids = board.map((r) => r.member_id), mil = kind === 'super' && superDef(day).senyTest === 'milio';
+  let milQs: MQ[] | null = null;
+  try { milQs = JSON.parse(items.find((i) => gameOf(i.data) === 'milio')?.expected ?? 'null'); } catch { /* no questions */ }
   const playOf = (m: string, i: number) => plays.find((p) => p.member_id === m && p.idx === i);
 
   return (
     <div class="page">
       <Header title={fmtDate(day)} back="formatgets" />
       <div class="card row small-gap">
-        <span class="emoji">{KIND_INFO[kind].emoji}</span>
-        <div class="grow"><b>{KIND_INFO[kind].name}</b><div class="small muted">{isToday ? 'Avui · provisional fins a mitjanit' : 'Dia tancat'}</div></div>
+        <span class="emoji">{kindInfo(kind, day).emoji}</span>
+        <div class="grow"><b>{kindInfo(kind, day).name}</b><div class="small muted">{isToday ? 'Avui · provisional fins a mitjanit' : 'Dia tancat'}</div></div>
         <Cheese n={1} kind={kind} size={34} />
       </div>
 
       <section class="stack">
         <h3 class="section-title">Classificació</h3>
         {board.length === 0 ? <p class="muted small">Ningú va jugar 🦗</p> : kind === 'super' ? (
-          <div class="card stack tight"><SuperTable board={board} meId={meId} win={w} rounds={items.length} link note={'Punts: 1 per posició a cada prova (banderes: encerts, després temps; paperera: cistelles, després menys intents). Guanya qui en té menys.' + (isToday ? ' 🧀 de moment.' : '')} /></div>
+          <div class="card stack tight"><SuperTable day={day} board={board} meId={meId} win={w} rounds={items.length} link note={(mil ? 'Punts: 1 per posició a cada prova (mateix nivell al milionari, mateixos punts). Guanya qui en té menys; si empaten al primer lloc, tots s\'enduen el comodí. La resta es desempata amb La mida importa.' : 'Punts: 1 per posició a cada prova (banderes: encerts, després temps; paperera: cistelles, després menys intents). Guanya qui en té menys.') + (isToday ? ' 🧀 de moment.' : '')} /></div>
         ) : (
           <div class="card stack tight">
             {board.map((r, i) => (
@@ -750,9 +809,10 @@ function Day({ day }: { day: string }) {
       </section>
 
       <section class="stack">
-        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : kind === 'super' ? 'Banderes i paperera' : 'Proves'}</h3>
+        <h3 class="section-title">{kind === 'coneixement' ? 'Preguntes' : mil ? 'Què ha fet cadascú' : kind === 'super' ? 'Banderes i paperera' : 'Proves'}</h3>
         {items.map((it) => {
           const d = it.data as any, q = isQ(d), k: TvKind = q ? 'coneixement' : 'sensorial';
+          if (d.game === 'milio') return <MilioResults plays={plays.filter((p) => p.idx === it.idx)} qs={milQs} />;
           return (
             <div class="card stack tight">
               {q ? (
@@ -788,6 +848,7 @@ function Day({ day }: { day: string }) {
 
 function roundLabel(game: TvGame, p: any): string {
   if (game === 'ovelles') return ` · ${p.n} ${OV_NOUN[ovTheme(p)].many}` + (p.others ? ` (també hi havia ${Object.entries(p.others).map(([t, v]) => `${v} ${OV_NOUN[t as keyof typeof OV_NOUN].many}`).join(' i ')})` : '');
+  if (game === 'mida') { const q = MIDA_QS.find((x) => x.id === p.id); return q ? ` · ${q.target.name} vs ${q.ref.name}: ${fmtSize(p.cm)}` : ''; }
   if (game === 'tempo') return ` · ${p.bpm} bpm`;
   if (game === 'paperera') return ' · 10 tirs amb vent, 2 intents per tir';
   if (game === 'angle') return ` · ${p.target}°`;
@@ -802,9 +863,9 @@ const PAGE = 20;
 function DayRowCard({ d, w }: { d: TvDay; w: string[] }) {
   return (
     <a class="card row small-gap" href={href('formatgets/d/' + d.day)}>
-      <span class="emoji">{KIND_INFO[d.kind].emoji}</span>
+      <span class="emoji">{kindInfo(d.kind, d.day).emoji}</span>
       <div class="grow stack tight" style={{ gap: 0 }}>
-        <strong class="small">{KIND_INFO[d.kind].name}</strong>
+        <strong class="small">{kindInfo(d.kind, d.day).name}</strong>
         <span class="muted small">{fmtDate(d.day)} · {d.board.length} {d.board.length === 1 ? 'jugador' : 'jugadors'}</span>
       </div>
       {w.length === 0 ? <span class="muted small">Ningú 🦗</span> : <span class="row small-gap">{w.map((id) => <Avatar m={memberById(id)} size={30} />)}<span>🧀</span></span>}
@@ -844,7 +905,7 @@ function Person({ id }: { id: string }) {
   const season = useMemo(() => (days ? seasons(days) : null), [days]);
   if (!m) return <div class="page"><Header title="Seny i Rauxa" back="formatgets" /><p class="muted">Aquest membre no existeix.</p></div>;
   const mine = (days ?? []).map((d) => {
-    const b = rankBoard(d.kind, d.board);
+    const b = rankBoard(d.kind, d.board, d.day);
     const i = b.findIndex((r) => r.member_id === id);
     return i < 0 ? null : { d, row: b[i], pos: i, of: b.length, won: season?.dayWinners[d.day]?.includes(id) ?? false };
   }).filter(Boolean) as { d: TvDay; row: BoardRow; pos: number; of: number; won: boolean }[];
@@ -874,12 +935,12 @@ function Person({ id }: { id: string }) {
       <h3 class="section-title">Historial</h3>
       {!days ? <p class="muted">Carregant…</p> : mine.length === 0 ? <Empty emoji="🧀" text="Encara no ha jugat cap dia tancat." /> : mine.slice(0, 60).map((x) => (
         <a class="card row small-gap" href={href('formatgets/d/' + x.d.day)}>
-          <span class="emoji">{KIND_INFO[x.d.kind].emoji}</span>
+          <span class="emoji">{kindInfo(x.d.kind, x.d.day).emoji}</span>
           <div class="grow stack tight" style={{ gap: 0 }}>
             <span class="small"><b>{x.pos + 1}è de {x.of}</b>{x.won && ' 🧀'}</span>
             <span class="muted small">{fmtDate(x.d.day)}</span>
           </div>
-          <span class="small">{fmtScore(x.d.kind, x.row, dayRounds(x.d.kind, x.d.day))}</span>
+          <span class="small">{fmtScore(x.d.kind, x.row, dayRounds(x.d.kind, x.d.day), x.d.day)}</span>
         </a>
       ))}
     </div>
@@ -986,6 +1047,8 @@ function Page({ path }: { path: string[] }) {
   if (p === 'p' && id) return <Person id={id} key={id} />;
   if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
   if (p === 'stats') return <Stats />;
+  if (p === 'milio' && api.demo) return <MilioPage />; // demo only
+  if (p === 'mida' && api.demo) return <MidaPage />; // demo only
   if (p === 'so') return <SoundTest />;
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;
   return <Main />;

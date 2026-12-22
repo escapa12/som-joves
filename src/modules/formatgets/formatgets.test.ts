@@ -297,3 +297,25 @@ describe('paperera: llançament', () => {
     expect(_rp(0.22, 1.1)).toBeCloseTo(r.raw, 6); expect(Math.abs(r.ang)).toBeLessThan(0.01);
   });
 });
+
+import { dayKind as _dk, dayRounds as _dr, kindInfo as _ki } from './logic';
+describe('SuperNadal', () => {
+  const D = '2026-12-25', r = (m: string, lv: number, mida: number) => ({ member_id: m, score: lv + mida, p2: mida, ms: 0, answered: 13 });
+  it('és el dia de Nadal, i el diumenge 27 és normal', () => {
+    expect([_dk(D), _dr('super', D), _ki('super', D).name, _dk('2026-12-27')]).toEqual(['super', 13, 'SuperNadal', 'coneixement']);
+    expect([_dr('super', '2026-12-20'), _ki('super', '2026-12-20').name]).toEqual([11, 'Superdiumenge']);
+  });
+  it('mateix nivell = mateixos punts; ordre per punts i després La mida importa; empat al primer lloc = tots guanyen', () => {
+    const b = [r('a', 10, 700), r('b', 10, 900), r('c', 15, 600), r('d', 0, 800)];
+    // nivell: c 1, a i b 2, d 4 · mida: b 1, d 2, a 3, c 4
+    const s = _rb('super', b, D);
+    expect(s.map((x) => [x.member_id, x.posA, x.posB, x.sp])).toEqual([['b', 2, 1, 3], ['a', 2, 3, 5], ['c', 1, 4, 5], ['d', 4, 2, 6]]);
+    expect(winners('super', b, D)).toEqual(['b']);
+    expect(winners('super', [r('x', 5, 900), r('y', 10, 800), r('z', 0, 100)], D)).toEqual(['x', 'y']); // 2+1 = 1+2
+  });
+  it('els Superdiumenges d\'ara endavant també comparteixen el primer lloc', () => {
+    const f = (m: string, flags: number, paper: number) => ({ member_id: m, score: flags + paper, p2: paper, ms: 1000, answered: 11 });
+    expect(winners('super', [f('a', 9, 3), f('b', 8, 6)], '2027-01-10').sort()).toEqual(['a', 'b']);
+    expect(winners('super', [f('a', 9, 3), f('b', 8, 6)], '2026-12-20')).toEqual(['b']);
+  });
+});

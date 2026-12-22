@@ -1,9 +1,10 @@
 // Demo backend: everything in this browser (localStorage). Used when no Supabase env is configured.
+import { fallTo, type MAct, type MExtra, type MState, type MView } from '../modules/formatgets/milio';
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
 import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow, TvRoundRow } from './types';
-import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, pick, genFlags, scoreSensorial, paperAttempts, isPaperData, PAPER_THROWS, PAPER_TRIES, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
+import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, pick, genFlags, scoreSensorial, paperAttempts, isPaperData, isUntimed, setSuperAlias, superDef, PAPER_THROWS, PAPER_TRIES, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -25,7 +26,8 @@ interface DemoState extends AppData {
   eqComments?: (TierComment & { day: string })[];
   tvDays?: { day: string; kind: TvKind; items: { data: TvData; secret: KnowSecret | null }[] }[];
   tvPlays?: { day: string; idx: number; member_id: string; started: number; answered: number | null; answer: unknown; correct: boolean | null; score: number | null; ms: number | null }[];
-  tvForce?: { day: string; kind: TvKind } | null;
+  tvForce?: { day: string; kind: TvKind; as?: string } | null;
+  tvMilio?: Record<string, MState>;
   tvWild?: { day: string; member_id: string; kind: 'coneixement' | 'sensorial' }[];
   tvVersion?: number;
   guesses: { game_id: string; member_id: string; category_index: number; creator_guess_id: string | null; correct_category: boolean; correct_creator: boolean }[];
@@ -33,14 +35,14 @@ interface DemoState extends AppData {
 
 const KEY = 'somjoves-demo-v1';
 /** Bump when the shape of the demo's Seny i Rauxa data changes: old data is discarded on load. */
-const TV_DEMO_VERSION = 5;
+const TV_DEMO_VERSION = 6;
 const uid = () => (crypto as any).randomUUID?.() ?? Math.random().toString(36).slice(2);
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 
 function seed(): DemoState {
   const names: [string, string][] = [
     ['Escarpa', 'ArnauE'], ['Markina', 'ArnauM'], ['Pere3', 'Pere'], ['KarbonEnergy', 'Oriol'], ['Fletxa Bava', 'Pau'],
-    ['DjNovita', 'Pol'], ['Granate', 'Marc'], ['Aniol', 'Aniol'], ['MonkiBusiness', 'Sergi'], ['WillyBux', 'Guillem'],
+    ['DjNovita', 'Pol'], ['Granate', 'Marc'], ['Aniol', 'Aniol'], ['MonkiBusiness', 'Sergi'], ['WillyBux', 'Guillem'], ['Hanamichi', 'Martí'], ['Roc', 'Roc'],
   ];
   const avatars: Record<string, string> = (window as any).__DEMO_AVATARS ?? {};
   const members: Member[] = names.map(([n, r], i) => ({
@@ -93,13 +95,28 @@ function fakeSens(it: { data: TvData }): unknown {
   if (game === 'split') return Math.round((p.target + n() * 0.09) * 1000) / 1000;
   if (game === 'track') return Math.round(p.land + n() * 110);
   if (game === 'paperera') return Array.from({ length: 10 }, (_, k) => { const p = 0.75 - k * 0.06; return Math.random() < p ? { in: true, v: 'in', n: 1 } : { in: Math.random() < p * 0.7, v: 'x', n: 2 }; });
+  if (game === 'mida') return p.cm * Math.exp((n() + n()) * 0.3);
   return Math.round(2000 + Math.random() * 11000);
 }
+/** Demo rivals: one whole played round. */
+function fakePlay(it: { data: TvData; secret: KnowSecret | null }) {
+  const know = 'input' in it.data, game = (it.data as any).game, ok = Math.random() < 0.62, ms = Math.round(1500 + Math.random() * 8300);
+  if (game === 'milio') {
+    // picks: −1 = right, −2 = wrong; turned into real options when the questions exist (tvMilio)
+    const right = Math.floor(Math.random() * 14), left = Math.random() < 0.5, used: Record<string, number> = {};
+    for (const l of ['fifty', 'public', 'expert']) if (Math.random() < 0.7) used[l] = Math.floor(Math.random() * (right + 1));
+    return { answer: { right, status: left ? 'left' : 'lost', used, picks: [...Array(right).fill(-1), ...(left ? [] : [-2])], extra: left && Math.random() < 0.6 ? [Math.random() < 0.5 ? -1 : -2] : [] }, correct: null, score: left ? right : fallTo(right), ms: 180000 };
+  }
+  const answer = know ? fakeAnswer(it, ok) : fakeSens(it);
+  return { answer, correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial(game, (it.data as any).params, answer).score, ms: isPaperData(it.data) ? paperAttempts(answer) : ms };
+}
+/** Points of the Rauxa test (p2 of the board). */
+const inP2 = (data: TvData) => !('input' in data) && (data as any).game !== 'milio';
 
 /** Board times: ms = answer time (paper bin excluded), t2 = paper bin attempts (its play's ms; 20 if not played). */
 function tvTimes(items: { data: TvData }[], ps: ({ ms: number | null } | undefined)[]) {
   return {
-    ms: ps.reduce((a, p, idx) => a + (isPaperData(items[idx].data) ? 0 : p?.ms ?? ((items[idx].data as any).limit_s ?? 0) * 1000), 0),
+    ms: ps.reduce((a, p, idx) => a + (isUntimed(items[idx].data) ? 0 : p?.ms ?? ((items[idx].data as any).limit_s ?? 0) * 1000), 0),
     t2: ps.reduce((a, p, idx) => a + (isPaperData(items[idx].data) ? p?.ms ?? PAPER_THROWS * PAPER_TRIES : 0), 0),
   };
 }
@@ -111,10 +128,9 @@ export class DemoApi implements Api {
     let s: DemoState | null = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* ignore */ }
     this.s = s ?? seed();
-    // members removed from the roster (demo only)
-    this.s.members = this.s.members.filter((m) => m.nickname !== 'Roc');
     // Seny i Rauxa demo data from an older shape (3-round days, fake rivals without answers): start it over
-    if (this.s.tvVersion !== TV_DEMO_VERSION) { delete this.s.tvDays; delete this.s.tvPlays; delete this.s.tvForce; delete this.s.tvWild; this.s.tvVersion = TV_DEMO_VERSION; }
+    if (this.s.tvVersion !== TV_DEMO_VERSION) { delete this.s.tvDays; delete this.s.tvPlays; delete this.s.tvForce; delete this.s.tvWild; delete this.s.tvMilio; this.s.tvVersion = TV_DEMO_VERSION; }
+    if (this.s.tvForce?.as) setSuperAlias(this.s.tvForce.day, this.s.tvForce.as);
     // add members introduced after this browser's demo data was created
     for (const m of seed().members) if (!this.s.members.some((x) => x.nickname === m.nickname)) this.s.members.push({ ...m, id: 'm' + this.s.members.length, sort_order: this.s.members.length });
     // fill in faces provided at load time (demo build), without touching ones set in the app
@@ -509,7 +525,7 @@ export class DemoApi implements Api {
   // ── formatgets ──
   private get tvD() { return (this.s.tvDays ??= []); }
   private get tvP() { return (this.s.tvPlays ??= []); }
-  private async tvEnsure(day: string, force?: { kind: TvKind }) {
+  private async tvEnsure(day: string, force?: { kind: TvKind; as?: string }) {
     let d = this.tvD.find((x) => x.day === day);
     if (d) return d;
     const { LEXIC, GENERAL, ESPORTS, CULTURA, PLACES } = await import('../modules/formatgets/bank');
@@ -526,6 +542,10 @@ export class DemoApi implements Api {
           : cat === 'mates' ? genMath(r) : genGeo(r, pick(r, PLACES));
         items.push({ data: g.item, secret: g.secret });
       }
+    } else if (kind === 'super' && superDef(force?.as ?? day).senyTest === 'milio') {
+      const { MIDA_QS, midaParams } = await import('../modules/formatgets/mida');
+      items.push({ data: { game: 'milio', params: {} as any }, secret: null }); // its questions are made when the game starts
+      for (const q of MIDA_QS) items.push({ data: { game: 'mida', params: midaParams(q) }, secret: null });
     } else if (kind === 'super') {
       const { FLAGS } = await import('../modules/formatgets/bank');
       for (const g of genFlags(r, FLAGS)) items.push({ data: g.item, secret: g.secret });
@@ -560,13 +580,7 @@ export class DemoApi implements Api {
           answer: 'input' in it.data ? (it.secret as any).answer : Array.from({ length: 10 }, () => ({ in: true, v: 'in', n: 1 })),
           correct: 'input' in it.data ? true : null, score: 'input' in it.data ? 1 : 10, ms: 'input' in it.data ? 1200 : PAPER_THROWS }));
       }
-      for (const m of who) if (!(demoSuper && m === this.s.me)) d.items.forEach((it, idx) => {
-        const know = 'input' in it.data;
-        const ok = Math.random() < 0.62, ms = Math.round(1500 + Math.random() * 8300);
-        const ans = know ? fakeAnswer(it, ok) : fakeSens(it);
-        this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: ans,
-          correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, ans).score, ms: isPaperData(it.data) ? paperAttempts(ans) : ms });
-      });
+      for (const m of who) if (!(demoSuper && m === this.s.me)) d.items.forEach((it, idx) => this.tvP.push({ day, idx, member_id: m, started: Date.now(), answered: Date.now(), ...fakePlay(it) }));
     }
     this.save();
   }
@@ -590,6 +604,7 @@ export class DemoApi implements Api {
     this.need(idx === 0 || this.tvP.some((p) => p.day === d.day && p.idx === idx - 1 && p.member_id === this.s.me && p.answered !== null), 'ordre_incorrecte');
     let p = this.tvP.find((x) => x.day === d.day && x.idx === idx && x.member_id === this.s.me);
     this.need(!p || p.answered === null, 'ronda_jugada');
+    if (p && (d.items[idx].data as any).game === 'milio') return { idx, kind: d.kind, resumed: true, elapsed_ms: 0, data: d.items[idx].data }; // you can leave it and come back
     if (p) { // started and never answered: the round is lost (same rule as tv_start)
       const lim = (d.items[idx].data as any).limit_s;
       Object.assign(p, { answered: Date.now(), answer: null, score: 0, correct: 'input' in d.items[idx].data ? false : null, ms: (d.items[idx].data as any).game === 'paperera' ? PAPER_THROWS * PAPER_TRIES : lim ? lim * 1000 : Date.now() - p.started });
@@ -604,6 +619,7 @@ export class DemoApi implements Api {
     const p = this.tvP.find((x) => x.day === d.day && x.idx === idx && x.member_id === this.s.me);
     this.need(!!p, 'ronda_no_comencada'); this.need(p!.answered === null, 'ronda_jugada');
     const it = d.items[idx];
+    this.need((it.data as any).game !== 'milio', 'ronda_invalida');
     let ms = Date.now() - p!.started, timeout = false, correct: boolean | null = null, score: number, expected: string;
     if ('input' in it.data) {
       const item = it.data as KnowItem, lim = item.limit_s * 1000;
@@ -618,6 +634,40 @@ export class DemoApi implements Api {
     Object.assign(p!, { answered: Date.now(), answer, correct, score, ms }); this.save();
     return { score, correct, ms, timeout, expected };
   }
+  async tvMilio(a: MAct, arg: number | null = null): Promise<MView> {
+    const d = await this.tvToday(), idx = d.items.findIndex((x) => (x.data as any).game === 'milio'), me = this.s.me;
+    this.need(idx >= 0, 'ronda_invalida');
+    const p = this.tvP.find((x) => x.day === d.day && x.idx === idx && x.member_id === me);
+    this.need(!!p, 'ronda_no_comencada');
+    const M = await import('../modules/formatgets/milio'), all = (this.s.tvMilio ??= {}), key = d.day + '|' + me;
+    if (!d.items[idx].secret) {
+      const { gather } = await import('../modules/formatgets/milioFacts');
+      d.items[idx].secret = { qs: M.buildMilio(await gather(this, this.s), 'milio-' + Date.now(), M.SAMPLES) } as any;
+      const qs = (d.items[idx].secret as any).qs, fix = (v: number, i: number) => (v === -1 ? qs[i].ok : v === -2 ? (qs[i].ok + 1 + Math.floor(Math.random() * 3)) % 4 : v);
+      for (const x of this.tvP) if (x.day === d.day && x.idx === idx && x.member_id !== me && x.answer) {
+        const a = x.answer as any, from = M.extraFrom(a.status, a.right);
+        a.picks = a.picks.map(fix); a.extra = a.extra.map((v: number, k: number) => fix(v, from + k));
+      }
+    }
+    let s = all[key] ?? M.newGame((d.items[idx].secret as any).qs, Date.now(), Math.floor(Math.random() * M.PUBLIC_JOKES.length));
+    s = all[key] = M.act(s, a, arg, Date.now());
+    if (p!.answered === null) {
+      const over = s.status === 'lost' || s.status === 'left' || s.status === 'won';
+      Object.assign(p!, { score: M.level(s), ms: Date.now() - p!.started, answered: over ? Date.now() : null, answer: M.playOf(s) });
+    }
+    this.save();
+    return M.view(s, Date.now());
+  }
+  async tvMilioExtra(pick: number | null): Promise<MExtra> {
+    const day = this.madrid(), key = day + '|' + this.s.me, st = this.s.tvMilio?.[key];
+    this.need(!!st && (st.status === 'lost' || st.status === 'left'), 'ronda_invalida');
+    const M = await import('../modules/formatgets/milio'), { s, x } = M.extra(st!, pick);
+    this.s.tvMilio![key] = s;
+    const p = this.tvP.find((y) => y.day === day && y.idx === 0 && y.member_id === this.s.me);
+    if (p) p.answer = M.playOf(s);
+    this.save();
+    return x;
+  }
   async tvResults(day: string): Promise<TvPlay[]> {
     if (!(day < this.madrid() || this.tvFinished(day))) return [];
     return this.tvP.filter((p) => p.day === day).map((p) => ({ member_id: p.member_id, idx: p.idx, answered: p.answered !== null, score: p.score, ms: p.ms, correct: p.correct, answer: p.answer }));
@@ -625,7 +675,7 @@ export class DemoApi implements Api {
   async tvItems(day: string): Promise<TvReveal[]> {
     if (!(day < this.madrid() || this.tvFinished(day))) return [];
     const d = this.tvD.find((x) => x.day === day);
-    return (d?.items ?? []).map((it, idx) => ({ idx, data: it.data, expected: it.secret ? checkKnow(it.data as KnowItem, it.secret, null).expected : null }));
+    return (d?.items ?? []).map((it, idx) => ({ idx, data: it.data, expected: (it.secret as any)?.qs ? JSON.stringify((it.secret as any).qs) : it.secret ? checkKnow(it.data as KnowItem, it.secret, null).expected : null }));
   }
   async tvHistory(limit: number): Promise<TvDay[]> {
     const today = this.madrid();
@@ -634,7 +684,7 @@ export class DemoApi implements Api {
       const ms = [...new Set(this.tvP.filter((p) => p.day === d.day).map((p) => p.member_id))];
       return { day: d.day, kind: d.kind, game: null, wild: d.kind === 'super' ? Object.fromEntries((this.s.tvWild ?? []).filter((w) => w.day === d.day).map((w) => [w.member_id, w.kind])) : null, board: ms.map((m) => {
         const ps = d.items.map((it, idx) => this.tvP.find((p) => p.day === d.day && p.idx === idx && p.member_id === m));
-        return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + ('input' in d.items[idx].data ? 0 : p?.score ?? 0), 0),
+        return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + (inP2(d.items[idx].data) ? p?.score ?? 0 : 0), 0),
           ...tvTimes(d.items, ps),
           answered: ps.filter((p) => p?.answered).length };
       }) };
@@ -646,7 +696,7 @@ export class DemoApi implements Api {
     const ms = [...new Set(this.tvP.filter((p) => p.day === day).map((p) => p.member_id))];
     return ms.map((m) => {
       const ps = d.items.map((_, idx) => this.tvP.find((p) => p.day === day && p.idx === idx && p.member_id === m && p.answered !== null));
-      return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + ('input' in d.items[idx].data ? 0 : p?.score ?? 0), 0),
+      return { member_id: m, score: ps.reduce((a, p) => a + (p?.score ?? 0), 0), p2: ps.reduce((a, p, idx) => a + (inP2(d.items[idx].data) ? p?.score ?? 0 : 0), 0),
         ...tvTimes(d.items, ps), answered: ps.filter(Boolean).length };
     });
   }
@@ -688,9 +738,9 @@ export class DemoApi implements Api {
     if (!w.some((x) => x.day === day && x.member_id === this.s.me)) { w.push({ day, member_id: this.s.me!, kind }); this.save(); }
   }
   /** Demo only: switch today's challenge (Seny / Rauxa) and wipe my plays of today. */
-  async tvDemoForce(kind: TvKind, skipFlags = false) {
+  async tvDemoForce(kind: TvKind, skipFlags = false, as?: string) {
     const day = this.madrid();
-    this.s.tvForce = { day, kind };
+    this.s.tvForce = { day, kind, as }; setSuperAlias(day, as ?? null); this.s.tvMilio = {};
     this.s.tvDays = this.tvD.filter((d) => d.day !== day);
     this.s.tvPlays = this.tvP.filter((p) => p.day !== day || p.member_id !== this.s.me);
     await this.tvEnsure(day, this.s.tvForce);
@@ -698,13 +748,7 @@ export class DemoApi implements Api {
     const d = this.tvD.find((x) => x.day === day)!;
     const rivals = [...new Set(this.tvP.filter((p) => p.day === day).map((p) => p.member_id))];
     this.s.tvPlays = this.tvP.filter((p) => p.day !== day);
-    for (const m of rivals) d.items.forEach((it, idx) => {
-      const ok = Math.random() < 0.6, ms = Math.round(1500 + Math.random() * 8300), know = 'input' in it.data;
-      this.tvP.push({ day, idx, member_id: m, started: Date.now() - ms, answered: Date.now(), answer: know ? fakeAnswer(it, ok) : fakeSens(it), correct: know ? ok : null, score: 0, ms });
-      const last = this.tvP[this.tvP.length - 1];
-      last.score = know ? (ok ? 1 : 0) : scoreSensorial((it.data as any).game, (it.data as any).params, last.answer).score;
-      if (isPaperData(it.data)) last.ms = paperAttempts(last.answer);
-    });
+    for (const m of rivals) d.items.forEach((it, idx) => this.tvP.push({ day, idx, member_id: m, started: Date.now(), answered: Date.now(), ...fakePlay(it) }));
     // demo shortcut: my flags already answered (about 7 of 10 right), so the next test is the paper bin
     if (skipFlags && kind === 'super') d.items.forEach((it, idx) => {
       if (!('input' in it.data)) return;

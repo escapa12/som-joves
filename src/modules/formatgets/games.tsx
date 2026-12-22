@@ -120,7 +120,7 @@ function Bar({ ms }: { ms: number }) {
 
 /** Angle and Fraccions: 20 s to answer; at 0 whatever is on screen is sent (nothing touched = no answer). The server checks it too. */
 export const TIME_MS = 20000;
-function TimeLimit({ onEnd }: { onEnd: () => void }) {
+export function TimeLimit({ onEnd }: { onEnd: () => void }) {
   const [left, setLeft] = useState(TIME_MS / 1000);
   const end = useRef(onEnd); end.current = onEnd;
   useEffect(() => {

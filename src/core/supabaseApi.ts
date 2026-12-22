@@ -1,3 +1,4 @@
+import type { MAct, MExtra, MView } from '../modules/formatgets/milio';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Api, MeetupDraft } from './api';
 import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvStatRow, TvRoundRow } from './types';
@@ -304,6 +305,12 @@ export class SupabaseApi implements Api {
   }
   async tvAnswer(idx: number, answer: unknown) {
     return ok(await this.sb.rpc('tv_answer', { p_idx: idx, p_answer: answer ?? null })) as TvAnswer;
+  }
+  async tvMilio(act: MAct, arg: number | null = null) {
+    return ok(await this.sb.rpc('tv_milio', { p_act: act, p_arg: arg })) as MView;
+  }
+  async tvMilioExtra(pick: number | null) {
+    return ok(await this.sb.rpc('tv_milio', { p_act: 'extra', p_arg: pick })) as MExtra;
   }
   async tvResults(day: string) {
     return (ok(await this.sb.rpc('tv_results', { p_day: day })) as any[]).map((r) => ({ ...r, score: r.score === null ? null : Number(r.score) })) as TvPlay[];

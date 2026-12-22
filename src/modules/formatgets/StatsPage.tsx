@@ -34,7 +34,7 @@ function columns(kind: TvKind): Col[] {
 }
 
 /** Unit of each Rauxa game's error (esquiva: seconds survived, higher is better). */
-const ERR: Record<TvGame, { label: string; title: string; fmt: (v: number) => string }> = {
+const ERR: Partial<Record<TvGame, { label: string; title: string; fmt: (v: number) => string }>> = {
   ovelles: { label: 'Error', title: 'Error mitjà (polles de diferència)', fmt: (v) => '±' + f1(v) },
   tempo: { label: 'Error', title: 'Error mitjà entre tocs (ms)', fmt: (v) => '±' + Math.round(v) + 'ms' },
   angle: { label: 'Error', title: 'Error mitjà (graus)', fmt: (v) => '±' + f1(v) + '°' },
@@ -54,7 +54,7 @@ function provaColumns(kind: TvKind, cat: string): Col<ProvaStat>[] {
     { key: 'streak', label: '🔥', title: "Ratxa més llarga d'encerts seguits", get: (r) => r.streak, fmt: String },
     { key: 'blank', label: '🤷', title: 'No ho sé o sense temps', get: (r) => r.blank, fmt: String, low: true },
   ];
-  const e = ERR[cat as TvGame], esq = cat === 'esquiva';
+  const e = ERR[cat as TvGame]!, esq = cat === 'esquiva';
   return [
     { key: 'n', label: 'R', title: 'Rondes jugades', get: (r) => r.n, fmt: String },
     { key: 'avg', label: 'Mitj.', title: 'Nota mitjana /100', get: (r) => r.avg, fmt: (v) => String(Math.round(v)) },

@@ -3,3 +3,5 @@ dist
 .env.local
 supabase/seed.local.sql
 art-src/
+supabase/*.local.json
+supabase/milio.local.*

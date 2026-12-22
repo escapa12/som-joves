@@ -1,3 +1,4 @@
+import type { MAct, MExtra, MView } from '../modules/formatgets/milio';
 import type {
   Adjustment, AppData, AuditEntry, Attendance, EventType, GuessResult, Kid, Meetup, Member,
   Placements, RosterEntry, TierGame, TierScore, NmMatch, NmAnswer, NmResult, NmScore,
@@ -89,6 +90,10 @@ export interface Api {
   /** Starts round idx of today (the clock starts now). If it had been started before and left unanswered, it's lost: returns { lost: true }. */
   tvStart(idx: number): Promise<TvItem>;
   tvAnswer(idx: number, answer: unknown): Promise<TvAnswer>;
+  /** «Qui vol ser milionari?» of today (its round must be started): one step of the game. The server keeps the clock and the right answers. */
+  tvMilio(act: MAct, arg?: number | null): Promise<MView>;
+  /** Once the game is over: the questions left, for fun. null = show the next one, number = answer it. */
+  tvMilioExtra(pick: number | null): Promise<MExtra>;
   /** Everyone's plays (once I've finished that day, or for past days). */
   tvResults(day: string): Promise<TvPlay[]>;
   tvItems(day: string): Promise<TvReveal[]>;

@@ -47,7 +47,7 @@ function fadeOut() {
 }
 
 /** Download the tracks while the player reads the rules, so the music starts at once. */
-export function musicPreload() { if (!musicMuted()) Object.values(TRACKS).forEach((u) => fetchTrack(u!).catch(() => {})); }
+export function musicPreload(only?: PaperScene) { if (!musicMuted()) (only ? [TRACKS[only]] : Object.values(TRACKS)).forEach((u) => fetchTrack(u!).catch(() => {})); }
 
 /** Call from the onClick of a real button (a tap): the only moment an iPhone lets the sound start. */
 export function musicPrime() { if (!musicMuted()) unlockAudio(true); }
