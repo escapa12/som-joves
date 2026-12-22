@@ -13,7 +13,7 @@ export async function gather(api: Api, { members, eventTypes }: Pick<AppData, 'm
   const eq: Record<string, number> = {};
   for (const d of eqs) if (d.author_id) eq[d.author_id] = (eq[d.author_id] ?? 0) + 1;
   const tiers = await Promise.all(tds.map(async (d) => ({ category: d.category, rows: personStats(await api.tdResults(d.day)).map((p) => ({ id: p.id, avg: p.avg, tier: avgTier(p.avg) as string })) })));
-  const first = eqs.find((d) => /primer formatge/i.test(d.question)) ?? null;
+  const first = eqs.find((d) => /primer formatge|estrenar.*(seny|rauxa)/i.test(d.question)) ?? null;
   const rule = eventTypes.map((t) => t.rule).find((r) => r.kind === 'meet_time');
   const f: AppFacts = { members: act.map((m) => ({ id: m.id, name: m.nickname })), eq, tiers, stats: buildStats(ids, rows, days), fs, first,
     bike: rule?.kind === 'meet_time' ? { points: rule.early, cutoff: rule.cutoff } : null };

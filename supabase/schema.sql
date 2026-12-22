@@ -1905,7 +1905,7 @@ begin
   v_q := null;
   select d.question, array_agg(o.t order by o.n, o.k) t, array_agg(o.n order by o.n, o.k) n into r from eq_days d
     cross join lateral (select u.t, u.k, (select count(*) from eq_votes v where v.day = d.day and v.option = u.k - 1) n from unnest(d.options) with ordinality u(t, k)) o
-    where d.day < p_day and d.question ilike '%primer formatge%' group by d.day, d.question order by d.day desc limit 1;
+    where d.day < p_day and d.question ~* '(primer formatge|estrenar.*(seny|rauxa))' group by d.day, d.question order by d.day desc limit 1;
   if found and r.n[1] < r.n[2] then
     v_q := jsonb_build_object('id', 'primer', 'app', true, 'q', 'Qui va ser el menys votat a l''enquesta «' || r.question || '»?',
       'fact', case r.n[1] when 0 then 'No el va votar ningú.' when 1 then 'Només 1 vot.' else 'Només ' || r.n[1] || ' vots.' end,
