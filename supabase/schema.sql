@@ -1990,7 +1990,7 @@ begin
         (3, 'aniol', 35::float8, 0.2::float8),
         (4, 'pere3', 175::float8, 0.2::float8),
         (5, 'djnovita', 175::float8, 0.2::float8),
-        (6, 'monki', 175::float8, 0.2::float8),
+        (6, 'monki', 193::float8, 0.2::float8),
         (7, 'hanamichi', 21::float8, 0.2::float8),
         (8, 'escarpa', 193::float8, 0.2::float8),
         (9, 'markina', 196::float8, 0.2::float8),

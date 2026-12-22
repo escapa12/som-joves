@@ -4,8 +4,8 @@ import { midaScore } from './logic';
 
 export const MIDA_TOL = 0.2; // on |ln(guess / real)|: 10 % off ≈ 88 points, 20 % ≈ 65, half or double ≈ 0
 
-/** Heights in cm. Only Escarpa and Markina are real; everyone else is 175 until Arnau has them. */
-export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 175, DjNovita: 175, MonkiBusiness: 175, Hanamichi: 175, Roc: 175, Granate: 175, WillyBux: 175 };
+/** Heights in cm. Escarpa, Markina and MonkiBusiness are real; everyone else is 175 until Arnau has them. */
+export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 175, DjNovita: 175, MonkiBusiness: 193, Hanamichi: 175, Roc: 175, Granate: 175, WillyBux: 175 };
 
 export interface MidaThing { art: string; name: string; /** what is measured */ dim: string; cm: number; who?: string; /** the size is already in the name, on purpose (a joke) */ said?: boolean }
 export interface MidaQ {
@@ -44,7 +44,7 @@ export const MIDA_QS: MidaQ[] = [
     ref: { art: 'broccoli', name: 'Bròquil', dim: 'alçada', cm: 20 }, target: person('Pere3') },
   { id: 'djnovita', layout: 'side', fact: 'Unes vint-i-sis pilotes apilades.',
     ref: { art: 'padel', name: 'Pilota de pàdel', dim: 'diàmetre', cm: 6.6 }, target: person('DjNovita') },
-  { id: 'monki', layout: 'side', fact: 'Sis cartrons drets i encara li sobren quatre dits.',
+  { id: 'monki', layout: 'side', fact: 'Gairebé set cartrons drets, un damunt de l\'altre.',
     ref: { art: 'carton', name: 'Cartró de tabac LM Light', dim: 'llargada', cm: 28.4 }, target: person('MonkiBusiness') },
   { id: 'hanamichi', layout: 'side', fact: 'Tothom el té a casa. Acabat, ningú.',
     ref: person('Hanamichi'), target: { art: 'book', name: '«El capital», de Karl Marx', dim: 'alçada', cm: 21 } },
