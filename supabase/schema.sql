@@ -1988,7 +1988,7 @@ begin
         (1, 'karbon', 2::float8, 0.2::float8),
         (2, 'fletxa', 5::float8, 0.2::float8),
         (3, 'aniol', 35::float8, 0.2::float8),
-        (4, 'pere3', 175::float8, 0.2::float8),
+        (4, 'pere3', 181::float8, 0.2::float8),
         (5, 'djnovita', 175::float8, 0.2::float8),
         (6, 'monki', 193::float8, 0.2::float8),
         (7, 'hanamichi', 21::float8, 0.2::float8),
