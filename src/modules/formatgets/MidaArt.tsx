@@ -96,14 +96,27 @@ export const ART: Record<string, Art> = {
     <g transform="translate(0 284) rotate(-90)"><rect x={1.5} y={1.5} width={281} height={83} rx={3} fill="#eef1f7" {...ol} /><path d="M3 60h278v23H3z" fill="#7fa6cf" />
       {[57, 114, 170, 227].map((x) => <path d={`M${x} 3v80`} stroke="#b9c2d3" stroke-width={2} stroke-dasharray="5 4" />)}
       <text x={142} y={46} font-size={42} font-weight={900} fill="#33507a" text-anchor="middle">LM LIGHT</text><text x={142} y={78} font-size={16} font-weight={700} fill="#fff" text-anchor="middle">10 paquets · 200 cigarrets</text></g>) },
-  book: { w: 150, h: 210, m: [160, 0, 160, 210], draw: () => (
-    <><path d="M12 8H146V206H12z" fill="#f3ead6" {...ol} /><path d="M138 12v190M142 12v190" stroke="#cbbfa5" stroke-width={1.5} />
-      <path d="M10 2H134V202H10Q2 202 2 194V10Q2 2 10 2z" fill="#b3202a" {...ol} /><path d="M18 3V201" stroke="#7d1019" stroke-width={4} />
-      <text x={76} y={34} font-size={15} font-weight={900} fill="#ffd9a0" text-anchor="middle" font-family="serif">KARL MARX</text>
-      <path d="M38 142Q30 118 44 104Q38 74 60 62Q78 52 96 64Q116 76 108 104Q122 120 114 142Q98 158 76 158T38 142z" fill="#f3ead6" stroke={O} stroke-width={2.5} />
-      <path d="M56 94Q54 74 76 73Q98 74 96 94L93 112Q76 104 59 112z" fill={SKIN} /><circle cx={67} cy={92} r={2.5} fill={O} /><circle cx={85} cy={92} r={2.5} fill={O} /><path d="M60 86l11 2M92 86l-11 2" stroke={O} stroke-width={3} stroke-linecap="round" />
-      <path d="M58 110Q67 102 76 109Q85 102 94 110Q84 118 76 114Q68 118 58 110z" fill="#4a4038" /><path d="M52 132q8 10 14 12M76 124v22M100 132q-8 10-14 12" fill="none" stroke="#b5a98f" stroke-width={2.5} stroke-linecap="round" />
-      <text x={76} y={184} font-size={16} font-weight={900} fill="#fff" text-anchor="middle" font-family="serif">EL CAPITAL</text></>) },
+  // drawn walking to the right, then turned 90°: nose up, so its length (nose to tail tip) stands next to a height
+  tiger: { w: 104, h: 290, m: [114, 0, 114, 290], draw: () => {
+    const leg = (x: number, c: string, k: number) => <path d={`M${x} 50Q${x - 2} 74 ${x + k} 84L${x + k} 94Q${x + k - 1} 102 ${x + k + 7} 102H${x + k + 21}Q${x + k + 23} 94 ${x + k + 15} 92L${x + 22} 74L${x + 26} 50z`} fill={c} {...ol} />;
+    const S = (d: string, w = 4.5) => <path d={d} fill="none" stroke={O} stroke-width={w} stroke-linecap="round" />;
+    return (
+      <g transform="translate(0 290) rotate(-90)">
+        <path d="M98 34Q66 26 44 42T8 48" fill="none" stroke={O} stroke-width={15} stroke-linecap="round" /><path d="M98 34Q66 26 44 42T8 48" fill="none" stroke="#f08a2c" stroke-width={9} stroke-linecap="round" />
+        <path d="M14 48.5L8 48" stroke={O} stroke-width={10} stroke-linecap="round" />{S('M76 27v11M60 28l4 11M46 35l6 10M32 40l3 10M22 43l1 10')}
+        {leg(112, '#c96a1c', -8)}{leg(196, '#c96a1c', 6)}
+        <path d="M88 40Q90 22 116 20Q150 26 178 20Q206 12 226 22L236 52Q222 72 200 70Q160 78 128 68Q96 72 88 40z" fill="#f08a2c" {...ol} />
+        <path d="M120 66Q160 76 200 68Q216 66 226 54Q190 62 160 60Q136 60 120 66z" fill="#fff1dc" />
+        {leg(92, '#f08a2c', 4)}{leg(206, '#f08a2c', -4)}<path d="M95 52h20M209 50h20" stroke="#f08a2c" stroke-width={8} />
+        {S('M108 21q-4 14 2 26M124 22q-5 14 0 28M140 24q-4 12 1 26M156 23q-4 14 1 28M172 21q-4 14 1 28M188 18q-4 16 2 30M204 16q-3 12 2 24')}{S('M97 58l14 3M98 72l12 1M212 60l13-2M210 74l12-1', 4)}
+        <circle cx={232} cy={12} r={8} fill="#f08a2c" {...ol} /><circle cx={232} cy={12} r={3} fill="#fff1dc" />
+        <path d="M218 32Q220 10 246 9Q264 10 270 24L285 32Q291 38 287 45Q280 56 262 56Q240 62 226 52Q216 44 218 32z" fill="#f08a2c" {...ol} />
+        <path d="M264 30Q280 30 286 38Q288 50 268 54Q252 58 246 50Q254 46 256 38z" fill="#fff1dc" /><path d="M280 28Q290 30 289 37L282 37z" fill="#e8837a" stroke={O} stroke-width={2} />
+        {S('M284 40q-6 7-20 5', 2.5)}{S('M240 11l2 10M250 11l0 9M226 26l9 3M224 38l10 0M230 49l8-4', 3.5)}
+        <circle cx={261} cy={26} r={4.5} fill="#ffe27a" stroke={O} stroke-width={2} /><circle cx={262} cy={26} r={2} fill={O} />
+      </g>
+    );
+  } },
   van: { w: 457, h: 196, m: [467, 0, 467, 196], draw: () => (
     <><path d="M10 160V40Q12 8 44 5L330 3Q356 3 372 20L424 88Q446 94 450 118V160Q450 170 440 170H20Q10 170 10 160z" fill="#cf2a2a" {...ol} stroke-width={4} />
       <path d="M12 112H449" stroke="#8f1717" stroke-width={4} /><path d="M12 121H449" stroke="#ff7b6b" stroke-width={2.5} />

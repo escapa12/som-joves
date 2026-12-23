@@ -1991,7 +1991,7 @@ begin
         (4, 'pere3', 181::float8, 0.2::float8),
         (5, 'djnovita', 174::float8, 0.2::float8),
         (6, 'monki', 193::float8, 0.2::float8),
-        (7, 'hanamichi', 21::float8, 0.2::float8),
+        (7, 'hanamichi', 290::float8, 0.2::float8),
         (8, 'escarpa', 193::float8, 0.2::float8),
         (9, 'markina', 196::float8, 0.2::float8),
         (10, 'granate', 1102.5::float8, 0.2::float8),
