@@ -25,7 +25,7 @@ export function GeoLab() {
           <b>Prova els suggeriments</b>
           <span class="small muted">Són les mateixes preguntes i el mateix quadre de resposta que a l'app. A partir de 2 lletres han de sortir noms a sota.</span>
           <button class="btn primary block" onClick={() => ask(0, 'SD')}>La del Sudan (Khartum)</button>
-          <div class="lab-pair" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>{KINDS.map(([k, t]) => <button class="btn small" onClick={() => ask(k)}>{t}</button>)}</div>
+          <div class="lab-pair">{KINDS.map(([k, t]) => <button class="btn small" onClick={() => ask(k)}>{t}</button>)}</div>
           <label class="row small-gap small"><input type="checkbox" checked={slow} onChange={(e) => setSlow(e.currentTarget.checked)} style={{ width: 'auto' }} /> Sense pressa (10 minuts en lloc de 10 segons)</label>
         </div>
       ) : (

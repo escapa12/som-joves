@@ -185,7 +185,7 @@ export function MidaPage({ test }: { test: boolean }) {
   );
   return (
     <div class="page">
-      <Header title={train ? '🏋️ Entrenament' : '📏 La mida importa'} back="formatgets/super" />
+      <Header title={train ? '📏 La mida · entrenament' : '📏 La mida importa'} back="formatgets/super" />
       {playing && (
         <div class="row small-gap">
           <div class="tv-dots grow">{qs.map((_, j) => <span class={j < res.length ? (res[j].score >= 70 ? 'on' : res[j].score >= 40 ? 'meh' : 'ko') : j === i ? 'cur' : ''} />)}</div>

@@ -612,4 +612,4 @@ body.tv-noscroll { overflow: hidden; }
 .proves-tag { position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; pointer-events: none; padding: .15rem .7rem; border-radius: 99px; background: var(--pink); color: #2a0010; font-size: .72rem; font-weight: 800; letter-spacing: .06em; }
 
 /* laboratori de Superdiumenge */
-.lab-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; } .lab-pair .btn { display: grid; gap: .1rem; align-content: center; justify-items: center; text-align: center; padding: .55rem .4rem; min-width: 0; } .lab-pair small { font-weight: 500; font-size: .74rem; line-height: 1.2; opacity: .85; }
+.lab-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; } .lab-pair b { font-size: .8rem; white-space: nowrap; letter-spacing: -.01em; } .lab-pair .btn { display: grid; gap: .1rem; align-content: center; justify-items: center; text-align: center; padding: .55rem .2rem; min-width: 0; } .lab-pair small { font-weight: 500; font-size: .74rem; line-height: 1.2; opacity: .85; }

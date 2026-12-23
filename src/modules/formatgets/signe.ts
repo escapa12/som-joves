@@ -6,6 +6,8 @@ export type Op = '+' | '−' | '×' | '÷';
 export const OPS: Op[] = ['+', '−', '×', '÷'];
 export interface Sum { a: number; b: number; r: number; op: Op }
 export const N_SUMS = 20;
+/** The 20 operations of the day, the same for everyone. Change the text to get another set. */
+export const OFFICIAL_SEED = 'oficial-1';
 /** ms added per mistake */ export const PENALTY = 3000;
 
 export const calc = (a: number, b: number, op: Op) => (op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b);

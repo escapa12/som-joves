@@ -30,7 +30,7 @@ export function Home() {
         {api.demo && (
           <a class="module-card" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/super')}>
             <span class="emoji">🌑</span>
-            <div><h2>Superdiumenge</h2><p>Totes les proves, en test i oficial</p></div>
+            <div><h2>Superdiumenge</h2><p>Totes les proves: test, entrenament i oficial</p></div>
           </a>
         )}
         {modules.filter((mod) => !mod.hideOnHome && !mod.legacy).map((mod) => (

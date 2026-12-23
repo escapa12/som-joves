@@ -341,7 +341,7 @@ function DemoTools() {
   };
   return (
     <>
-    <a class="card row small-gap" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/super')}><span class="emoji">🌑</span><div class="grow"><b>Superdiumenge</b><div class="small muted">Totes les proves que tenim, en test i oficial.</div></div><span>›</span></a>
+    <a class="card row small-gap" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/super')}><span class="emoji">🌑</span><div class="grow"><b>Superdiumenge</b><div class="small muted">Totes les proves que tenim, en test, entrenament i oficial.</div></div><span>›</span></a>
     <details class="card small">
       <summary>🧪 Demo: canviar el repte d'avui</summary>
       <div class="row wrap small-gap" style={{ marginTop: '.6rem' }}>
@@ -357,7 +357,10 @@ function DemoTools() {
 
 // ───────────────────────── Superdiumenge lab (demo / test version only): every special test, on its own or as a whole day ─────────────────────────
 const spinSeen = (seen: boolean) => { try { seen ? localStorage.setItem(SPIN_KEY, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())) : localStorage.removeItem(SPIN_KEY); } catch { /* private mode */ } };
-interface LabTest { e: string; name: string; cat: string; test?: [string, () => void]; official?: [string, () => void]; soon?: string }
+type LabMode = [string, () => void];
+/** test = does the game work? · train = the same game with other data · official = exactly what comes out on the day (or why it isn't here). */
+interface LabTest { e: string; name: string; cat: string; test?: LabMode; train?: LabMode; official: LabMode | string }
+const LAB_MODES = [['test', '🧪 Test'], ['train', '🏋️ Entrenament'], ['official', '🏁 Oficial']] as const;
 function SuperLab({ flags }: { flags: boolean }) {
   const [paper, setPaper] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -373,24 +376,24 @@ function SuperLab({ flags }: { flags: boolean }) {
   };
   const to = (p: string) => () => { go('formatgets/' + p); window.scrollTo(0, 0); };
   const TESTS: LabTest[] = [
-    { e: '🏳️', name: 'Banderes', cat: '🧠 Seny', test: ['2 exemples sense temps', to('super/banderes')], official: ['10 banderes, 8 s cadascuna', () => day('2026-12-20', false)] },
-    { e: '🗑️', name: 'La paperera', cat: '🔥 Rauxa', test: ['Tirs il·limitats', () => { musicPrime(); setPaper(true); }], official: ['10 tirs, 2 intents', () => day('2026-12-20', false, true)] },
-    { e: '🤑', name: 'Qui vol ser milionari?', cat: '🧠 Seny', test: ['Preguntes sense temps', to('milio/test')], official: ['Partida amb rellotge i comodins', to('milio')] },
-    { e: '📏', name: 'La mida importa', cat: '🔥 Rauxa', test: ['5 exemples sense temps', () => { musicPrime(); to('mida/test')(); }], official: ['12 comparacions, 20 s', to('mida')] },
-    { e: '➗', name: 'El signe perdut', cat: '🧠 Seny', test: ['6 operacions, dibuix o botons', to('signe/test')], official: ['20 operacions, dibuixant', to('signe')] },
-    { e: '🎤', name: 'Cantar els noms', cat: '🔥 Rauxa', test: ['Prova de veu, amb micròfon', to('veu')], soon: 'Encara no està fet' },
+    { e: '🏳️', name: 'Banderes', cat: '🧠 Seny', train: ['2 exemples', to('super/banderes')], official: ['10 banderes, 8 s', () => day('2026-12-20', false)] },
+    { e: '🗑️', name: 'La paperera', cat: '🔥 Rauxa', train: ['Tirs il·limitats', () => { musicPrime(); setPaper(true); }], official: ['10 tirs, 2 intents', () => day('2026-12-20', false, true)] },
+    { e: '🤑', name: 'Qui vol ser milionari?', cat: '🧠 Seny', test: ['Nivell, sense temps', to('milio/test')], train: ['Partida amb preguntes de mostra', to('milio')], official: 'Secret fins al 25' },
+    { e: '📏', name: 'La mida importa', cat: '🔥 Rauxa', train: ['5 exemples sense temps', () => { musicPrime(); to('mida/test')(); }], official: ['Les 12 del dia 25', to('mida')] },
+    { e: '➗', name: 'El signe perdut', cat: '🧠 Seny', test: ['6 operacions, dibuix o botons', to('signe/test')], train: ['20 a l\'atzar', to('signe/entrena')], official: ['Les 20 del dia', to('signe')] },
+    { e: '🎤', name: 'Cantar els noms', cat: '🔥 Rauxa', test: ['Prova de veu', to('veu')], official: 'Encara no està fet' },
   ];
-  if (flags) return <div class="page"><Header title="🏳️ Banderes · test" back="formatgets/super" /><div class="card tv-intro"><FlagsIntro /></div><a class="btn block" href={href('formatgets/super')}>Tornar a les proves</a></div>;
+  if (flags) return <div class="page"><Header title="🏳️ Banderes · entrenament" back="formatgets/super" /><div class="card tv-intro"><FlagsIntro /></div><a class="btn block" href={href('formatgets/super')}>Tornar a les proves</a></div>;
   return (
     <div class="page">
       <Header title="🌑 Superdiumenge" back="formatgets" />
-      <p class="small muted" style={{ margin: 0 }}><b>Test</b>: per provar el joc sense pressió. <b>Oficial</b>: amb les regles del dia de veritat. Aquí no compta res i ho pots repetir tant com vulguis.</p>
+      <p class="small muted" style={{ margin: 0 }}><b>Test</b>: per comprovar que el joc funciona. <b>Entrenament</b>: la mateixa prova amb altres dades. <b>Oficial</b>: el que sortirà el dia. Aquí no compta res.</p>
       {TESTS.map((t) => (
         <div class="card stack tight">
           <div class="row small-gap"><span class="emoji">{t.e}</span><b class="grow">{t.name}</b><span class="small muted">{t.cat}</span></div>
           <div class="lab-pair">
-            {t.test && <button class="btn" aria-label={`${t.name}: test`} disabled={busy} onClick={t.test[1]}><b>🧪 Test</b><small>{t.test[0]}</small></button>}
-            {t.official ? <button class="btn primary" aria-label={`${t.name}: oficial`} disabled={busy} onClick={t.official[1]}><b>🏁 Oficial</b><small>{t.official[0]}</small></button> : <button class="btn" disabled><b>🏁 Oficial</b><small>{t.soon}</small></button>}
+            {LAB_MODES.map(([k, label]) => { const m = t[k]; return !m ? null : typeof m === 'string' ? <button class="btn" disabled><b>{label}</b><small>🔒 {m}</small></button>
+              : <button class={'btn' + (k === 'official' ? ' primary' : '')} aria-label={`${t.name}: ${label.slice(label.indexOf(' ') + 1).toLowerCase()}`} disabled={busy} onClick={m[1]}><b>{label}</b><small>{m[0]}</small></button>; })}
           </div>
         </div>
       ))}
@@ -401,10 +404,10 @@ function SuperLab({ flags }: { flags: boolean }) {
         <button class="btn block" disabled={busy} onClick={() => day('2026-12-20', true)}>🌑 Superdiumenge del 20: banderes + paperera</button>
       </div>
       <a class="card row small-gap" href={href('formatgets/geo')}><span class="emoji">🌍</span><div class="grow"><b>Geografia: suggeriments</b><div class="small muted">Capitals, països i banderes, tantes com vulguis.</div></div><span>›</span></a>
-      <p class="small muted center-text" style={{ margin: 0 }}>Sense spoilers: les preguntes generals del milionari són de mostra, també a l'oficial.</p>
+      <p class="small muted center-text" style={{ margin: 0 }}>Sense spoilers: al SuperNadal sencer, les preguntes generals del milionari són de mostra.</p>
       {paper && (
         <FullScreen>
-          <div class="row tv-full-top"><b class="grow">🏋️ La paperera · test</b><button class="btn" onClick={() => { setPaper(false); musicStop(); }}>✕ Tancar</button></div>
+          <div class="row tv-full-top"><b class="grow">🏋️ La paperera · entrenament</b><button class="btn" onClick={() => { setPaper(false); musicStop(); }}>✕ Tancar</button></div>
           <Paperera params={{ seed }} train onSubmit={() => {}} result={null} busy={false} resumed={false} />
         </FullScreen>
       )}
@@ -1106,7 +1109,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'milio' && api.demo) return <MilioPage test={id === 'test'} key={id ?? ''} />;
   if (p === 'mida' && api.demo) return <MidaPage test={id === 'test'} key={id ?? ''} />;
   if (p === 'geo' && api.demo) return <GeoLab />;
-  if (p === 'signe' && api.demo) return <SignePage test={id === 'test'} key={id ?? ''} />;
+  if (p === 'signe' && api.demo) return <SignePage mode={id === 'test' ? 'test' : id === 'entrena' ? 'train' : 'official'} key={id ?? ''} />;
   if (p === 'so') return <SoundTest />;
   if (p === 'veu') return <VoicePage />; // hidden page: voice test for a future game
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;

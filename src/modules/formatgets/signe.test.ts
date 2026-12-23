@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { genSums, N_SUMS, OPS, readSign, signs, type Pt, type Stroke } from './signe';
+import { genSums, N_SUMS, OFFICIAL_SEED, OPS, readSign, signs, type Pt, type Stroke } from './signe';
 
 const line = (x1: number, y1: number, x2: number, y2: number, n = 20, j = 0): Stroke => Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return { x: x1 + (x2 - x1) * t + (j ? Math.sin(i * 2.1) * j : 0), y: y1 + (y2 - y1) * t + (j ? Math.cos(i * 1.7) * j : 0) }; });
 const path = (...p: [number, number][]): Stroke => p.slice(1).flatMap(([x, y], i) => line(p[i][0], p[i][1], x, y, 12));
@@ -17,6 +17,7 @@ describe('El signe perdut', () => {
       for (const o of OPS) expect(s.filter((x) => x.op === o).length).toBeGreaterThanOrEqual(4);
     }
     expect(genSums('a')).toEqual(genSums('a'));
+    expect(genSums(OFFICIAL_SEED).map((x) => x.op).join('')).toHaveLength(N_SUMS);
   });
   it('llegeix els quatre signes, també torts, tremolosos, petits o en un altre ordre', () => {
     for (const d of [-15, -8, 0, 8, 15]) {
