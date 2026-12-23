@@ -1,4 +1,4 @@
-// «El signe perdut» (prototype, only in the demo: #/formatgets/signe). 20 operations, draw the missing sign; fastest time wins, +2 s per mistake.
+// «El signe perdut» (prototype, only in the demo: #/formatgets/signe). 20 operations, draw the missing sign; fastest time wins, +3 s per mistake.
 // The clock never counts the time the app waits to be sure a drawing is finished (a − could still become a + or a ÷): it stops when the finger lifts.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header } from '../../ui/components';
@@ -93,7 +93,7 @@ function Game({ tap, onEnd }: { tap: boolean; onEnd: (r: Result) => void }) {
   const last = i ? g.given[i - 1] === sums[i - 1].op : null;
   return (
     <div class="stack sig">
-      <div class="sig-top"><span><b>{Math.min(i + 1, N_SUMS)}</b>/{N_SUMS}</span><b class="sig-time">{secs(time + errs * PENALTY)}</b><span class={errs ? 'bad' : ''}>{errs ? `${errs} ✗ +${errs * 2} s` : 'cap error'}</span></div>
+      <div class="sig-top"><span><b>{Math.min(i + 1, N_SUMS)}</b>/{N_SUMS}</span><b class="sig-time">{secs(time + errs * PENALTY)}</b><span class={errs ? 'bad' : ''}>{errs ? `${errs} ✗ +${errs * (PENALTY / 1000)} s` : 'cap error'}</span></div>
       <div class="sig-win">
         {go ? <div class="sig-track" style={{ transform: `translateY(calc(var(--sig-h) * ${1 - i}))` }}>
           {sums.map((s, k) => (Math.abs(k - i) <= 2 ? <div key={k} class="sig-slot" style={{ top: `calc(var(--sig-h) * ${k})` }}><Row s={s} op={g.given[k]} cls={k === i ? 'cur' : k < i ? (g.given[k] === s.op ? 'ok' : 'ko') : 'nxt'} /></div> : null))}
@@ -131,7 +131,7 @@ export function SignePage() {
         <div class="card stack center-text tv-intro">
           <span class="big">➗</span><h2>El signe perdut</h2>
           <div class="sig-demo"><Row s={{ a: 7, b: 7, r: 14, op: '+' }} cls="cur" /></div>
-          <p style={{ margin: 0 }}>Falta el signe: <b>dibuixa'l</b> amb el dit. {N_SUMS} operacions, i guanya el temps més ràpid. Cada error suma <b>2 segons</b>.</p>
+          <p style={{ margin: 0 }}>Falta el signe: <b>dibuixa'l</b> amb el dit. {N_SUMS} operacions, i guanya el temps més ràpid. Cada error suma <b>{PENALTY / 1000} segons</b>.</p>
           <p class="small muted" style={{ margin: 0 }}>Sota de la que resols ja veus la següent. El rellotge s'atura quan aixeques el dit: el que triga l'app a llegir el signe no compta.</p>
           <b class="small">Prova com te'ls llegeix</b>
           <Pad hint="+  −  ×  ÷" onSign={(o) => setSeen(o)} onMiss={() => setSeen('miss')} />
@@ -146,7 +146,7 @@ export function SignePage() {
           <div class="card stack center-text tv-intro">
             <span class="big">{errs === 0 ? '🧠' : errs < 4 ? '😎' : '🫠'}</span>
             <span class="tv-score">{secs(res.ms + errs * PENALTY)}</span>
-            <span>{secs(res.ms)} de temps {errs ? <>+ {errs * 2} s per <b>{errs} {errs === 1 ? 'error' : 'errors'}</b></> : 'i cap error'}</span>
+            <span>{secs(res.ms)} de temps {errs ? <>+ {errs * (PENALTY / 1000)} s per <b>{errs} {errs === 1 ? 'error' : 'errors'}</b></> : 'i cap error'}</span>
             <span class="small muted">{rec.now ? (rec.old ? `Nou rècord ${tap ? 'amb botons' : 'dibuixant'}! Abans: ${secs(rec.old)}` : `Primera marca ${tap ? 'amb botons' : 'dibuixant'}`) : `El teu rècord ${tap ? 'amb botons' : 'dibuixant'}: ${secs(rec.old!)}`}</span>
             <button class="btn primary block" onClick={() => play(tap)}>Tornar-hi</button>
             <button class="btn block" onClick={() => play(!tap)}>{tap ? '✍️ Provar dibuixant' : '🔘 Provar amb botons'}</button>

@@ -6,7 +6,7 @@ export type Op = '+' | '−' | '×' | '÷';
 export const OPS: Op[] = ['+', '−', '×', '÷'];
 export interface Sum { a: number; b: number; r: number; op: Op }
 export const N_SUMS = 20;
-/** ms added per mistake */ export const PENALTY = 2000;
+/** ms added per mistake */ export const PENALTY = 3000;
 
 export const calc = (a: number, b: number, op: Op) => (op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b);
 /** Every sign that makes it true: a valid operation has just one (2 ▢ 2 = 4 is out). */
