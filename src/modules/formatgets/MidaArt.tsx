@@ -91,11 +91,18 @@ export const ART: Record<string, Art> = {
       <path d="M82 122v42M92 128v30" stroke="#7fae48" stroke-width={3} stroke-linecap="round" />
       <path d="M22 98Q0 96 4 74Q0 54 22 50Q22 28 46 28Q56 4 84 4Q112 2 122 26Q148 26 148 48Q170 54 166 76Q168 98 146 98Q132 110 118 98Q102 112 86 100Q68 112 54 100Q36 110 22 98z" fill="#3f8f3a" {...ol} />
       {[[36, 60], [62, 40], [92, 30], [118, 48], [140, 70], [74, 70], [104, 74], [30, 82], [54, 84], [128, 86], [86, 50]].map(([x, y]) => <path d={`M${x - 9} ${y + 4}q0-12 9-12t9 12`} fill="none" stroke="#7cc45c" stroke-width={4} stroke-linecap="round" />)}</>) },
-  // a generic carton with the name in plain letters: not the brand's real pack design
-  carton: { w: 86, h: 284, m: [96, 0, 96, 284], draw: () => (
-    <g transform="translate(0 284) rotate(-90)"><rect x={1.5} y={1.5} width={281} height={83} rx={3} fill="#eef1f7" {...ol} /><path d="M3 60h278v23H3z" fill="#7fa6cf" />
-      {[57, 114, 170, 227].map((x) => <path d={`M${x} 3v80`} stroke="#b9c2d3" stroke-width={2} stroke-dasharray="5 4" />)}
-      <text x={142} y={46} font-size={42} font-weight={900} fill="#33507a" text-anchor="middle">LM LIGHT</text><text x={142} y={78} font-size={16} font-weight={700} fill="#fff" text-anchor="middle">10 paquets · 200 cigarrets</text></g>) },
+  // carton (28.4 cm) + half-litre bottle (21.6) + bag of breadsticks (20), 10 units per cm; generic packs with the names in plain letters
+  snack: { w: 104, h: 700, m: [118, 0, 118, 700], draw: () => (
+    <><g transform="translate(9 700) rotate(-90)"><rect x={2} y={2} width={280} height={82} rx={3} fill="#eef1f7" {...ol} stroke-width={5} /><path d="M4 60h276v22H4z" fill="#7fa6cf" />
+      {[57, 114, 170, 227].map((x) => <path d={`M${x} 4v78`} stroke="#b9c2d3" stroke-width={2} stroke-dasharray="5 4" />)}
+      <text x={142} y={47} font-size={44} font-weight={900} fill="#33507a" text-anchor="middle">LM LIGHT</text><text x={142} y={78} font-size={17} font-weight={700} fill="#fff" text-anchor="middle">10 paquets · 200 cigarrets</text></g>
+      <path d="M41 228H63V246Q63 258 74 266Q86 276 86 292V396Q86 414 76 414H28Q18 414 18 396V292Q18 276 30 266Q41 258 41 246z" fill="#f3f0b4" {...ol} stroke-width={5} />
+      <rect x={38} y={202} width={28} height={28} rx={4} fill="#2f74c9" {...ol} stroke-width={5} /><path d="M45 208v16M52 208v16M59 208v16" stroke="#8fbdf0" stroke-width={2.5} />
+      <path d="M18 292H86V388H18z" fill="#2f74c9" stroke={O} stroke-width={4} /><text transform="translate(60 340) rotate(-90)" font-size={19} font-weight={900} fill="#fff" text-anchor="middle" textLength="86" lengthAdjust="spacingAndGlyphs">AQUARIUS</text>
+      <path d="M29 280q2-6 9-11" fill="none" stroke="#fff" stroke-width={5} stroke-linecap="round" /><path d="M28 402h48" stroke="#d8d27a" stroke-width={4} />
+      <path d="M6 14L14 2l8 10 8-10 8 10 8-10 8 10 8-10 8 10 8-10 8 10 8-10 4 12Q92 100 98 186L90 198l-8-10-8 10-8-10-8 10-8-10-8 10-8-10-8 10-8-10-8 10-6-12Q12 100 6 14z" fill="#e5484d" {...ol} stroke-width={5} />
+      <path d="M22 30H82V112H22z" fill="#fff3dc" stroke={O} stroke-width={3} />{[29, 39, 49, 59, 69].map((x, k) => <path d={`M${x + 2} ${36 + (k % 2) * 8}V108`} stroke={O} stroke-width={10} stroke-linecap="round" />)}{[29, 39, 49, 59, 69].map((x, k) => <path d={`M${x + 2} ${36 + (k % 2) * 8}V108`} stroke="#e0a251" stroke-width={6.5} stroke-linecap="round" />)}
+      <text x={52} y={150} font-size={20} font-weight={900} fill="#fff" text-anchor="middle" textLength="74" lengthAdjust="spacingAndGlyphs">PALITOS</text><path d="M28 164h48" stroke="#ffd9a0" stroke-width={5} stroke-linecap="round" /></>) },
   // drawn walking to the right, then turned 90°: nose up, so its length (nose to tail tip) stands next to a height
   tiger: { w: 104, h: 290, m: [114, 0, 114, 290], draw: () => {
     const leg = (x: number, c: string, k: number) => <path d={`M${x} 50Q${x - 2} 74 ${x + k} 84L${x + k} 94Q${x + k - 1} 102 ${x + k + 7} 102H${x + k + 21}Q${x + k + 23} 94 ${x + k + 15} 92L${x + 22} 74L${x + 26} 50z`} fill={c} {...ol} />;

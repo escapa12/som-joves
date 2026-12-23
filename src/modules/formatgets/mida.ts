@@ -4,8 +4,8 @@ import { midaScore } from './logic';
 
 export const MIDA_TOL = 0.2; // on |ln(guess / real)|: 10 % off ≈ 88 points, 20 % ≈ 65, half or double ≈ 0
 
-/** Heights in cm. Escarpa, Markina, MonkiBusiness, Pere3, DjNovita and Granate are real; everyone else is 175 until Arnau has them. */
-export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 181, DjNovita: 174, MonkiBusiness: 193, Hanamichi: 175, Roc: 175, Granate: 178, WillyBux: 175 };
+/** Heights in cm. Escarpa, Markina, MonkiBusiness, Pere3, DjNovita, Granate and Hanamichi are real; everyone else is 175 until Arnau has them. */
+export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 181, DjNovita: 174, MonkiBusiness: 193, Hanamichi: 173, Roc: 175, Granate: 178, WillyBux: 175 };
 
 export interface MidaThing { art: string; name: string; /** what is measured */ dim: string; cm: number; who?: string; /** the size is already in the name, on purpose (a joke) */ said?: boolean }
 export interface MidaQ {
@@ -44,8 +44,8 @@ export const MIDA_QS: MidaQ[] = [
     ref: { art: 'wine', name: 'Ampolla de vi', dim: 'alçada', cm: 30 }, target: { art: 'censored', name: 'El penis de l\'Aniol (35 cm)', dim: 'llargada', cm: 35, said: true } },
   { id: 'djnovita', layout: 'side', fact: 'Unes vint-i-sis pilotes apilades.',
     ref: { art: 'padel', name: 'Pilota de pàdel', dim: 'diàmetre', cm: 6.6 }, target: person('DjNovita') },
-  { id: 'monki', layout: 'side', fact: 'Gairebé set cartrons drets, un damunt de l\'altre.',
-    ref: { art: 'carton', name: 'Cartró de tabac LM Light', dim: 'llargada', cm: 28.4 }, target: person('MonkiBusiness') },
+  { id: 'monki', layout: 'side', fact: 'El Monki fa gairebé tres berenars seus d\'alt.',
+    ref: { art: 'snack', name: 'Cartró de LM + Aquarius 0,5 l + palitos', dim: 'alçada de tots tres', cm: 70 }, target: person('MonkiBusiness') },
   { id: 'hanamichi', layout: 'side', fact: 'Del morro a la punta de la cua. Dret, el Martí no li arribaria ni al coll.',
     ref: person('Hanamichi'), target: { art: 'tiger', name: 'Tigre de Bengala', dim: 'llargada amb la cua', cm: 290 } },
   { id: 'escarpa', layout: 'side', fact: 'Més d\'un metre de l\'anella al cap: a saltar.',
