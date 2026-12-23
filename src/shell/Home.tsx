@@ -1,5 +1,5 @@
 import { modules } from '../modules';
-import { me, useStore, memberById } from '../core/store';
+import { api, me, useStore, memberById } from '../core/store';
 import { href } from '../core/router';
 import { Avatar, fmtDate } from '../ui/components';
 import { PushCard } from '../ui/PushCard';
@@ -24,9 +24,15 @@ export function Home() {
         <a href={href('membres/' + m?.id)}><Avatar m={m} size={52} ring /></a>
       </header>
 
-      <PushCard />
+      {!api.demo && <PushCard />}
 
       <div class="modules">
+        {api.demo && (
+          <a class="module-card" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/super')}>
+            <span class="emoji">🌑</span>
+            <div><h2>Superdiumenge</h2><p>Totes les proves, en test i oficial</p></div>
+          </a>
+        )}
         {modules.filter((mod) => !mod.hideOnHome && !mod.legacy).map((mod) => (
           <a class="module-card" href={href(mod.id)}>
             <span class="emoji">{mod.Icon ? <mod.Icon /> : mod.emoji}</span>

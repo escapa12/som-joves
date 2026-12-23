@@ -72,7 +72,7 @@ function LevelCheck({ onExit }: { onExit: () => void }) {
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } };
   return (
     <div class="page">
-      <Header title="🔎 Comprovar el nivell" back="formatgets" />
+      <Header title="🔎 Comprovar el nivell" back="formatgets/super" />
       {cur ? (
         <>
           <div class="row small-gap"><b class="grow">{cur.at}</b><span class="muted small">{i + 1} de {list.length}</span></div>
@@ -315,10 +315,10 @@ export function MilioResults({ plays, qs }: { plays: TvPlay[]; qs: MQ[] | null }
 }
 
 /** Demo page: a game kept on this device, with sample questions, as many times as you want. */
-export function MilioPage() {
+export function MilioPage({ test }: { test: boolean }) {
   const [on, setOn] = useState(() => !!loadMilio());
   const [n, setN] = useState(0);
-  const [check, setCheck] = useState(false);
+  const [check, setCheck] = useState(test);
   const [busy, setBusy] = useState(false);
   const start = async () => {
     setBusy(true);
@@ -326,25 +326,20 @@ export function MilioPage() {
     store(newGame(qs, Date.now(), Math.floor(Math.random() * PUBLIC_JOKES.length)));
     setBusy(false); setN(n + 1); setOn(true); window.scrollTo(0, 0);
   };
-  if (check) return <LevelCheck onExit={() => setCheck(false)} />;
+  if (check) return <LevelCheck onExit={() => { setCheck(false); location.hash = '#/formatgets/super'; }} />;
   return (
     <div class="page">
-      <Header title="Qui vol ser milionari?" back="formatgets" />
+      <Header title="Qui vol ser milionari?" back="formatgets/super" />
       {on ? (
         <MilioGame key={n} act={async (a, arg = null) => { const s = step(loadMilio()!, a, arg, Date.now()); store(s); return view(s, Date.now()); }}
           extra={async (p) => { const r = stepExtra(loadMilio()!, p); store(r.s); return r.x; }}
-          end={<button class="btn primary block" onClick={() => { store(null); setOn(false); }}>Tornar-hi (només demo)</button>} />
+          end={<button class="btn primary block" onClick={() => { store(null); setOn(false); }}>Tornar-hi</button>} />
       ) : (
         <>
           <div class="card stack center-text tv-intro">
             <span class="big">🤑</span><h2>Qui vol ser milionari?</h2>
             <MilioRules />
             <button class="btn primary block" disabled={busy} onClick={start}>{busy ? 'Preparant…' : 'Comença'}</button>
-          </div>
-          <div class="card stack">
-            <b>🔎 Comprovar el nivell</b>
-            <span class="small muted">Totes les preguntes de mostra de cultura general, sense temps i sense eliminar-te.</span>
-            <button class="btn block" onClick={() => setCheck(true)}>Comprovar el nivell</button>
           </div>
           <p class="small muted center-text">Sense spoilers: aquí tot són preguntes de mostra. Les de l'app fan servir dades inventades; el dia de veritat surten de les dades reals.</p>
         </>

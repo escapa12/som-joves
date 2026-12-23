@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { musicPreload, musicPrime } from './paperMusic';
+import { musicPreload, musicPrime, musicStop } from './paperMusic';
 import { SoundTest } from './SoundTest';
 import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './MidaPage';
 import { fmtSize, MIDA_QS } from './mida';
@@ -340,14 +340,7 @@ function DemoTools() {
   };
   return (
     <>
-    <a class="card row small-gap" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/signe')}><span class="emoji">➗</span><div class="grow"><b>Prova: El signe perdut</b><div class="small muted">Prova nova de mates. 20 operacions, dibuixa el signe que falta.</div></div><span>›</span></a>
-    <a class="card row small-gap" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/veu')}><span class="emoji">🎤</span><div class="grow"><b>Prova de veu</b><div class="small muted">Reconeix l'app els noms que cantes? 2 minuts, amb micròfon.</div></div><span>›</span></a>
-    <div class="card stack tight">
-      <b>🎄 Prova el SuperNadal</b>
-      <span class="small muted">El repte del dia de Nadal sencer: milionari, La mida importa i classificació. Preguntes de mostra i rivals inventats.</span>
-      <button class="btn primary block" onClick={async () => { try { localStorage.removeItem(SPIN_KEY); } catch { /* */ } await set('super', false, '2026-12-25'); window.scrollTo(0, 0); }}>Començar el SuperNadal de prova</button>
-      <div class="row small-gap"><a class="btn small grow" href={href('formatgets/milio')}>🤑 Només el milionari</a><a class="btn small grow" href={href('formatgets/mida')}>📏 Només la mida</a></div>
-    </div>
+    <a class="card row small-gap" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/super')}><span class="emoji">🌑</span><div class="grow"><b>Superdiumenge</b><div class="small muted">Totes les proves que tenim, en test i oficial.</div></div><span>›</span></a>
     <details class="card small">
       <summary>🧪 Demo: canviar el repte d'avui</summary>
       <div class="row wrap small-gap" style={{ marginTop: '.6rem' }}>
@@ -358,6 +351,62 @@ function DemoTools() {
       </div>
     </details>
     </>
+  );
+}
+
+// ───────────────────────── Superdiumenge lab (demo / test version only): every special test, on its own or as a whole day ─────────────────────────
+const spinSeen = (seen: boolean) => { try { seen ? localStorage.setItem(SPIN_KEY, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())) : localStorage.removeItem(SPIN_KEY); } catch { /* private mode */ } };
+interface LabTest { e: string; name: string; cat: string; test?: [string, () => void]; official?: [string, () => void]; soon?: string }
+function SuperLab({ flags }: { flags: boolean }) {
+  const [paper, setPaper] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const seed = useMemo(() => (Math.random() * 2 ** 31) | 0, [paper]);
+  useEffect(() => { musicPreload(); return () => musicStop(); }, []);
+  /** Turns today into that Superdiumenge (made-up rivals) and goes there. whole = with the roulette and the main page, else straight to the test. */
+  const day = async (as: string, whole: boolean, skipFlags = false) => {
+    if (busy) return;
+    setBusy(true); spinSeen(!whole);
+    lsSet(POPUP_KEY, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())); lsSet(NEWS_KEY, NEWS_ID); // only the roulette, not yesterday's champion on top
+    try { await (api as any).tvDemoForce('super', skipFlags, as); await loadState(); go(whole ? 'formatgets' : 'formatgets/jugar'); window.scrollTo(0, 0); } catch (e) { toast(humanError(e), 'err'); }
+    setBusy(false);
+  };
+  const to = (p: string) => () => { go('formatgets/' + p); window.scrollTo(0, 0); };
+  const TESTS: LabTest[] = [
+    { e: '🏳️', name: 'Banderes', cat: '🧠 Seny', test: ['2 exemples sense temps', to('super/banderes')], official: ['10 banderes, 8 s cadascuna', () => day('2026-12-20', false)] },
+    { e: '🗑️', name: 'La paperera', cat: '🔥 Rauxa', test: ['Tirs il·limitats', () => { musicPrime(); setPaper(true); }], official: ['10 tirs, 2 intents', () => day('2026-12-20', false, true)] },
+    { e: '🤑', name: 'Qui vol ser milionari?', cat: '🧠 Seny', test: ['Preguntes sense temps', to('milio/test')], official: ['Partida amb rellotge i comodins', to('milio')] },
+    { e: '📏', name: 'La mida importa', cat: '🔥 Rauxa', test: ['5 exemples sense temps', () => { musicPrime(); to('mida/test')(); }], official: ['12 comparacions, 20 s', to('mida')] },
+    { e: '➗', name: 'El signe perdut', cat: '🧠 Seny', test: ['6 operacions, dibuix o botons', to('signe/test')], official: ['20 operacions, dibuixant', to('signe')] },
+    { e: '🎤', name: 'Cantar els noms', cat: '🔥 Rauxa', test: ['Prova de veu, amb micròfon', to('veu')], soon: 'Encara no està fet' },
+  ];
+  if (flags) return <div class="page"><Header title="🏳️ Banderes · test" back="formatgets/super" /><div class="card tv-intro"><FlagsIntro /></div><a class="btn block" href={href('formatgets/super')}>Tornar a les proves</a></div>;
+  return (
+    <div class="page">
+      <Header title="🌑 Superdiumenge" back="formatgets" />
+      <p class="small muted" style={{ margin: 0 }}><b>Test</b>: per provar el joc sense pressió. <b>Oficial</b>: amb les regles del dia de veritat. Aquí no compta res i ho pots repetir tant com vulguis.</p>
+      {TESTS.map((t) => (
+        <div class="card stack tight">
+          <div class="row small-gap"><span class="emoji">{t.e}</span><b class="grow">{t.name}</b><span class="small muted">{t.cat}</span></div>
+          <div class="lab-pair">
+            {t.test && <button class="btn" aria-label={`${t.name}: test`} disabled={busy} onClick={t.test[1]}><b>🧪 Test</b><small>{t.test[0]}</small></button>}
+            {t.official ? <button class="btn primary" aria-label={`${t.name}: oficial`} disabled={busy} onClick={t.official[1]}><b>🏁 Oficial</b><small>{t.official[0]}</small></button> : <button class="btn" disabled><b>🏁 Oficial</b><small>{t.soon}</small></button>}
+          </div>
+        </div>
+      ))}
+      <div class="card stack tight">
+        <b>📅 Dies sencers</b>
+        <span class="small muted">Amb la ruleta, les dues proves i la classificació. Els rivals són inventats.</span>
+        <button class="btn block" disabled={busy} onClick={() => day('2026-12-25', true)}>🎄 SuperNadal: milionari + mida</button>
+        <button class="btn block" disabled={busy} onClick={() => day('2026-12-20', true)}>🌑 Superdiumenge del 20: banderes + paperera</button>
+      </div>
+      <p class="small muted center-text" style={{ margin: 0 }}>Sense spoilers: les preguntes generals del milionari són de mostra, també a l'oficial.</p>
+      {paper && (
+        <FullScreen>
+          <div class="row tv-full-top"><b class="grow">🏋️ La paperera · test</b><button class="btn" onClick={() => { setPaper(false); musicStop(); }}>✕ Tancar</button></div>
+          <Paperera params={{ seed }} train onSubmit={() => {}} result={null} busy={false} resumed={false} />
+        </FullScreen>
+      )}
+    </div>
   );
 }
 
@@ -1051,9 +1100,10 @@ function Page({ path }: { path: string[] }) {
   if (p === 'p' && id) return <Person id={id} key={id} />;
   if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
   if (p === 'stats') return <Stats />;
-  if (p === 'milio' && api.demo) return <MilioPage />; // demo only
-  if (p === 'mida' && api.demo) return <MidaPage />; // demo only
-  if (p === 'signe' && api.demo) return <SignePage />; // prototype, demo only
+  if (p === 'super' && api.demo) return <SuperLab flags={id === 'banderes'} key={id ?? ''} />; // demo only, like the three below
+  if (p === 'milio' && api.demo) return <MilioPage test={id === 'test'} key={id ?? ''} />;
+  if (p === 'mida' && api.demo) return <MidaPage test={id === 'test'} key={id ?? ''} />;
+  if (p === 'signe' && api.demo) return <SignePage test={id === 'test'} key={id ?? ''} />;
   if (p === 'so') return <SoundTest />;
   if (p === 'veu') return <VoicePage />; // hidden page: voice test for a future game
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;

@@ -166,8 +166,8 @@ export function useMidaMusic(on: boolean) {
   useEffect(() => { if (!on) return; musicPlay('banc'); return () => musicStop(); }, [on]);
 }
 
-export function MidaPage() {
-  const [mode, setMode] = useState<'intro' | 'train' | 'play'>('intro');
+export function MidaPage({ test }: { test: boolean }) {
+  const [mode, setMode] = useState<'intro' | 'train' | 'play'>(test ? 'train' : 'intro');
   const [i, setI] = useState(0);
   const [res, setRes] = useState<{ score: number; guess: number }[]>([]);
   const train = mode === 'train', qs = train ? MIDA_TRAIN : MIDA_QS, n = qs.length;
@@ -185,7 +185,7 @@ export function MidaPage() {
   );
   return (
     <div class="page">
-      <Header title={train ? '🏋️ Entrenament' : '📏 La mida importa'} back="formatgets" />
+      <Header title={train ? '🏋️ Entrenament' : '📏 La mida importa'} back="formatgets/super" />
       {playing && (
         <div class="row small-gap">
           <div class="tv-dots grow">{qs.map((_, j) => <span class={j < res.length ? (res[j].score >= 70 ? 'on' : res[j].score >= 40 ? 'meh' : 'ko') : j === i ? 'cur' : ''} />)}</div>

@@ -68,8 +68,8 @@ const Row = ({ s, op, cls }: { s: Sum; op?: Op; cls: string }) => (
 );
 
 interface Result { ms: number; given: Op[]; sums: Sum[] }
-function Game({ tap, onEnd }: { tap: boolean; onEnd: (r: Result) => void }) {
-  const [sums] = useState(() => genSums('signe-' + Date.now() + Math.random()));
+function Game({ tap, n, onEnd }: { tap: boolean; n: number; onEnd: (r: Result) => void }) {
+  const [sums] = useState(() => genSums('signe-' + Date.now() + Math.random(), n));
   const g = useRef({ t0: 0, free: 0, hold: null as number | null, given: [] as Op[], over: false }).current;
   const [count, setCount] = useState(3);
   const [, draw] = useState(0);
@@ -93,7 +93,7 @@ function Game({ tap, onEnd }: { tap: boolean; onEnd: (r: Result) => void }) {
   const last = i ? g.given[i - 1] === sums[i - 1].op : null;
   return (
     <div class="stack sig">
-      <div class="sig-top"><span><b>{Math.min(i + 1, N_SUMS)}</b>/{N_SUMS}</span><b class="sig-time">{secs(time + errs * PENALTY)}</b><span class={errs ? 'bad' : ''}>{errs ? `${errs} ✗ +${errs * (PENALTY / 1000)} s` : 'cap error'}</span></div>
+      <div class="sig-top"><span><b>{Math.min(i + 1, n)}</b>/{n}</span><b class="sig-time">{secs(time + errs * PENALTY)}</b><span class={errs ? 'bad' : ''}>{errs ? `${errs} ✗ +${errs * (PENALTY / 1000)} s` : 'cap error'}</span></div>
       <div class="sig-win">
         {go ? <div class="sig-track" style={{ transform: `translateY(calc(var(--sig-h) * ${1 - i}))` }}>
           {sums.map((s, k) => (Math.abs(k - i) <= 2 ? <div key={k} class="sig-slot" style={{ top: `calc(var(--sig-h) * ${k})` }}><Row s={s} op={g.given[k]} cls={k === i ? 'cur' : k < i ? (g.given[k] === s.op ? 'ok' : 'ko') : 'nxt'} /></div> : null))}
@@ -110,7 +110,9 @@ function Game({ tap, onEnd }: { tap: boolean; onEnd: (r: Result) => void }) {
 const KEY = (tap: boolean) => 'sj.signe.' + (tap ? 'tap' : 'draw');
 const best = (tap: boolean): number | null => { try { return Number(localStorage.getItem(KEY(tap))) || null; } catch { return null; } };
 
-export function SignePage() {
+/** test: 6 operations, drawing or with buttons, no record. Otherwise as on the day: 20, drawing. */
+export function SignePage({ test }: { test: boolean }) {
+  const count = test ? 6 : N_SUMS;
   const [on, setOn] = useState<'intro' | 'play' | 'end'>('intro');
   const [tap, setTap] = useState(false);
   const [n, setN] = useState(0);
@@ -120,36 +122,36 @@ export function SignePage() {
   const play = (t: boolean) => { setTap(t); setN(n + 1); setOn('play'); window.scrollTo(0, 0); };
   const end = (r: Result) => {
     const total = r.ms + r.given.filter((o, i) => o !== r.sums[i].op).length * PENALTY, old = best(tap);
-    if (!old || total < old) { try { localStorage.setItem(KEY(tap), String(total)); } catch { /* private mode */ } }
+    if (!test && (!old || total < old)) { try { localStorage.setItem(KEY(tap), String(total)); } catch { /* private mode */ } }
     setRec({ old, now: !old || total < old }); setRes(r); setOn('end'); window.scrollTo(0, 0);
   };
   const errs = res ? res.given.filter((o, i) => o !== res.sums[i].op).length : 0;
   return (
     <div class="page">
-      <Header title="El signe perdut" back="formatgets" />
+      <Header title={test ? 'El signe perdut · test' : 'El signe perdut'} back="formatgets/super" />
       {on === 'intro' && (
         <div class="card stack center-text tv-intro">
           <span class="big">➗</span><h2>El signe perdut</h2>
           <div class="sig-demo"><Row s={{ a: 7, b: 7, r: 14, op: '+' }} cls="cur" /></div>
-          <p style={{ margin: 0 }}>Falta el signe: <b>dibuixa'l</b> amb el dit. {N_SUMS} operacions, i guanya el temps més ràpid. Cada error suma <b>{PENALTY / 1000} segons</b>.</p>
+          <p style={{ margin: 0 }}>Falta el signe: <b>dibuixa'l</b> amb el dit. {count} operacions, i guanya el temps més ràpid. Cada error suma <b>{PENALTY / 1000} segons</b>.</p>
           <p class="small muted" style={{ margin: 0 }}>Sota de la que resols ja veus la següent. El rellotge s'atura quan aixeques el dit: el que triga l'app a llegir el signe no compta.</p>
           <b class="small">Prova com te'ls llegeix</b>
           <Pad hint="+  −  ×  ÷" onSign={(o) => setSeen(o)} onMiss={() => setSeen('miss')} />
           <span class="small" aria-live="polite">{seen === null ? <span class="muted">Per dividir pots fer ÷, / o dos punts (:).</span> : seen === 'miss' ? 'No l\'he entès. Torna-hi.' : <>He llegit: <b class="sig-read">{seen}</b> ({NAME[seen]})</>}</span>
           <button class="btn primary block" onClick={() => play(false)}>✍️ Jugar dibuixant</button>
-          <button class="btn block" onClick={() => play(true)}>🔘 Jugar amb botons (per comparar)</button>
+          {test && <button class="btn block" onClick={() => play(true)}>🔘 Jugar amb botons (per comparar)</button>}
         </div>
       )}
-      {on === 'play' && <Game key={n} tap={tap} onEnd={end} />}
+      {on === 'play' && <Game key={n} tap={tap} n={count} onEnd={end} />}
       {on === 'end' && res && (
         <>
           <div class="card stack center-text tv-intro">
             <span class="big">{errs === 0 ? '🧠' : errs < 4 ? '😎' : '🫠'}</span>
             <span class="tv-score">{secs(res.ms + errs * PENALTY)}</span>
             <span>{secs(res.ms)} de temps {errs ? <>+ {errs * (PENALTY / 1000)} s per <b>{errs} {errs === 1 ? 'error' : 'errors'}</b></> : 'i cap error'}</span>
-            <span class="small muted">{rec.now ? (rec.old ? `Nou rècord ${tap ? 'amb botons' : 'dibuixant'}! Abans: ${secs(rec.old)}` : `Primera marca ${tap ? 'amb botons' : 'dibuixant'}`) : `El teu rècord ${tap ? 'amb botons' : 'dibuixant'}: ${secs(rec.old!)}`}</span>
+            {!test && <span class="small muted">{rec.now ? (rec.old ? `Nou rècord ${tap ? 'amb botons' : 'dibuixant'}! Abans: ${secs(rec.old)}` : `Primera marca ${tap ? 'amb botons' : 'dibuixant'}`) : `El teu rècord ${tap ? 'amb botons' : 'dibuixant'}: ${secs(rec.old!)}`}</span>}
             <button class="btn primary block" onClick={() => play(tap)}>Tornar-hi</button>
-            <button class="btn block" onClick={() => play(!tap)}>{tap ? '✍️ Provar dibuixant' : '🔘 Provar amb botons'}</button>
+            {test && <button class="btn block" onClick={() => play(!tap)}>{tap ? '✍️ Provar dibuixant' : '🔘 Provar amb botons'}</button>}
           </div>
           <div class="card sig-list">{res.sums.map((s, i) => { const ok = res.given[i] === s.op; return <div class={ok ? '' : 'ko'}>{s.a} <b>{s.op}</b> {s.b} = {s.r}{!ok && <small> · hi has posat {res.given[i]}</small>}</div>; })}</div>
         </>

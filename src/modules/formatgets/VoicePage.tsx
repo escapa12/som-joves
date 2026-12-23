@@ -1,7 +1,7 @@
 // #/formatgets/veu — voice test: can the app tell which name is sung on each beat? Decides if the «sing the names» game can score itself.
 // Nothing is uploaded: the takes live in memory and only the text summary is copied by the player.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { getState } from '../../core/store';
+import { api, getState } from '../../core/store';
 import { Avatar, Header } from '../../ui/components';
 import { isIOS, isStandalone, setPlaybackSession } from './sound';
 import { hear, learn, listen, to16k, verdict, type Heard, type Sample } from './voice';
@@ -203,7 +203,7 @@ export function VoicePage() {
   const recording = step === 'train' || step === 'sing';
   return (
     <div class="page">
-      <Header title="Prova de veu" back="formatgets" />
+      <Header title="Prova de veu" back={api.demo ? 'formatgets/super' : 'formatgets'} />
       {err && <div class="card" style={{ borderColor: 'var(--red)' }} role="alert">{err}</div>}
       {step === 'intro' && (
         <div class="card stack center-text tv-intro">
