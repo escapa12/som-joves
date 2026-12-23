@@ -4,6 +4,7 @@ import { SoundTest } from './SoundTest';
 import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './MidaPage';
 import { fmtSize, MIDA_QS } from './mida';
 import type { MQ } from './milio';
+import { GeoLab } from './GeoLab';
 import { SignePage } from './SignePage';
 import { VoicePage } from './VoicePage';
 import { MilioGame, MilioPage, MilioResults, MilioRules } from './MilioPage';
@@ -399,6 +400,7 @@ function SuperLab({ flags }: { flags: boolean }) {
         <button class="btn block" disabled={busy} onClick={() => day('2026-12-25', true)}>🎄 SuperNadal: milionari + mida</button>
         <button class="btn block" disabled={busy} onClick={() => day('2026-12-20', true)}>🌑 Superdiumenge del 20: banderes + paperera</button>
       </div>
+      <a class="card row small-gap" href={href('formatgets/geo')}><span class="emoji">🌍</span><div class="grow"><b>Geografia: suggeriments</b><div class="small muted">Capitals, països i banderes, tantes com vulguis.</div></div><span>›</span></a>
       <p class="small muted center-text" style={{ margin: 0 }}>Sense spoilers: les preguntes generals del milionari són de mostra, també a l'oficial.</p>
       {paper && (
         <FullScreen>
@@ -1103,6 +1105,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'super' && api.demo) return <SuperLab flags={id === 'banderes'} key={id ?? ''} />; // demo only, like the three below
   if (p === 'milio' && api.demo) return <MilioPage test={id === 'test'} key={id ?? ''} />;
   if (p === 'mida' && api.demo) return <MidaPage test={id === 'test'} key={id ?? ''} />;
+  if (p === 'geo' && api.demo) return <GeoLab />;
   if (p === 'signe' && api.demo) return <SignePage test={id === 'test'} key={id ?? ''} />;
   if (p === 'so') return <SoundTest />;
   if (p === 'veu') return <VoicePage />; // hidden page: voice test for a future game
