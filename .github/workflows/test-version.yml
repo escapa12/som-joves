@@ -1,0 +1,15 @@
+name: Publish test version
+# A push to `test` republishes the site: the official app always comes from `main`, the test version (/test/) from `test`.
+# (GitHub Pages only lets `main` deploy, so this just starts that workflow.)
+on:
+  push:
+    branches: [test]
+permissions:
+  actions: write
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main -R ${{ github.repository }}

@@ -607,3 +607,6 @@ body.tv-noscroll { overflow: hidden; }
 .voc-level { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; } .voc-level i { display: block; height: 100%; background: var(--green); }
 .voc-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; } .voc-pick .btn { padding-inline: .1rem; min-width: 0; }
 .voc-out { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; } .voc-out button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; font-size: .62rem; font-weight: 700; padding: .5rem 0; border-radius: 6px; background: #5be3a833; min-width: 0; overflow: hidden; } .voc-out .ko { background: var(--red); color: #2a0808; } .voc-out button:focus-visible { outline: 2px solid var(--accent); }
+
+/* versió de proves (/test/) */
+.proves-tag { position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; pointer-events: none; padding: .15rem .7rem; border-radius: 99px; background: var(--pink); color: #2a0010; font-size: .72rem; font-weight: 800; letter-spacing: .06em; }
