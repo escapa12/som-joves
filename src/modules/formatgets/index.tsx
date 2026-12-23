@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { musicPreload, musicPrime } from './paperMusic';
 import { SoundTest } from './SoundTest';
-import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './Mida';
+import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './MidaPage';
 import { fmtSize, MIDA_QS } from './mida';
 import type { MQ } from './milio';
-import { MilioGame, MilioPage, MilioResults, MilioRules } from './Milio';
+import { MilioGame, MilioPage, MilioResults, MilioRules } from './MilioPage';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
