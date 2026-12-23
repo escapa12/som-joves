@@ -34,14 +34,14 @@ export const MIDA_TRAIN: MidaQ[] = [
 
 /** One per member, each with something of theirs. From a finger to a mountain needle. */
 export const MIDA_QS: MidaQ[] = [
+  { id: 'pere3', layout: 'side', fact: 'Nou bròquils, un damunt de l\'altre.',
+    ref: { art: 'broccoli', name: 'Bròquil', dim: 'alçada', cm: 20 }, target: person('Pere3') },
   { id: 'karbon', layout: 'side', fact: 'Amb aquests dits, el matràs l\'agafa amb pinces.',
     ref: { art: 'flask', name: 'Matràs Erlenmeyer de 250 ml', dim: 'alçada', cm: 14.5 }, target: { art: 'hand', who: 'KarbonEnergy', name: 'El dit del Karbon (2 cm de gruix)', dim: 'gruix', cm: 2, said: true } },
   { id: 'fletxa', layout: 'side', fact: 'Amb la punxa pot tocar la guitarra sense pua.',
     ref: { art: 'guitar', name: 'Guitarra acústica', dim: 'llargada', cm: 103 }, target: { art: 'beard', who: 'Fletxa Bava', name: 'La barbeta de Fletxa Bava (5 cm)', dim: 'llargada', cm: 5, said: true } },
   { id: 'aniol', layout: 'side', fact: 'No cal que ho comproveu.',
     ref: { art: 'wine', name: 'Ampolla de vi', dim: 'alçada', cm: 30 }, target: { art: 'censored', name: 'El penis de l\'Aniol (35 cm)', dim: 'llargada', cm: 35, said: true } },
-  { id: 'pere3', layout: 'side', fact: 'Nou bròquils, un damunt de l\'altre.',
-    ref: { art: 'broccoli', name: 'Bròquil', dim: 'alçada', cm: 20 }, target: person('Pere3') },
   { id: 'djnovita', layout: 'side', fact: 'Unes vint-i-sis pilotes apilades.',
     ref: { art: 'padel', name: 'Pilota de pàdel', dim: 'diàmetre', cm: 6.6 }, target: person('DjNovita') },
   { id: 'monki', layout: 'side', fact: 'Gairebé set cartrons drets, un damunt de l\'altre.',
