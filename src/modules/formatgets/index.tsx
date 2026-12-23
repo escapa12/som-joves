@@ -4,6 +4,7 @@ import { SoundTest } from './SoundTest';
 import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './MidaPage';
 import { fmtSize, MIDA_QS } from './mida';
 import type { MQ } from './milio';
+import { SignePage } from './SignePage';
 import { MilioGame, MilioPage, MilioResults, MilioRules } from './MilioPage';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
@@ -338,7 +339,8 @@ function DemoTools() {
   };
   return (
     <>
-    <div class="card stack tight" style={{ borderColor: 'var(--accent)' }}>
+    <a class="card row small-gap" style={{ borderColor: 'var(--accent)' }} href={href('formatgets/signe')}><span class="emoji">➗</span><div class="grow"><b>Prova: El signe perdut</b><div class="small muted">Prova nova de mates. 20 operacions, dibuixa el signe que falta.</div></div><span>›</span></a>
+    <div class="card stack tight">
       <b>🎄 Prova el SuperNadal</b>
       <span class="small muted">El repte del dia de Nadal sencer: milionari, La mida importa i classificació. Preguntes de mostra i rivals inventats.</span>
       <button class="btn primary block" onClick={async () => { try { localStorage.removeItem(SPIN_KEY); } catch { /* */ } await set('super', false, '2026-12-25'); window.scrollTo(0, 0); }}>Començar el SuperNadal de prova</button>
@@ -1049,6 +1051,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'stats') return <Stats />;
   if (p === 'milio' && api.demo) return <MilioPage />; // demo only
   if (p === 'mida' && api.demo) return <MidaPage />; // demo only
+  if (p === 'signe' && api.demo) return <SignePage />; // prototype, demo only
   if (p === 'so') return <SoundTest />;
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;
   return <Main />;
