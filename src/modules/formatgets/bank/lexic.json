@@ -196,15 +196,15 @@
 "w": [
 "té (del verb tenir)",
 "més (quantitat)",
-"sóc (del verb ser)"
+"és (del verb ser)"
 ]
 },
 {
 "id": 21,
 "q": "Completa: «Ells ___ demà a sopar» (verb venir)",
-"a": "vénen",
+"a": "venen",
 "w": [
-"venen",
+"vénen",
 "vènen",
 "vinen"
 ]
@@ -384,7 +384,7 @@
 "q": "Com es diu en català «lentejas»?",
 "a": "llenties",
 "w": [
-"llentilles",
+"llantilles",
 "llentes",
 "lentejes"
 ]
@@ -464,7 +464,7 @@
 "q": "Pronominalitza: «He donat el llibre a la Maria»",
 "a": "L'hi he donat",
 "w": [
-"Li l'he donat",
+"N'hi he donat",
 "Se l'he donat",
 "La hi he donat"
 ]
@@ -474,7 +474,7 @@
 "q": "Pronominalitza: «Porta les claus al teu germà»",
 "a": "Porta-les-hi",
 "w": [
-"Porta-li-les",
+"Porta-n'hi",
 "Porta-se-les",
 "Porta'ls-hi"
 ]
@@ -502,9 +502,9 @@
 {
 "id": 51,
 "q": "Pronominalitza: «Dona tres pomes al nen»",
-"a": "Dona-n'hi tres",
+"a": "Dona-li'n tres",
 "w": [
-"Dona-li'n tres",
+"Dona-li tres",
 "Dona-les-hi tres",
 "Dona'n-li tres"
 ]

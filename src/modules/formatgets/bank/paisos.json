@@ -121,7 +121,9 @@
 "iso": "MC",
 "country": "Mònaco",
 "capital": "Mònaco",
-"country_alts": [],
+"country_alts": [
+"Indonèsia"
+],
 "capital_alts": [
 "Monaco"
 ],
@@ -681,7 +683,9 @@
 "iso": "ID",
 "country": "Indonèsia",
 "capital": "Jakarta",
-"country_alts": [],
+"country_alts": [
+"Mònaco"
+],
 "capital_alts": [],
 "de": "d'Indonèsia"
 },

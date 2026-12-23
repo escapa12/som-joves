@@ -21,6 +21,19 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      # Test version (…/som-joves/test/) from branch `test`. Whatever fails here, the official app above still goes out.
+      - uses: actions/checkout@v4
+        id: test
+        continue-on-error: true
+        with: { ref: test, path: _test }
+      - name: Test version
+        if: steps.test.outcome == 'success'
+        continue-on-error: true
+        working-directory: _test
+        run: npm ci && npx vite build --mode test --outDir ../dist-test && mv ../dist-test ../dist/test
+        env:
+          VITE_TEST_SB_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_TEST_SB_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:
