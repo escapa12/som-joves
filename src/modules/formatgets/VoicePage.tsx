@@ -4,22 +4,22 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, getState } from '../../core/store';
 import { Avatar, Header } from '../../ui/components';
 import { isIOS, isStandalone, setPlaybackSession } from './sound';
-import { hear, learn, listen, to16k, verdict, type Heard, type Sample } from './voice';
+import { crossed, judge, learn, listen, to16k, type Heard, type Sample } from './voice';
 
 declare const __BUILD__: string;
 const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }, { say: 'Pol', nick: 'DjNovita' }, { say: 'Pau', nick: 'Fletxa Bava' }];
-const BPM = 95, B = 60 / BPM, BAR = 4;
+const BPM = 103, B = 60 / BPM, BAR = 4;
 const face = (w: number) => getState().data.members.find((m) => m.nickname === WORDS[w].nick);
 
-/** One beat to sing. show = the face, and always the name to sing. */
-interface Cell { beat: number; show: number }
+/** One beat to sing. show = the face, and always the name to sing; text = the name written under it (a false friend if it's another one); red = the lie is marked. */
+interface Cell { beat: number; show: number; text: number; red?: boolean }
 interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number }
 /** Rows of n beats with a 4-beat break before each one (the new row is already on screen: time to read it). */
-function layout(rows: number[][]): Plan {
+function layout(rows: Omit<Cell, 'beat'>[][]): Plan {
   const out: Plan = { cells: [], rows: [], rests: [], beats: 0 };
   let b = BAR;
   for (const r of rows) {
-    const l = r.map((show, k) => ({ show, beat: b + k }));
+    const l = r.map((c, k) => ({ ...c, beat: b + k }));
     out.rows.push(l); out.cells.push(...l); b += r.length;
     for (let k = 1; k < BAR; k++) out.rests.push(b + k);
     b += BAR;
@@ -27,11 +27,18 @@ function layout(rows: number[][]): Plan {
   out.beats = b;
   return out;
 }
-const TRAIN = () => layout(WORDS.map((_, w) => [w, w, w, w]));
-/** Six rows of 8, from easy to random (never the same face twice in a row there). */
+const plain = (l: number[]) => l.map((w) => ({ show: w, text: w }));
+const TRAIN = () => layout(WORDS.map((_, w) => plain([w, w, w, w])));
+const mix = <T,>(l: T[]): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Six levels (Arnau, 2026-12-23): 4 + 4 · 2 + 2 + 2 + 2 · one by one · 3 wrong names in red · 4 and 5 wrong names, not marked. The face always rules. */
 function round(): Plan {
-  const any = () => { const r: number[] = []; while (r.length < 8) { const w = Math.floor(Math.random() * WORDS.length); if (w !== r[r.length - 1]) r.push(w); } return r; };
-  return layout([[0, 0, 1, 1, 2, 2, 3, 3], [4, 4, 5, 5, 4, 5, 4, 5], [0, 1, 2, 3, 4, 5, 2, 3], [5, 4, 3, 2, 1, 0, 4, 2], any(), any()]);
+  const n = WORDS.length, a = mix(WORDS.map((_, w) => w)), b = [...a.slice(2), ...a.slice(0, 2)];
+  const any = () => { const r: number[] = []; while (r.length < 8) { const w = Math.floor(Math.random() * n); if (w !== r[r.length - 1]) r.push(w); } return r; };
+  const lies = (many: number, red: boolean) => {
+    const bad = mix([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, many);
+    return any().map((show, k) => (bad.includes(k) ? { show, text: (show + 1 + Math.floor(Math.random() * (n - 1))) % n, red } : { show, text: show }));
+  };
+  return layout([plain([a[0], a[0], a[0], a[0], a[1], a[1], a[1], a[1]]), plain([b[0], b[0], b[1], b[1], b[2], b[2], b[3], b[3]]), plain(any()), lies(3, true), lies(4, false), lies(5, false)]);
 }
 
 // ── sound: a small drum loop (kick, clap and hi-hat: it stays out of the voice's frequencies) and raw recording ──
@@ -72,7 +79,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 interface Take { x: Float32Array; lag: number }
 interface Row { c: Cell; h: Heard; /** what was really sung, once checked */ real: number | null }
 
-interface Score { phones: boolean; right: number; of: number; unfair: number; good: number; /** wrong names the app would have caught, had the face been another one */ caught: number; other: number; /** silent beats where it heard somebody */ ghosts: number; rests: number; doubt: number; lag: number; snr: number; retry: number; conf: string }
+interface Score { phones: boolean; right: number; of: number; unfair: number; good: number; /** wrong names the app would have caught, had the face been another one */ caught: number; other: number; /** silent beats where it heard somebody */ ghosts: number; rests: number; /** real mistakes, and how many said the wrong name written there */ slips: number; fooled: number; lag: number; snr: number; retry: number; conf: string }
 const name = (w: number) => (w < 0 ? 'res' : WORDS[w].say);
 /** Both takes in one WAV (training, then round); what had to be sung travels in an extra chunk that players ignore. */
 function wav(parts: Float32Array[], plan: unknown): Blob {
@@ -173,9 +180,10 @@ export function VoicePage() {
     const p = round(), x = await record(p, 'sing');
     if (!x) return;
     const r = listen(x, p.cells.map((c) => c.beat * B), p.rests.map((b) => b * B), B);
-    g.ghosts = p.rests.filter((b) => hear(r.f, b * B + r.lag, B, r.lv, g.samples, WORDS.length).heard >= 0).length; g.rests = p.rests.length;
+    g.ghosts = r.ghosts; g.rests = p.rests.length;
     g.done = false; g.take = { x, lag: r.lag }; g.snr = r.lv.voice - r.lv.bg;
-    const l = p.cells.map((c) => { const h = hear(r.f, c.beat * B + r.lag, B, r.lv, g.samples, WORDS.length); return { c, h, real: h.heard === c.show ? c.show : null }; });
+    const h = judge(r.words, g.samples, WORDS.length, p.cells.map((c) => c.show), p.cells.map((c) => c.text));
+    const l = p.cells.map((c, i) => ({ c, h: h[i], real: h[i].heard === c.show ? c.show : null }));
     setRows(l); setSel(-1); setStep('check'); window.scrollTo(0, 0);
   };
   /** Listen to the faces a…b of the take, lighting up each one as it sounds. */
@@ -203,19 +211,17 @@ export function VoicePage() {
   };
   const save = () => {
     if (!g.train || !g.take) return;
-    const plan = { phones, bpm: BPM, words: WORDS.map((w) => w.say), train: g.train.length, ua: navigator.userAgent, round: rows.map((q) => [q.c.beat, q.c.show, q.h.heard, q.real]) };
+    const plan = { phones, bpm: BPM, words: WORDS.map((w) => w.say), train: g.train.length, ua: navigator.userAgent, round: rows.map((q) => [q.c.beat, q.c.show, q.h.heard, q.real, q.c.text]) };
     const a = document.createElement('a'); a.href = URL.createObjectURL(wav([g.train, g.take.x], plan)); a.download = `prova-de-veu-${phones ? 'auriculars' : 'altaveu'}.wav`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
   const finish = (l: Row[]) => {
-    const s: Score = { phones, right: 0, of: l.length, unfair: 0, good: 0, caught: 0, other: 0, ghosts: g.ghosts, rests: g.rests, doubt: 0, lag: Math.round((g.take?.lag ?? 0) * 1000), snr: Math.round(g.snr), retry: g.retry, conf: '' };
+    const s: Score = { phones, right: 0, of: l.length, unfair: 0, good: 0, caught: 0, other: 0, ghosts: g.ghosts, rests: g.rests, slips: 0, fooled: 0, lag: Math.round((g.take?.lag ?? 0) * 1000), snr: Math.round(g.snr), retry: g.retry, conf: '' };
     const conf: string[] = [];
     for (const { c, h, real } of l) {
-      const v = verdict(h, c.show); // in the game the right answer is always the face
       if (h.heard === real) s.right++; else conf.push(`${name(real!)}→${name(h.heard)}`);
-      if (v === 'doubt') s.doubt++;
-      if (real === c.show) { s.good++; if (v === 'ko') s.unfair++; }
-      WORDS.forEach((_, w) => { if (real! >= 0 && w !== real) { s.other++; if (verdict(h, w) === 'ko') s.caught++; } });
+      if (real === c.show) { s.good++; if (!h.ok) s.unfair++; } else { s.slips++; if (real === c.text) s.fooled++; }
+      WORDS.forEach((_, w) => { if (real! >= 0 && w !== real) { s.other++; if (crossed(h.score, w)) s.caught++; } });
     }
     s.conf = conf.join(', ');
     setScores((q) => [...(g.done ? q.slice(0, -1) : q), s]); g.done = true; setCopied(''); setStep('end'); window.scrollTo(0, 0);
@@ -223,7 +229,7 @@ export function VoicePage() {
   const ua = navigator.userAgent, phone = /iPhone OS ([\d_]+)/.exec(ua)?.[1].replace(/_/g, '.') ?? /Android ([\d.]+)/.exec(ua)?.[1] ?? '';
   const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   const report = () => [`Prova de veu · ${getState().data.members.find((m) => m.id === getState().meId)?.nickname ?? '?'} · ${isIOS() ? 'iPhone' : /Android/.test(ua) ? 'Android' : 'ordinador'} ${phone}${isStandalone() ? ' (app)' : ''} · ${typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}`,
-    ...scores.map((s) => `${s.phones ? '🎧 amb auriculars' : '🔊 sense auriculars'}: ${s.right}/${s.of} noms (${Math.round((s.right / s.of) * 100)} %) · creus injustes ${s.unfair}/${s.good} · errors caçats ${pc(s.caught, s.other)} % · silencis amb veu ${s.ghosts}/${s.rests} · dubtes ${s.doubt} · retard ${s.lag} ms · veu +${s.snr} dB${s.retry ? ` · repeticions ${s.retry}` : ''}${s.conf ? ` · confon: ${s.conf}` : ''}`)].join('\n');
+    ...scores.map((s) => `${s.phones ? '🎧 amb auriculars' : '🔊 sense auriculars'}: ${s.right}/${s.of} noms (${Math.round((s.right / s.of) * 100)} %) · creus injustes ${s.unfair}/${s.good} · errors caçats ${pc(s.caught, s.other)} % · silencis amb veu ${s.ghosts}/${s.rests} · errors teus ${s.slips} (${s.fooled} pel nom escrit) · retard ${s.lag} ms · veu +${s.snr} dB${s.retry ? ` · repeticions ${s.retry}` : ''}${s.conf ? ` · confon: ${s.conf}` : ''}`)].join('\n');
   const copy = async () => { try { await navigator.clipboard.writeText(report()); setCopied('Copiat! Enganxa-ho a l\'Arnau ✅'); } catch { setCopied('No s\'ha pogut copiar: fes-ne una captura.'); } };
 
   const switchTo = (p: boolean) => { release(); g.samples = []; g.train = null; g.take = null; g.retry = 0; setPhones(p); setBad([]); setStep('intro'); window.scrollTo(0, 0); };
@@ -241,6 +247,7 @@ export function VoicePage() {
             <i>{st === 'open' ? '?' : st === 'ok' ? '✓' : '✗'}</i>
             <Avatar m={face(q.c.show)} size={40} />
             <small>Tocava</small><b>{name(q.c.show)}</b>
+            {q.c.text !== q.c.show && <><small>Hi posava</small><b class="voc-red">{WORDS[q.c.text].say}</b></>}
             <small>App</small><b>{name(q.h.heard)}</b>
             {q.real !== null && q.real !== q.c.show && <><small>Vas dir</small><b>{name(q.real)}</b></>}
           </button>);
@@ -275,7 +282,7 @@ export function VoicePage() {
           <div class="voc-grid">{plan.rows[now].map((c) => (
             <div class={'voc-cell' + (c.beat === beat ? ' on' : c.beat < beat ? ' past' : '')}>
               <Avatar m={face(c.show)} size={62} />
-              <b>{WORDS[c.show].say}</b>
+              <b class={c.red ? 'voc-red' : ''}>{WORDS[c.text].say}</b>
             </div>
           ))}</div>
           <div class="voc-level"><i style={{ width: Math.min(100, Math.sqrt(level) * 220) + '%' }} /></div>
@@ -286,8 +293,8 @@ export function VoicePage() {
         <div class="card stack center-text tv-intro">
           <span class="big">{bad.length ? '🤔' : '👂'}</span>
           <h2>{bad.length ? 'No ho tinc del tot clar' : 'Ja conec la teva veu'}</h2>
-          <p style={{ margin: 0 }}>{bad.length ? <>Em costa distingir <b>{bad.map((w) => WORDS[w].say).join(', ')}</b>. Repeteix-ho més clar i a sobre del cop.</> : 'Ara 6 files de 8 cares. Entre fila i fila tens 4 temps per mirar la següent.'}</p>
-          <p class="small muted" style={{ margin: 0 }}>Digues sempre el nom de la <b>cara il·luminada</b>. Entre files, calla.</p>
+          <p style={{ margin: 0 }}>{bad.length ? <>Em costa distingir <b>{bad.map((w) => WORDS[w].say).join(', ')}</b>. Repeteix-ho més clar i a sobre del cop.</> : 'Ara 6 files de 8 cares, cada cop més difícils. Entre fila i fila tens 4 temps per mirar la següent.'}</p>
+          <p class="small muted" style={{ margin: 0 }}>Digues sempre el nom de la <b>cara</b>. A partir de la fila 4, a sota hi pot haver un nom que no és el seu: primer en <b class="voc-red">vermell</b>, després sense avisar.</p>
           {bad.length > 0 && <button class="btn primary block" disabled={busy} onClick={train}>🎙️ Repetir els noms</button>}
           <button class={'btn block' + (bad.length ? '' : ' primary')} disabled={busy || !g.samples.length} onClick={sing}>{busy ? '…' : bad.length ? 'Cantar igualment' : '🎤 Cantar la ronda'}</button>
           {!bad.length && <button class="btn ghost block" disabled={busy} onClick={train}>Tornar a gravar els noms</button>}

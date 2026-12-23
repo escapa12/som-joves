@@ -4,8 +4,8 @@ import { midaScore } from './logic';
 
 export const MIDA_TOL = 0.2; // on |ln(guess / real)|: 10 % off ≈ 88 points, 20 % ≈ 65, half or double ≈ 0
 
-/** Heights in cm. Escarpa, Markina, MonkiBusiness, Pere3, DjNovita, Granate and Hanamichi are real; everyone else is 175 until Arnau has them. */
-export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 181, DjNovita: 174, MonkiBusiness: 193, Hanamichi: 173, Roc: 175, Granate: 178, WillyBux: 175 };
+/** Heights in cm. Escarpa, Markina, MonkiBusiness, Pere3, DjNovita, Granate, Hanamichi, WillyBux and Aniol are real; Roc is 175 until Arnau has his. */
+export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 181, DjNovita: 174, MonkiBusiness: 193, Hanamichi: 173, Roc: 175, Granate: 178, WillyBux: 175.5 };
 
 export interface MidaThing { art: string; name: string; /** what is measured */ dim: string; cm: number; who?: string; /** the size is already in the name, on purpose (a joke) */ said?: boolean }
 export interface MidaQ {
@@ -21,7 +21,7 @@ const person = (n: string): MidaThing => ({ art: 'person', who: n, name: n, dim:
 /** Training: 5 examples, not scored, no time limit, never asked for real. */
 export const MIDA_TRAIN: MidaQ[] = [
   { id: 'e-aniol', layout: 'side', fact: 'Això només és l\'exemple. A la partida la cosa es posa seriosa.',
-    ref: { art: 'aniol', name: 'L\'Aniol (1,72 m)', dim: 'alçada', cm: 172, said: true }, target: { art: 'censored', name: 'La seva polla (0,35 m)', dim: 'llargada', cm: 35, said: true } },
+    ref: { art: 'aniol', name: 'L\'Aniol (1,74 m)', dim: 'alçada', cm: 174, said: true }, target: { art: 'censored', name: 'La seva polla (0,35 m)', dim: 'llargada', cm: 35, said: true } },
   { id: 'e-duel', layout: 'side', fact: 'Quinze centímetres de diferència.',
     ref: person('Escarpa'), target: person('Markina') },
   { id: 'e-trex', layout: 'stack', fact: 'Un T. rex és com un bus urbà: igual de llarg i tampoc no t\'espera.',
@@ -56,7 +56,7 @@ export const MIDA_QS: MidaQ[] = [
     ref: person('Granate'), target: { art: 'cups', name: '15 Champions, una sobre l\'altra', dim: 'alçada', cm: 1102.5 } },
   { id: 'roc', layout: 'side', fact: 'És la Sophie, del museu de Londres: fins a la punta de les plaques. El Roc li arriba al llom.',
     ref: person('Roc'), target: { art: 'stego', name: 'Estegosaure', dim: 'alçada', cm: 290 } },
-  { id: 'willy', layout: 'side', tol: 0.35, fact: 'L\'agulla, des del peu. Uns vuitanta-sis Willys.',
+  { id: 'willy', layout: 'side', tol: 0.35, fact: 'L\'agulla, des del peu. Uns vuitanta-cinc Willys.',
     ref: person('WillyBux'), target: { art: 'needle', name: 'El Cavall Bernat de Montserrat', dim: 'alçada de l\'agulla', cm: 15000 } },
 ];
 export const MIDA_MAX = MIDA_QS.length * 100;
@@ -69,7 +69,7 @@ export function scoreMida(q: MidaQ, guess: number | null): MidaScore {
 const nf = (v: number, d: number) => v.toLocaleString('ca-ES', { maximumFractionDigits: d, useGrouping: 'always' as any });
 export function fmtSize(cm: number): string {
   if (cm < 100) return `${nf(cm, 1)} cm`;
-  if (cm < 1e5) return `${nf(cm / 100, cm < 1e4 ? 2 : 1)} m`;
+  if (cm < 1e5) return `${nf(cm / 100, cm === 175.5 ? 3 : cm < 1e4 ? 2 : 1)} m`;
   return `${nf(Math.round(cm / 1e5), 0)} km`;
 }
 /** Round data of the real day (same rows as tv_ensure_day; regenerate them with scripts/gen-mida-sql.ts). */
