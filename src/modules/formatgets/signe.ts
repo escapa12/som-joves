@@ -111,5 +111,7 @@ export function readSign(strokes: Stroke[], unit = 240): Read {
   if (one) return { op: one, wait: 0 };
   const straight = dist(l[0], l[l.length - 1]) / Math.max(1, size(l));
   if (straight > 0.75 && offH(dir(l)) < 30) return { op: '−', wait: 450 };
+  // «/» is also a division, unless the other half of a × comes (y grows downwards: 90–180° leans like a slash)
+  if (straight > 0.75 && dir(l) > 104 && dir(l) < 150) return { op: '÷', wait: 600 };
   return { op: null, wait: 1200 }; // half a + or half a ×
 }

@@ -135,7 +135,7 @@ export function SignePage() {
           <p class="small muted" style={{ margin: 0 }}>Sota de la que resols ja veus la següent. El rellotge s'atura quan aixeques el dit: el que triga l'app a llegir el signe no compta.</p>
           <b class="small">Prova com te'ls llegeix</b>
           <Pad hint="+  −  ×  ÷" onSign={(o) => setSeen(o)} onMiss={() => setSeen('miss')} />
-          <span class="small" aria-live="polite">{seen === null ? <span class="muted">Per dividir, val ÷ o dos punts.</span> : seen === 'miss' ? 'No l\'he entès. Torna-hi.' : <>He llegit: <b class="sig-read">{seen}</b> ({NAME[seen]})</>}</span>
+          <span class="small" aria-live="polite">{seen === null ? <span class="muted">Per dividir pots fer ÷, / o dos punts (:).</span> : seen === 'miss' ? 'No l\'he entès. Torna-hi.' : <>He llegit: <b class="sig-read">{seen}</b> ({NAME[seen]})</>}</span>
           <button class="btn primary block" onClick={() => play(false)}>✍️ Jugar dibuixant</button>
           <button class="btn block" onClick={() => play(true)}>🔘 Jugar amb botons (per comparar)</button>
         </div>

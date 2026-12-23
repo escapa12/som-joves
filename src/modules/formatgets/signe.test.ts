@@ -33,6 +33,13 @@ describe('El signe perdut', () => {
     expect(readSign([dot(150, 90), dot(150, 150)]).op).toBe('÷'); // «:»
     expect(readSign([line(110, 95, 190, 145), line(190, 95, 110, 145)]).op).toBe('×'); // aixafada
   });
+  it('la divisió també val amb «/» i amb «:»', () => {
+    for (const s of [D2, [...D2].reverse(), line(175, 60, 125, 180), line(170, 100, 130, 140)]) { const r = readSign([s]); expect(r.op).toBe('÷'); expect(r.wait).toBeGreaterThan(300); }
+    expect(readSign([D2, D1])).toMatchObject({ op: '×', wait: 0 }); // començant per la barra segueix sent ×
+    expect(readSign([D1]).op).toBeNull(); // «\\» no és res
+    expect(readSign([[{ x: 150, y: 90 }], [{ x: 150, y: 150 }]]).op).toBe('÷');
+    expect(readSign([path([145, 88], [152, 86], [154, 93], [147, 95], [145, 89]), path([146, 148], [152, 147], [153, 154], [146, 154], [146, 149])]).op).toBe('÷'); // rodonetes
+  });
   it('sense aixecar el dit', () => {
     expect(readSign([path([150, 60], [150, 180], [90, 120], [210, 120])]).op).toBe('+');
     expect(readSign([path([90, 120], [210, 120], [150, 60], [150, 180])]).op).toBe('+');
