@@ -1,0 +1,282 @@
+// #/formatgets/veu — voice test: can the app tell which name is sung on each beat? Decides if the «sing the names» game can score itself.
+// Nothing is uploaded: the takes live in memory and only the text summary is copied by the player.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { getState } from '../../core/store';
+import { Avatar, Header } from '../../ui/components';
+import { isIOS, isStandalone, setPlaybackSession } from './sound';
+import { hear, learn, listen, to16k, verdict, type Heard, type Sample } from './voice';
+
+declare const __BUILD__: string;
+const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }];
+const BPM = 110, B = 60 / BPM, BAR = 4;
+const face = (w: number) => getState().data.members.find((m) => m.nickname === WORDS[w].nick);
+
+/** One beat to sing. show = the face, say = the name to sing (−1 = keep quiet). */
+interface Cell { beat: number; show: number; say: number }
+interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number }
+/** Rows of n beats with a 4-beat break before each one (the new row is already on screen: time to read it). */
+function layout(rows: { show: number; say: number }[][]): Plan {
+  const out: Plan = { cells: [], rows: [], rests: [], beats: 0 };
+  let b = BAR;
+  for (const r of rows) {
+    const l = r.map((c, k) => ({ ...c, beat: b + k }));
+    out.rows.push(l); out.cells.push(...l); b += r.length;
+    for (let k = 1; k < BAR; k++) out.rests.push(b + k);
+    b += BAR;
+  }
+  out.beats = b;
+  return out;
+}
+const same = (w: number) => ({ show: w, say: w });
+const TRAIN = () => layout(WORDS.map((_, w) => [w, w, w, w].map(same)));
+function round(): Plan {
+  const R = () => Math.floor(Math.random() * 4);
+  const seq = [[0, 0, 0, 0, 1, 1, 1, 1], [2, 2, 2, 2, 3, 3, 3, 3], [0, 1, 0, 1, 2, 3, 2, 3], [0, 1, 2, 3, 3, 2, 1, 0], Array.from({ length: 8 }, R)];
+  const rows = seq.map((s) => s.map(same));
+  // 6 planned mistakes + 2 silences in the last three rows, never two in a row
+  const spots: number[] = [];
+  for (let t = 0; t < 999 && spots.length < 8; t++) { const k = 16 + Math.floor(Math.random() * 24); if (!spots.some((x) => Math.abs(x - k) < 2)) spots.push(k); }
+  spots.forEach((k, i) => { const c = rows[Math.floor(k / 8)][k % 8]; c.say = i < 2 ? -1 : (c.show + 1 + Math.floor(Math.random() * 3)) % 4; });
+  return layout(rows);
+}
+
+// ── sound: a small drum loop (kick, clap and hi-hat: it stays out of the voice's frequencies) and raw recording ──
+function groove(c: AudioContext, t0: number, beats: number, loud: number): () => void {
+  const out = c.createGain(); out.gain.value = loud; out.connect(c.destination);
+  const nb = c.createBuffer(1, c.sampleRate * 0.2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const env = (at: number, v: number, len: number) => { const g = c.createGain(); g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); g.connect(out); return g; };
+  const tone = (at: number, f0: number, f1: number, v: number, len: number, type: OscillatorType = 'sine') => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len * 0.6); o.connect(env(at, v, len)); o.start(at); o.stop(at + len); };
+  const hiss = (at: number, freq: number, v: number, len: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = nb; f.type = 'highpass'; f.frequency.value = freq; s.connect(f).connect(env(at, v, len)); s.start(at); s.stop(at + len); };
+  const bass = [55, 55, 65.4, 49];
+  for (let b = 0; b < beats; b++) {
+    const at = t0 + b * B;
+    if (b < BAR) { tone(at, b ? 1000 : 1500, b ? 1000 : 1500, 0.3, 0.07, 'square'); continue; } // count-in
+    tone(at, 150, 48, 0.9, 0.2);
+    tone(at + B / 2, bass[Math.floor(b / 4) % 4] * 2, bass[Math.floor(b / 4) % 4] * 2, 0.35, B * 0.4, 'triangle');
+    if (b % 2) hiss(at, 5000, 0.3, 0.1);
+    hiss(at + B / 2, 8000, 0.18, 0.05);
+  }
+  return () => { try { out.disconnect(); } catch { /* ignore */ } };
+}
+const WORKLET = `registerProcessor('tap',class extends AudioWorkletProcessor{process(i){const x=i[0]&&i[0][0];if(x)this.port.postMessage([currentFrame,x.slice(0)]);return true}})`;
+/** Records the microphone sample by sample on the context's own clock, so every beat can be found in it. */
+async function tap(c: AudioContext, stream: MediaStream, sink: (frame: number, x: Float32Array) => void): Promise<() => void> {
+  const src = c.createMediaStreamSource(stream), mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
+  let node: AudioNode;
+  try {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+    await c.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const w = new AudioWorkletNode(c, 'tap'); w.port.onmessage = (e) => sink(e.data[0], e.data[1]); node = w;
+  } catch { // old phones, or pages that can't load worklets
+    const p = c.createScriptProcessor(2048, 1, 1); p.onaudioprocess = (e) => sink(Math.round(e.playbackTime * c.sampleRate) - 2048, e.inputBuffer.getChannelData(0).slice(0)); node = p;
+  }
+  src.connect(node).connect(mute);
+  return () => { try { src.disconnect(); node.disconnect(); mute.disconnect(); } catch { /* ignore */ } };
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface Take { x: Float32Array; lag: number }
+interface Row { c: Cell; h: Heard; /** what was really sung, once checked */ real: number | null }
+interface Score { phones: boolean; right: number; of: number; unfair: number; good: number; missed: number; traps: number; doubt: number; lag: number; snr: number; retry: number; conf: string }
+const name = (w: number) => (w < 0 ? 'res' : WORDS[w].say);
+
+export function VoicePage() {
+  const [step, setStep] = useState<'intro' | 'train' | 'trained' | 'sing' | 'check' | 'end'>('intro');
+  const [phones, setPhones] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [beat, setBeat] = useState(-1);
+  const [level, setLevel] = useState(0);
+  const [bad, setBad] = useState<number[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [scores, setScores] = useState<Score[]>([]);
+  const [copied, setCopied] = useState('');
+  const g = useRef({ c: null as AudioContext | null, stream: null as MediaStream | null, samples: [] as Sample[], take: null as Take | null, retry: 0, run: 0, snr: 0, stop: null as null | (() => void), src: null as AudioBufferSourceNode | null }).current;
+
+  const release = () => {
+    g.run++; g.stop?.(); g.stop = null;
+    g.stream?.getTracks().forEach((t) => t.stop()); g.stream = null;
+    g.c?.close().catch(() => {}); g.c = null;
+    setPlaybackSession(); // back to normal for the rest of the games
+  };
+  useEffect(() => release, []);
+
+  const open = async (): Promise<AudioContext> => {
+    if (g.c && g.stream?.active) { if (g.c.state !== 'running') await Promise.race([g.c.resume(), wait(1500)]); return g.c; }
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('mic');
+    try { const s = (navigator as any).audioSession; if (s) s.type = 'play-and-record'; } catch { /* older iOS */ } // 'playback' blocks the microphone
+    g.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !phones, noiseSuppression: false, autoGainControl: false } });
+    const AC = (window as any).AudioContext || (window as any).webkitAudioContext; // after the microphone: iOS changes the sample rate when it opens
+    const c: AudioContext = new AC(); g.c = c;
+    await Promise.race([c.resume(), wait(1500)]);
+    if (c.state !== 'running') throw new Error('so');
+    return c;
+  };
+
+  /** Plays the beat, moves the highlight and returns the take (16 kHz, starting at beat 0). null = stopped or failed. */
+  const record = async (p: Plan, on: 'train' | 'sing'): Promise<Float32Array | null> => {
+    setErr(''); setBusy(true);
+    const run = ++g.run;
+    try {
+      const c = await open();
+      const blocks: [number, Float32Array][] = [];
+      let peak = 0;
+      const off = await tap(c, g.stream!, (f, x) => { blocks.push([f, x]); let s = 0; for (const v of x) s += v * v; peak = Math.max(peak * 0.9, Math.sqrt(s / x.length)); });
+      if (run !== g.run) { off(); return null; }
+      setPlan(p); setBeat(-1); setStep(on); window.scrollTo(0, 0);
+      const t0 = c.currentTime + 0.35, end = t0 + p.beats * B, mute = groove(c, t0, p.beats, phones ? 0.55 : 0.4);
+      g.stop = () => { mute(); off(); };
+      const late = (c as any).outputLatency || c.baseLatency || 0;
+      while (c.currentTime < end) {
+        if (run !== g.run) return null;
+        if (c.state !== 'running' || document.hidden) throw new Error('tall');
+        setBeat(Math.floor((c.currentTime - late - t0) / B)); setLevel(peak);
+        await wait(25);
+      }
+      g.stop(); g.stop = null;
+      const x = new Float32Array(Math.ceil((p.beats * B + 0.5) * c.sampleRate)), f0 = Math.round(t0 * c.sampleRate);
+      let got = 0;
+      for (const [f, b] of blocks) for (let i = 0; i < b.length; i++) { const k = f - f0 + i; if (k >= 0 && k < x.length) { x[k] = b[i]; got++; } }
+      if (got < x.length * 0.8) throw new Error('buit');
+      let max = 0; for (const v of x) max = Math.max(max, Math.abs(v));
+      if (max < 0.002) throw new Error('mut');
+      return to16k(x, c.sampleRate);
+    } catch (e: any) {
+      const m = e?.name === 'NotAllowedError' ? 'No tinc permís per fer servir el micròfon. Activa\'l per a aquesta pàgina i torna-hi. A l\'app mòbil de Claude no funciona: obre la pàgina al navegador.'
+        : e?.name === 'NotFoundError' || e?.message === 'mic' ? 'Aquest dispositiu o navegador no deixa gravar des d\'aquí.'
+          : e?.message === 'so' ? 'El so no arrenca. Torna a tocar el botó; si no, prova-ho a Safari o Chrome.'
+            : e?.message === 'tall' ? 'S\'ha tallat el so a mitja gravació. Torna-hi sense sortir de la pàgina.'
+              : e?.message === 'mut' ? 'No he sentit res. Mira si el micròfon està tapat o silenciat.' : `No s'ha pogut gravar (${e?.message || e?.name || e}).`;
+      release(); setErr(m); setStep(on === 'train' ? (g.samples.length ? 'trained' : 'intro') : 'trained');
+      return null;
+    } finally { setBusy(false); }
+  };
+
+  const train = async () => {
+    const p = TRAIN(), x = await record(p, 'train');
+    if (!x) return;
+    const r = learn(x, p.cells.map((c) => ({ t: c.beat * B, word: c.say })), p.rests.map((b) => b * B), B, WORDS.length);
+    if (r.bad.length) g.retry++;
+    g.samples = r.samples; setBad(r.bad); setStep('trained');
+  };
+  const sing = async () => {
+    const p = round(), x = await record(p, 'sing');
+    if (!x) return;
+    const r = listen(x, p.cells.map((c) => c.beat * B), p.rests.map((b) => b * B), B);
+    g.take = { x, lag: r.lag }; g.snr = r.lv.voice - r.lv.bg;
+    const l = p.cells.map((c) => { const h = hear(r.f, c.beat * B + r.lag, B, r.lv, g.samples, WORDS.length); return { c, h, real: h.heard === c.say ? c.say : null }; });
+    setRows(l);
+    if (l.some((q) => q.real === null)) setStep('check'); else finish(l);
+  };
+  const play = (a: number, b: number) => { // listen to a piece of the take (seconds)
+    const c = g.c, t = g.take; if (!c || !t) return;
+    if (c.state !== 'running') c.resume().catch(() => {});
+    try { g.src?.stop(); } catch { /* already over */ }
+    const x = t.x.slice(Math.max(0, Math.round(a * 16000)), Math.round(b * 16000)); let max = 0.01; for (const v of x) max = Math.max(max, Math.abs(v));
+    const buf = c.createBuffer(1, Math.max(1, x.length), 16000); buf.getChannelData(0).set(x.map((v) => (v / max) * 0.9));
+    const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(); g.src = s;
+  };
+  const cellPlay = (c: Cell) => play(c.beat * B + g.take!.lag - 0.1, (c.beat + 1) * B + g.take!.lag + 0.05);
+  const settle = (i: number, real: number) => setRows((l) => l.map((q, k) => (k === i ? { ...q, real } : q)));
+  const finish = (l: Row[]) => {
+    const s: Score = { phones, right: 0, of: l.length, unfair: 0, good: 0, missed: 0, traps: 0, doubt: 0, lag: Math.round((g.take?.lag ?? 0) * 1000), snr: Math.round(g.snr), retry: g.retry, conf: '' };
+    const conf: string[] = [];
+    for (const { c, h, real } of l) {
+      const v = verdict(h, c.show); // in the game the right answer is always the face
+      if (h.heard === real) s.right++; else conf.push(`${name(real!)}→${name(h.heard)}`);
+      if (v === 'doubt') s.doubt++;
+      if (real === c.show) { s.good++; if (v === 'ko') s.unfair++; } else { s.traps++; if (v !== 'ko') s.missed++; }
+    }
+    s.conf = conf.join(', ');
+    setScores((q) => [...q, s]); setCopied(''); setStep('end'); window.scrollTo(0, 0);
+  };
+  const ua = navigator.userAgent, phone = /iPhone OS ([\d_]+)/.exec(ua)?.[1].replace(/_/g, '.') ?? /Android ([\d.]+)/.exec(ua)?.[1] ?? '';
+  const report = () => [`Prova de veu · ${getState().data.members.find((m) => m.id === getState().meId)?.nickname ?? '?'} · ${isIOS() ? 'iPhone' : /Android/.test(ua) ? 'Android' : 'ordinador'} ${phone}${isStandalone() ? ' (app)' : ''} · ${typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}`,
+    ...scores.map((s) => `${s.phones ? '🎧 amb auriculars' : '🔊 sense auriculars'}: ${s.right}/${s.of} noms (${Math.round((s.right / s.of) * 100)} %) · creus injustes ${s.unfair}/${s.good} · errors no vistos ${s.missed}/${s.traps} · dubtes ${s.doubt} · retard ${s.lag} ms · veu +${s.snr} dB${s.retry ? ` · repeticions ${s.retry}` : ''}${s.conf ? ` · confon: ${s.conf}` : ''}`)].join('\n');
+  const copy = async () => { try { await navigator.clipboard.writeText(report()); setCopied('Copiat! Enganxa-ho a l\'Arnau ✅'); } catch { setCopied('No s\'ha pogut copiar: fes-ne una captura.'); } };
+
+  const switchTo = (p: boolean) => { release(); g.samples = []; g.take = null; g.retry = 0; setPhones(p); setBad([]); setStep('intro'); window.scrollTo(0, 0); };
+  const left = rows.filter((q) => q.real === null).length, s = scores[scores.length - 1], p = s ? Math.round((s.right / s.of) * 100) : 0;
+  // the row on screen: during the break, already the next one
+  const now = plan ? Math.min(plan.rows.length - 1, Math.max(0, plan.rows.findIndex((r) => beat < r[r.length - 1].beat + 1))) : 0;
+  const recording = step === 'train' || step === 'sing';
+  return (
+    <div class="page">
+      <Header title="Prova de veu" back="formatgets" />
+      {err && <div class="card" style={{ borderColor: 'var(--red)' }} role="alert">{err}</div>}
+      {step === 'intro' && (
+        <div class="card stack center-text tv-intro">
+          <span class="big">🎤</span><h2>Canta els noms al ritme</h2>
+          <p style={{ margin: 0 }}>Volem saber si l'app reconeix quin nom dius. Són <b>2 minuts</b>: primer aprèn la teva veu i després cantes una ronda.</p>
+          <div class="row small-gap">{[true, false].map((v) => <button class={'btn grow' + (phones === v ? ' primary' : '')} aria-pressed={phones === v} onClick={() => setPhones(v)}>{v ? '🎧 Amb auriculars' : '🔊 Sense'}</button>)}</div>
+          <p class="small muted" style={{ margin: 0 }}>{phones ? 'Posa\'t els auriculars ara. Millor amb cable: els Bluetooth poden empitjorar el micròfon.' : 'Puja el volum a la meitat i parla a un pam del mòbil.'}</p>
+          <button class="btn primary block" disabled={busy} onClick={train}>{busy ? '…' : '🎙️ Començar'}</button>
+          <p class="small muted" style={{ margin: 0 }}>Et demanarà permís per al micròfon. La gravació no surt del teu mòbil i s'esborra en tancar la pàgina.</p>
+          <p class="small muted" style={{ margin: 0 }}>Quan soni, digues cada nom quan s'il·lumina la seva cara: {WORDS.map((w) => w.say).join(', ')}.</p>
+        </div>
+      )}
+      {recording && plan && (
+        <div class="stack voc">
+          <div class="row small-gap"><b class="grow">{step === 'train' ? `Aprenent la teva veu · ${now + 1}/${plan.rows.length}` : `Ronda · ${now + 1}/${plan.rows.length}`}</b><span class="voc-rec">● Gravant</span></div>
+          <div class="voc-count">{beat < 0 ? 'Prepara\'t' : beat < BAR ? BAR - beat : beat < plan.rows[now][0].beat ? plan.rows[now][0].beat - beat : <>&nbsp;</>}</div>
+          <div class="voc-grid">{plan.rows[now].map((c) => (
+            <div class={'voc-cell' + (c.beat === beat ? ' on' : c.beat < beat ? ' past' : '') + (c.say !== c.show ? ' trap' : '')}>
+              <Avatar m={face(c.show)} size={62} />
+              <b>{c.say < 0 ? '🤐 calla' : WORDS[c.say].say}</b>
+            </div>
+          ))}</div>
+          {step === 'sing' && <p class="center-text small" style={{ margin: 0 }}>Digues el nom <b>escrit</b>. Si és <b class="voc-red">vermell</b>, no és el de la cara: és una trampa per veure si l'app ho caça.</p>}
+          <div class="voc-level"><i style={{ width: Math.min(100, Math.sqrt(level) * 220) + '%' }} /></div>
+          <button class="btn ghost block" onClick={() => { release(); setStep(g.samples.length ? 'trained' : 'intro'); }}>Parar</button>
+        </div>
+      )}
+      {step === 'trained' && (
+        <div class="card stack center-text tv-intro">
+          <span class="big">{bad.length ? '🤔' : '👂'}</span>
+          <h2>{bad.length ? 'No ho tinc del tot clar' : 'Ja conec la teva veu'}</h2>
+          <p style={{ margin: 0 }}>{bad.length ? <>Em costa distingir <b>{bad.map((w) => WORDS[w].say).join(', ')}</b>. Repeteix-ho més clar i a sobre del cop.</> : 'Ara 5 files de 8 cares. Entre fila i fila tens 4 temps per mirar la següent.'}</p>
+          <p class="small muted" style={{ margin: 0 }}>Digues sempre el nom <b>escrit</b>. A partir de la tercera fila n'hi ha de <b class="voc-red">vermells</b>, que no són el de la cara. Si et toca «calla», no diguis res.</p>
+          {bad.length > 0 && <button class="btn primary block" disabled={busy} onClick={train}>🎙️ Repetir els noms</button>}
+          <button class={'btn block' + (bad.length ? '' : ' primary')} disabled={busy || !g.samples.length} onClick={sing}>{busy ? '…' : bad.length ? 'Cantar igualment' : '🎤 Cantar la ronda'}</button>
+          {!bad.length && <button class="btn ghost block" disabled={busy} onClick={train}>Tornar a gravar els noms</button>}
+        </div>
+      )}
+      {step === 'check' && (
+        <>
+          <div class="card stack">
+            <b>Qui té raó, tu o l'app?</b>
+            <span class="small">En aquests {rows.filter((q) => q.h.heard !== q.c.say).length} cops, l'app ha sentit una cosa diferent de l'escrita. Escolta'ls i marca què vas dir <b>de veritat</b>. Si t'equivoques cantant no passa res.</span>
+          </div>
+          {rows.map((q, i) => q.h.heard !== q.c.say && (
+            <div class="card stack tight">
+              <div class="row small-gap"><button class="btn small" onClick={() => cellPlay(q.c)}>▶️ Escoltar</button><span class="grow small">Tocava <b>{name(q.c.say)}</b>. L'app ha sentit <b>{name(q.h.heard)}</b>.</span></div>
+              <div class="voc-pick">{[0, 1, 2, 3, -1].map((w) => <button class={'btn small' + (q.real === w ? ' primary' : '')} aria-pressed={q.real === w} onClick={() => settle(i, w)}>{w < 0 ? 'Res' : WORDS[w].say}</button>)}</div>
+            </div>
+          ))}
+          <button class="btn primary block" disabled={left > 0} onClick={() => finish(rows)}>{left ? `En falten ${left}` : 'Veure el resultat'}</button>
+        </>
+      )}
+      {step === 'end' && s && (
+        <>
+          <div class="card stack center-text tv-intro">
+            <span class="big">{p >= 97 ? '🎯' : p >= 90 ? '👍' : '🙉'}</span>
+            <span class="tv-score">{p}<small>%</small></span>
+            <b>{s.right} de {s.of} noms ben reconeguts</b>
+            <span class="small">En una partida, l'app t'hauria posat <b>{s.unfair}</b> {s.unfair === 1 ? 'creu injusta' : 'creus injustes'} i se li haurien escapat <b>{s.missed}</b> dels {s.traps} errors.</span>
+            <button class="btn primary block" onClick={copy}>📋 Copiar el resultat</button>
+            {copied && <span class="small" role="status">{copied}</span>}
+            <button class="btn block" onClick={() => play(0, 1e4)}>▶️ Escoltar tota la ronda</button>
+            <button class="btn block" disabled={busy} onClick={sing}>Cantar una altra ronda</button>
+            <button class="btn block" onClick={() => switchTo(!phones)}>{phones ? '🔊 Repetir sense auriculars' : '🎧 Repetir amb auriculars'}</button>
+          </div>
+          <div class="card stack tight">
+            <b class="small">Què ha entès l'app</b>
+            <div class="voc-out">{rows.map((q) => <button class={q.h.heard === q.real ? 'ok' : 'ko'} onClick={() => cellPlay(q.c)}>{name(q.h.heard)}</button>)}</div>
+            <span class="small muted">Verd: ben entès. Vermell: s'ha confós. Toca'n un per sentir-lo.</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
