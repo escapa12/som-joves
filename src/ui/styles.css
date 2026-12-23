@@ -590,10 +590,10 @@ body.tv-noscroll { overflow: hidden; }
 .sig-pad { position: relative; width: 100%; height: clamp(200px, 38vh, 340px); border-radius: 18px; background: var(--card2); border: 2px solid var(--line); touch-action: none; overflow: hidden; }
 .sig-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .sig-pad span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; white-space: pre; }
-.tv-intro .sig-pad { height: 170px; } .sig-read { font-size: 1.5rem; color: var(--accent); }
-.sig-fb { border-radius: 18px; } .sig-fb.ok.a { animation: sig-ok-a .35s; } .sig-fb.ok.b { animation: sig-ok-b .35s; } .sig-fb.ko.a { animation: sig-ko-a .45s; } .sig-fb.ko.b { animation: sig-ko-b .45s; }
+.sig-draw { display: grid; gap: .6rem; } .sig-draw .btn { touch-action: manipulation; } .tv-intro .sig-pad { height: 170px; } .sig-read { font-size: 1.5rem; color: var(--accent); }
+.sig-fb { border-radius: 18px; } .sig-fb.ok.a .sig-pad { animation: sig-ok-a .35s; } .sig-fb.ok.b .sig-pad { animation: sig-ok-b .35s; } .sig-fb.ko.a .sig-pad { animation: sig-ko-a .45s; } .sig-fb.ko.b .sig-pad { animation: sig-ko-b .45s; }
 @keyframes sig-ok-a { from { box-shadow: 0 0 0 4px var(--green); } } @keyframes sig-ok-b { from { box-shadow: 0 0 0 4px var(--green); } }
 @keyframes sig-ko-a { from { box-shadow: 0 0 0 6px var(--red); } } @keyframes sig-ko-b { from { box-shadow: 0 0 0 6px var(--red); } }
 .sig-tap { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; height: clamp(200px, 38vh, 340px); } .sig-tap button { border-radius: 18px; border: 2px solid var(--line); background: var(--card2); color: var(--accent); font-size: 3rem; font-weight: 800; line-height: 1; touch-action: manipulation; cursor: pointer; } .sig-tap button:active { background: var(--accent); color: var(--accent-ink); }
 .sig-list { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem 1rem; font-variant-numeric: tabular-nums; } .sig-list b { color: var(--green); } .sig-list .ko { color: var(--red); } .sig-list small { display: block; }
-@media (prefers-reduced-motion: reduce) { .sig-track, .sig-row { transition: none; } .sig-fb { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sig-track, .sig-row { transition: none; } .sig-fb .sig-pad { animation: none !important; } }

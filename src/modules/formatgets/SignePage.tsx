@@ -13,6 +13,7 @@ function Pad({ onSign, onHold, onMiss, hint }: { onSign: (op: Op, at: number) =>
   const cv = useRef<HTMLCanvasElement>(null);
   const cb = useRef({ onSign, onHold, onMiss }); cb.current = { onSign, onHold, onMiss };
   const [empty, setEmpty] = useState(true);
+  const rub = useRef(() => {});
   useEffect(() => {
     const c = cv.current!, x = c.getContext('2d')!;
     let strokes: Stroke[] = [], ends: number[] = [], id: number | null = null, timer = 0, W = 0, H = 0;
@@ -28,6 +29,7 @@ function Pad({ onSign, onHold, onMiss, hint }: { onSign: (op: Op, at: number) =>
     const fit = () => { const r = c.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); W = r.width; H = r.height; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); paint(); };
     const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const wipe = () => { strokes = []; ends = []; paint(); };
+    rub.current = () => { clearTimeout(timer); id = null; wipe(); cb.current.onHold?.(null); }; // the clock goes on
     const think = () => {
       const r = readSign(strokes, H), last = ends[ends.length - 1];
       if (r.split) { // two separate minus signs: the first one is done, the second is for the next operation
@@ -60,7 +62,12 @@ function Pad({ onSign, onHold, onMiss, hint }: { onSign: (op: Op, at: number) =>
     c.addEventListener('touchstart', still, { passive: false }); c.addEventListener('contextmenu', still);
     return () => { ro.disconnect(); clearTimeout(timer); };
   }, []);
-  return <div class="sig-pad"><canvas ref={cv} aria-label="Dibuixa aquí el signe" />{empty && hint && <span>{hint}</span>}</div>;
+  return (
+    <div class="sig-draw">
+      <div class="sig-pad"><canvas ref={cv} aria-label="Dibuixa aquí el signe" />{empty && hint && <span>{hint}</span>}</div>
+      <button class="btn block" onPointerDown={(e) => { e.preventDefault(); rub.current(); }} onClick={() => rub.current()}>🧽 Esborrar</button>
+    </div>
+  );
 }
 
 const Row = ({ s, op, cls }: { s: Sum; op?: Op; cls: string }) => (
