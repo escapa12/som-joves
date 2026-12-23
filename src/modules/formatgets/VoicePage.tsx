@@ -7,19 +7,19 @@ import { isIOS, isStandalone, setPlaybackSession } from './sound';
 import { hear, learn, listen, to16k, verdict, type Heard, type Sample } from './voice';
 
 declare const __BUILD__: string;
-const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }];
-const BPM = 110, B = 60 / BPM, BAR = 4;
+const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }, { say: 'Pol', nick: 'DjNovita' }, { say: 'Pau', nick: 'Fletxa Bava' }];
+const BPM = 95, B = 60 / BPM, BAR = 4;
 const face = (w: number) => getState().data.members.find((m) => m.nickname === WORDS[w].nick);
 
-/** One beat to sing. show = the face, say = the name to sing (−1 = keep quiet). */
-interface Cell { beat: number; show: number; say: number }
+/** One beat to sing. show = the face, and always the name to sing. */
+interface Cell { beat: number; show: number }
 interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number }
 /** Rows of n beats with a 4-beat break before each one (the new row is already on screen: time to read it). */
-function layout(rows: { show: number; say: number }[][]): Plan {
+function layout(rows: number[][]): Plan {
   const out: Plan = { cells: [], rows: [], rests: [], beats: 0 };
   let b = BAR;
   for (const r of rows) {
-    const l = r.map((c, k) => ({ ...c, beat: b + k }));
+    const l = r.map((show, k) => ({ show, beat: b + k }));
     out.rows.push(l); out.cells.push(...l); b += r.length;
     for (let k = 1; k < BAR; k++) out.rests.push(b + k);
     b += BAR;
@@ -27,17 +27,11 @@ function layout(rows: { show: number; say: number }[][]): Plan {
   out.beats = b;
   return out;
 }
-const same = (w: number) => ({ show: w, say: w });
-const TRAIN = () => layout(WORDS.map((_, w) => [w, w, w, w].map(same)));
+const TRAIN = () => layout(WORDS.map((_, w) => [w, w, w, w]));
+/** Six rows of 8, from easy to random (never the same face twice in a row there). */
 function round(): Plan {
-  const R = () => Math.floor(Math.random() * 4);
-  const seq = [[0, 0, 0, 0, 1, 1, 1, 1], [2, 2, 2, 2, 3, 3, 3, 3], [0, 1, 0, 1, 2, 3, 2, 3], [0, 1, 2, 3, 3, 2, 1, 0], Array.from({ length: 8 }, R)];
-  const rows = seq.map((s) => s.map(same));
-  // 6 planned mistakes + 2 silences in the last three rows, never two in a row
-  const spots: number[] = [];
-  for (let t = 0; t < 999 && spots.length < 8; t++) { const k = 16 + Math.floor(Math.random() * 24); if (!spots.some((x) => Math.abs(x - k) < 2)) spots.push(k); }
-  spots.forEach((k, i) => { const c = rows[Math.floor(k / 8)][k % 8]; c.say = i < 2 ? -1 : (c.show + 1 + Math.floor(Math.random() * 3)) % 4; });
-  return layout(rows);
+  const any = () => { const r: number[] = []; while (r.length < 8) { const w = Math.floor(Math.random() * WORDS.length); if (w !== r[r.length - 1]) r.push(w); } return r; };
+  return layout([[0, 0, 1, 1, 2, 2, 3, 3], [4, 4, 5, 5, 4, 5, 4, 5], [0, 1, 2, 3, 4, 5, 2, 3], [5, 4, 3, 2, 1, 0, 4, 2], any(), any()]);
 }
 
 // ── sound: a small drum loop (kick, clap and hi-hat: it stays out of the voice's frequencies) and raw recording ──
@@ -77,8 +71,21 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Take { x: Float32Array; lag: number }
 interface Row { c: Cell; h: Heard; /** what was really sung, once checked */ real: number | null }
-interface Score { phones: boolean; right: number; of: number; unfair: number; good: number; missed: number; traps: number; doubt: number; lag: number; snr: number; retry: number; conf: string }
+
+interface Score { phones: boolean; right: number; of: number; unfair: number; good: number; /** wrong names the app would have caught, had the face been another one */ caught: number; other: number; /** silent beats where it heard somebody */ ghosts: number; rests: number; doubt: number; lag: number; snr: number; retry: number; conf: string }
 const name = (w: number) => (w < 0 ? 'res' : WORDS[w].say);
+/** Both takes in one WAV (training, then round); what had to be sung travels in an extra chunk that players ignore. */
+function wav(parts: Float32Array[], plan: unknown): Blob {
+  let t = JSON.stringify(plan); while (t.length % 4) t += ' ';
+  const n = parts.reduce((q, x) => q + x.length, 0), v = new DataView(new ArrayBuffer(52 + t.length + n * 2));
+  const str = (o: number, x: string) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, v.byteLength - 8, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'plan'); v.setUint32(40, t.length, true); str(44, t);
+  let o = 44 + t.length; str(o, 'data'); v.setUint32(o + 4, n * 2, true); o += 8;
+  for (const x of parts) for (const y of x) { v.setInt16(o, Math.max(-1, Math.min(1, y)) * 32767, true); o += 2; }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
 
 export function VoicePage() {
   const [step, setStep] = useState<'intro' | 'train' | 'trained' | 'sing' | 'check' | 'end'>('intro');
@@ -92,7 +99,9 @@ export function VoicePage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [scores, setScores] = useState<Score[]>([]);
   const [copied, setCopied] = useState('');
-  const g = useRef({ c: null as AudioContext | null, stream: null as MediaStream | null, samples: [] as Sample[], take: null as Take | null, retry: 0, run: 0, snr: 0, stop: null as null | (() => void), src: null as AudioBufferSourceNode | null }).current;
+  const [sel, setSel] = useState(-1); // face being checked
+  const [heard, setHeard] = useState(-1); // face sounding now
+  const g = useRef({ c: null as AudioContext | null, stream: null as MediaStream | null, samples: [] as Sample[], train: null as Float32Array | null, take: null as Take | null, retry: 0, run: 0, done: false, ghosts: 0, rests: 0, snr: 0, stop: null as null | (() => void), src: null as AudioBufferSourceNode | null }).current;
 
   const release = () => {
     g.run++; g.stop?.(); g.stop = null;
@@ -156,50 +165,93 @@ export function VoicePage() {
   const train = async () => {
     const p = TRAIN(), x = await record(p, 'train');
     if (!x) return;
-    const r = learn(x, p.cells.map((c) => ({ t: c.beat * B, word: c.say })), p.rests.map((b) => b * B), B, WORDS.length);
+    const r = learn(x, p.cells.map((c) => ({ t: c.beat * B, word: c.show })), p.rests.map((b) => b * B), B, WORDS.length);
     if (r.bad.length) g.retry++;
-    g.samples = r.samples; setBad(r.bad); setStep('trained');
+    g.train = x; g.samples = r.samples; setBad(r.bad); setStep('trained');
   };
   const sing = async () => {
     const p = round(), x = await record(p, 'sing');
     if (!x) return;
     const r = listen(x, p.cells.map((c) => c.beat * B), p.rests.map((b) => b * B), B);
-    g.take = { x, lag: r.lag }; g.snr = r.lv.voice - r.lv.bg;
-    const l = p.cells.map((c) => { const h = hear(r.f, c.beat * B + r.lag, B, r.lv, g.samples, WORDS.length); return { c, h, real: h.heard === c.say ? c.say : null }; });
-    setRows(l);
-    if (l.some((q) => q.real === null)) setStep('check'); else finish(l);
+    g.ghosts = p.rests.filter((b) => hear(r.f, b * B + r.lag, B, r.lv, g.samples, WORDS.length).heard >= 0).length; g.rests = p.rests.length;
+    g.done = false; g.take = { x, lag: r.lag }; g.snr = r.lv.voice - r.lv.bg;
+    const l = p.cells.map((c) => { const h = hear(r.f, c.beat * B + r.lag, B, r.lv, g.samples, WORDS.length); return { c, h, real: h.heard === c.show ? c.show : null }; });
+    setRows(l); setSel(-1); setStep('check'); window.scrollTo(0, 0);
   };
-  const play = (a: number, b: number) => { // listen to a piece of the take (seconds)
+  /** Listen to the faces a…b of the take, lighting up each one as it sounds. */
+  const play = (a: number, b: number) => {
     const c = g.c, t = g.take; if (!c || !t) return;
     if (c.state !== 'running') c.resume().catch(() => {});
     try { g.src?.stop(); } catch { /* already over */ }
-    const x = t.x.slice(Math.max(0, Math.round(a * 16000)), Math.round(b * 16000)); let max = 0.01; for (const v of x) max = Math.max(max, Math.abs(v));
+    const at = (i: number) => rows[i].c.beat * B + t.lag, from = Math.max(0, at(a) - 0.1);
+    const x = t.x.slice(Math.round(from * 16000), Math.round((at(b) + B + 0.05) * 16000)); let max = 0.01; for (const v of x) max = Math.max(max, Math.abs(v));
     const buf = c.createBuffer(1, Math.max(1, x.length), 16000); buf.getChannelData(0).set(x.map((v) => (v / max) * 0.9));
     const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(); g.src = s;
+    const t0 = c.currentTime; let id = 0;
+    const tick = () => { const now = from + c.currentTime - t0; let k = a; while (k < b && at(k + 1) <= now) k++; setHeard(k); id = requestAnimationFrame(tick); };
+    tick(); s.onended = () => { cancelAnimationFrame(id); if (g.src === s) setHeard(-1); };
   };
-  const cellPlay = (c: Cell) => play(c.beat * B + g.take!.lag - 0.1, (c.beat + 1) * B + g.take!.lag + 0.05);
-  const settle = (i: number, real: number) => setRows((l) => l.map((q, k) => (k === i ? { ...q, real } : q)));
+  const pick = (i: number) => { setSel(i); play(i, i); };
+  /** What was really sung at face i; then on to the next one still open. */
+  const settle = (i: number, real: number) => {
+    const l = rows.map((q, k) => (k === i ? { ...q, real } : q)); setRows(l);
+    const open = (k: number) => l[k].real === null, next = l.map((_, k) => k).filter(open);
+    const to = next.find((k) => k > i) ?? next[0] ?? -1;
+    if (rows[i].real !== null) return; // changing an answer: stay here
+    if (to < 0) { setSel(-1); return; }
+    pick(to); setTimeout(() => document.getElementById('voc-' + to)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  };
+  const save = () => {
+    if (!g.train || !g.take) return;
+    const plan = { phones, bpm: BPM, words: WORDS.map((w) => w.say), train: g.train.length, ua: navigator.userAgent, round: rows.map((q) => [q.c.beat, q.c.show, q.h.heard, q.real]) };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(wav([g.train, g.take.x], plan)); a.download = `prova-de-veu-${phones ? 'auriculars' : 'altaveu'}.wav`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
   const finish = (l: Row[]) => {
-    const s: Score = { phones, right: 0, of: l.length, unfair: 0, good: 0, missed: 0, traps: 0, doubt: 0, lag: Math.round((g.take?.lag ?? 0) * 1000), snr: Math.round(g.snr), retry: g.retry, conf: '' };
+    const s: Score = { phones, right: 0, of: l.length, unfair: 0, good: 0, caught: 0, other: 0, ghosts: g.ghosts, rests: g.rests, doubt: 0, lag: Math.round((g.take?.lag ?? 0) * 1000), snr: Math.round(g.snr), retry: g.retry, conf: '' };
     const conf: string[] = [];
     for (const { c, h, real } of l) {
       const v = verdict(h, c.show); // in the game the right answer is always the face
       if (h.heard === real) s.right++; else conf.push(`${name(real!)}→${name(h.heard)}`);
       if (v === 'doubt') s.doubt++;
-      if (real === c.show) { s.good++; if (v === 'ko') s.unfair++; } else { s.traps++; if (v !== 'ko') s.missed++; }
+      if (real === c.show) { s.good++; if (v === 'ko') s.unfair++; }
+      WORDS.forEach((_, w) => { if (real! >= 0 && w !== real) { s.other++; if (verdict(h, w) === 'ko') s.caught++; } });
     }
     s.conf = conf.join(', ');
-    setScores((q) => [...q, s]); setCopied(''); setStep('end'); window.scrollTo(0, 0);
+    setScores((q) => [...(g.done ? q.slice(0, -1) : q), s]); g.done = true; setCopied(''); setStep('end'); window.scrollTo(0, 0);
   };
   const ua = navigator.userAgent, phone = /iPhone OS ([\d_]+)/.exec(ua)?.[1].replace(/_/g, '.') ?? /Android ([\d.]+)/.exec(ua)?.[1] ?? '';
+  const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   const report = () => [`Prova de veu · ${getState().data.members.find((m) => m.id === getState().meId)?.nickname ?? '?'} · ${isIOS() ? 'iPhone' : /Android/.test(ua) ? 'Android' : 'ordinador'} ${phone}${isStandalone() ? ' (app)' : ''} · ${typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}`,
-    ...scores.map((s) => `${s.phones ? '🎧 amb auriculars' : '🔊 sense auriculars'}: ${s.right}/${s.of} noms (${Math.round((s.right / s.of) * 100)} %) · creus injustes ${s.unfair}/${s.good} · errors no vistos ${s.missed}/${s.traps} · dubtes ${s.doubt} · retard ${s.lag} ms · veu +${s.snr} dB${s.retry ? ` · repeticions ${s.retry}` : ''}${s.conf ? ` · confon: ${s.conf}` : ''}`)].join('\n');
+    ...scores.map((s) => `${s.phones ? '🎧 amb auriculars' : '🔊 sense auriculars'}: ${s.right}/${s.of} noms (${Math.round((s.right / s.of) * 100)} %) · creus injustes ${s.unfair}/${s.good} · errors caçats ${pc(s.caught, s.other)} % · silencis amb veu ${s.ghosts}/${s.rests} · dubtes ${s.doubt} · retard ${s.lag} ms · veu +${s.snr} dB${s.retry ? ` · repeticions ${s.retry}` : ''}${s.conf ? ` · confon: ${s.conf}` : ''}`)].join('\n');
   const copy = async () => { try { await navigator.clipboard.writeText(report()); setCopied('Copiat! Enganxa-ho a l\'Arnau ✅'); } catch { setCopied('No s\'ha pogut copiar: fes-ne una captura.'); } };
 
-  const switchTo = (p: boolean) => { release(); g.samples = []; g.take = null; g.retry = 0; setPhones(p); setBad([]); setStep('intro'); window.scrollTo(0, 0); };
+  const switchTo = (p: boolean) => { release(); g.samples = []; g.train = null; g.take = null; g.retry = 0; setPhones(p); setBad([]); setStep('intro'); window.scrollTo(0, 0); };
   const left = rows.filter((q) => q.real === null).length, s = scores[scores.length - 1], p = s ? Math.round((s.right / s.of) * 100) : 0;
   // the row on screen: during the break, already the next one
   const now = plan ? Math.min(plan.rows.length - 1, Math.max(0, plan.rows.findIndex((r) => beat < r[r.length - 1].beat + 1))) : 0;
+  /** The round as it was sung: under each face, what was written and what the app heard. */
+  const review = (edit: boolean) => plan!.rows.map((_, r) => (
+    <div class="card stack tight">
+      <div class="row small-gap"><b class="grow">Fila {r + 1}</b><button class="btn small" onClick={() => play(r * 8, r * 8 + 7)}>▶️ Escoltar la fila</button></div>
+      <div class="voc-rev">{rows.slice(r * 8, r * 8 + 8).map((q, k) => {
+        const i = r * 8 + k, st = q.real === null ? 'open' : q.h.heard === q.real ? 'ok' : 'ko';
+        return (
+          <button id={'voc-' + i} class={st + (sel === i ? ' sel' : '') + (heard === i ? ' on' : '')} aria-label={`Fila ${r + 1}, cara ${k + 1}: tocava ${name(q.c.show)}, l'app ha sentit ${name(q.h.heard)}`} onClick={() => (edit ? pick(i) : play(i, i))}>
+            <i>{st === 'open' ? '?' : st === 'ok' ? '✓' : '✗'}</i>
+            <Avatar m={face(q.c.show)} size={40} />
+            <small>Tocava</small><b>{name(q.c.show)}</b>
+            <small>App</small><b>{name(q.h.heard)}</b>
+            {q.real !== null && q.real !== q.c.show && <><small>Vas dir</small><b>{name(q.real)}</b></>}
+          </button>);
+      })}</div>
+      {edit && sel >= r * 8 && sel < r * 8 + 8 && (
+        <div class="stack tight voc-ask">
+          <div class="row small-gap"><b class="grow small">Cara {sel - r * 8 + 1}: què vas dir de veritat?</b><button class="btn small" onClick={() => play(sel, sel)}>🔁 Repetir</button></div>
+          <div class="voc-pick">{[0, 1, 2, 3, 4, 5, -1].map((w) => <button class={'btn small' + (rows[sel].real === w ? ' primary' : '')} aria-pressed={rows[sel].real === w} onClick={() => settle(sel, w)}><span>{w < 0 ? 'Res' : WORDS[w].say}</span><small>{[w === rows[sel].c.show && 'tocava', w === rows[sel].h.heard && 'app'].filter(Boolean).join(' · ') || '\u00a0'}</small></button>)}</div>
+        </div>
+      )}
+    </div>));
   const recording = step === 'train' || step === 'sing';
   return (
     <div class="page">
@@ -221,12 +273,11 @@ export function VoicePage() {
           <div class="row small-gap"><b class="grow">{step === 'train' ? `Aprenent la teva veu · ${now + 1}/${plan.rows.length}` : `Ronda · ${now + 1}/${plan.rows.length}`}</b><span class="voc-rec">● Gravant</span></div>
           <div class="voc-count">{beat < 0 ? 'Prepara\'t' : beat < BAR ? BAR - beat : beat < plan.rows[now][0].beat ? plan.rows[now][0].beat - beat : <>&nbsp;</>}</div>
           <div class="voc-grid">{plan.rows[now].map((c) => (
-            <div class={'voc-cell' + (c.beat === beat ? ' on' : c.beat < beat ? ' past' : '') + (c.say !== c.show ? ' trap' : '')}>
+            <div class={'voc-cell' + (c.beat === beat ? ' on' : c.beat < beat ? ' past' : '')}>
               <Avatar m={face(c.show)} size={62} />
-              <b>{c.say < 0 ? '🤐 calla' : WORDS[c.say].say}</b>
+              <b>{WORDS[c.show].say}</b>
             </div>
           ))}</div>
-          {step === 'sing' && <p class="center-text small" style={{ margin: 0 }}>Digues el nom <b>escrit</b>. Si és <b class="voc-red">vermell</b>, no és el de la cara: és una trampa per veure si l'app ho caça.</p>}
           <div class="voc-level"><i style={{ width: Math.min(100, Math.sqrt(level) * 220) + '%' }} /></div>
           <button class="btn ghost block" onClick={() => { release(); setStep(g.samples.length ? 'trained' : 'intro'); }}>Parar</button>
         </div>
@@ -235,8 +286,8 @@ export function VoicePage() {
         <div class="card stack center-text tv-intro">
           <span class="big">{bad.length ? '🤔' : '👂'}</span>
           <h2>{bad.length ? 'No ho tinc del tot clar' : 'Ja conec la teva veu'}</h2>
-          <p style={{ margin: 0 }}>{bad.length ? <>Em costa distingir <b>{bad.map((w) => WORDS[w].say).join(', ')}</b>. Repeteix-ho més clar i a sobre del cop.</> : 'Ara 5 files de 8 cares. Entre fila i fila tens 4 temps per mirar la següent.'}</p>
-          <p class="small muted" style={{ margin: 0 }}>Digues sempre el nom <b>escrit</b>. A partir de la tercera fila n'hi ha de <b class="voc-red">vermells</b>, que no són el de la cara. Si et toca «calla», no diguis res.</p>
+          <p style={{ margin: 0 }}>{bad.length ? <>Em costa distingir <b>{bad.map((w) => WORDS[w].say).join(', ')}</b>. Repeteix-ho més clar i a sobre del cop.</> : 'Ara 6 files de 8 cares. Entre fila i fila tens 4 temps per mirar la següent.'}</p>
+          <p class="small muted" style={{ margin: 0 }}>Digues sempre el nom de la <b>cara il·luminada</b>. Entre files, calla.</p>
           {bad.length > 0 && <button class="btn primary block" disabled={busy} onClick={train}>🎙️ Repetir els noms</button>}
           <button class={'btn block' + (bad.length ? '' : ' primary')} disabled={busy || !g.samples.length} onClick={sing}>{busy ? '…' : bad.length ? 'Cantar igualment' : '🎤 Cantar la ronda'}</button>
           {!bad.length && <button class="btn ghost block" disabled={busy} onClick={train}>Tornar a gravar els noms</button>}
@@ -246,14 +297,10 @@ export function VoicePage() {
         <>
           <div class="card stack">
             <b>Qui té raó, tu o l'app?</b>
-            <span class="small">En aquests {rows.filter((q) => q.h.heard !== q.c.say).length} cops, l'app ha sentit una cosa diferent de l'escrita. Escolta'ls i marca què vas dir <b>de veritat</b>. Si t'equivoques cantant no passa res.</span>
+            <span class="small">{left ? <>En <b>{left}</b> {left === 1 ? 'cara' : 'cares'} (en groc) l'app no ha sentit el que tocava. Toca-les per escoltar-te i marca què vas dir <b>de veritat</b>.</> : 'Tot revisat.'} Si et vas equivocar tu, no passa res: marca-ho i compta com a encert de l'app.</span>
+            <span class="small muted">També pots tocar les verdes, per si l'app ha donat per bo un error teu.</span>
           </div>
-          {rows.map((q, i) => q.h.heard !== q.c.say && (
-            <div class="card stack tight">
-              <div class="row small-gap"><button class="btn small" onClick={() => cellPlay(q.c)}>▶️ Escoltar</button><span class="grow small">Tocava <b>{name(q.c.say)}</b>. L'app ha sentit <b>{name(q.h.heard)}</b>.</span></div>
-              <div class="voc-pick">{[0, 1, 2, 3, -1].map((w) => <button class={'btn small' + (q.real === w ? ' primary' : '')} aria-pressed={q.real === w} onClick={() => settle(i, w)}>{w < 0 ? 'Res' : WORDS[w].say}</button>)}</div>
-            </div>
-          ))}
+          {review(true)}
           <button class="btn primary block" disabled={left > 0} onClick={() => finish(rows)}>{left ? `En falten ${left}` : 'Veure el resultat'}</button>
         </>
       )}
@@ -263,18 +310,16 @@ export function VoicePage() {
             <span class="big">{p >= 97 ? '🎯' : p >= 90 ? '👍' : '🙉'}</span>
             <span class="tv-score">{p}<small>%</small></span>
             <b>{s.right} de {s.of} noms ben reconeguts</b>
-            <span class="small">En una partida, l'app t'hauria posat <b>{s.unfair}</b> {s.unfair === 1 ? 'creu injusta' : 'creus injustes'} i se li haurien escapat <b>{s.missed}</b> dels {s.traps} errors.</span>
+            <span class="small">En una partida, l'app t'hauria posat <b>{s.unfair}</b> {s.unfair === 1 ? 'creu injusta' : 'creus injustes'} i, si t'equivoquessis de nom, ho veuria el <b>{pc(s.caught, s.other)} %</b> dels cops.</span>
             <button class="btn primary block" onClick={copy}>📋 Copiar el resultat</button>
             {copied && <span class="small" role="status">{copied}</span>}
-            <button class="btn block" onClick={() => play(0, 1e4)}>▶️ Escoltar tota la ronda</button>
+            <button class="btn block" onClick={save}>💾 Baixar la gravació</button>
+            <span class="small muted">Només si vols que l'Arnau la faci servir per millorar el reconeixement. Hi surt la teva veu.</span>
             <button class="btn block" disabled={busy} onClick={sing}>Cantar una altra ronda</button>
             <button class="btn block" onClick={() => switchTo(!phones)}>{phones ? '🔊 Repetir sense auriculars' : '🎧 Repetir amb auriculars'}</button>
           </div>
-          <div class="card stack tight">
-            <b class="small">Què ha entès l'app</b>
-            <div class="voc-out">{rows.map((q) => <button class={q.h.heard === q.real ? 'ok' : 'ko'} onClick={() => cellPlay(q.c)}>{name(q.h.heard)}</button>)}</div>
-            <span class="small muted">Verd: ben entès. Vermell: s'ha confós. Toca'n un per sentir-lo.</span>
-          </div>
+          <div class="card stack tight"><b>Cara per cara</b><span class="small muted">✓ l'app ho ha entès bé · ✗ s'ha confós. Toca una cara per sentir-la.</span><button class="btn small" onClick={() => setStep('check')}>✏️ Canviar alguna resposta</button></div>
+          {review(false)}
         </>
       )}
     </div>

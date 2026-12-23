@@ -599,14 +599,19 @@ body.tv-noscroll { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .sig-track, .sig-row { transition: none; } .sig-fb { animation: none !important; } }
 
 /* prova de veu */
-.voc { user-select: none; -webkit-user-select: none; } .voc-rec { color: var(--red); font-weight: 700; font-size: .85rem; } .voc-red { color: var(--red); }
+.voc { user-select: none; -webkit-user-select: none; } .voc-rec { color: var(--red); font-weight: 700; font-size: .85rem; } 
 .voc-count { text-align: center; font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1.2; }
 .voc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
 .voc-cell { display: grid; justify-items: center; gap: .3rem; padding: .6rem .1rem; border-radius: 14px; background: var(--card); border: 3px solid transparent; font-size: .95rem; white-space: nowrap; }
-.voc-cell.on { border-color: var(--accent); background: #ffcc3333; } .voc-cell.past { opacity: .45; } .voc-cell.trap b { color: var(--red); }
+.voc-cell.on { border-color: var(--accent); background: #ffcc3333; } .voc-cell.past { opacity: .45; }
 .voc-level { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; } .voc-level i { display: block; height: 100%; background: var(--green); }
-.voc-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; } .voc-pick .btn { padding-inline: .1rem; min-width: 0; }
-.voc-out { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; } .voc-out button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; font-size: .62rem; font-weight: 700; padding: .5rem 0; border-radius: 6px; background: #5be3a833; min-width: 0; overflow: hidden; } .voc-out .ko { background: var(--red); color: #2a0808; } .voc-out button:focus-visible { outline: 2px solid var(--accent); }
+.voc-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; } .voc-pick .btn { padding-inline: .1rem; min-width: 0; } .voc-pick .btn { display: grid; justify-items: center; line-height: 1.2; } .voc-pick small { font-size: .62rem; font-weight: 500; white-space: nowrap; }
+.voc-rev { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
+.voc-rev button { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: grid; justify-items: center; align-content: start; min-width: 0; padding: .5rem .1rem; border-radius: 12px; background: var(--card2); border: 2px solid transparent; font-size: .85rem; line-height: 1.25; }
+.voc-rev small { font-size: .65rem; opacity: .7; margin-top: .25rem; } .voc-rev i { position: absolute; top: 4px; right: 6px; font-style: normal; font-weight: 800; font-size: .85rem; }
+.voc-rev .ok i { color: var(--green); } .voc-rev .ko { background: #ff5c5c26; } .voc-rev .ko i { color: var(--red); } .voc-rev .open { background: #ffcc3326; border-color: #ffcc3388; } .voc-rev .open i { color: var(--accent); }
+.voc-rev .sel { outline: 2px solid var(--text, #fff); } .voc-rev .on { border-color: var(--accent); background: #ffcc3355; } .voc-rev button:focus-visible { outline: 2px solid var(--accent); }
+.voc-ask { border-top: 1px solid #ffffff1a; padding-top: .6rem; }
 
 /* versió de proves (/test/) */
 .proves-tag { position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; pointer-events: none; padding: .15rem .7rem; border-radius: 99px; background: var(--pink); color: #2a0010; font-size: .72rem; font-weight: 800; letter-spacing: .06em; }
