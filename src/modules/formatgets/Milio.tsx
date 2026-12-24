@@ -141,7 +141,7 @@ export function MilioRules() {
   return (
     <>
       <p style={{ margin: 0 }}>15 preguntes, cada cop més difícils. Si et plantes, et quedes el nivell on ets. Si falles o se t'acaba el temps, caus fins a l'última pregunta segura: la <b>5</b>, la <b>10</b> o <b>zero</b>.</p>
-      <p style={{ margin: 0 }}>⏱️ <b>El temps no puntua.</b> Respondre ràpid no dona cap avantatge: només compta el nivell on arribes. Només vigila que no se t'acabi: tens 20 segons per pregunta fins a la 5, i 30 després.</p>
+      <p style={{ margin: 0 }}>⏱️ <b>El temps no puntua.</b> Respondre ràpid no dona cap avantatge: només compta el nivell on arribes. Només vigila que no se t'acabi: tens 30 segons per pregunta.</p>
       <div class="stack tight" style={{ textAlign: 'left' }}>
         <b>Comodins (un cop cadascun)</b>
         <div class="row small-gap small"><span class="mil-ico">½</span><span class="grow"><b>50 %</b>: treu dues respostes dolentes.</span></div>

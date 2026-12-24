@@ -2304,7 +2304,7 @@ begin
     s := jsonb_build_object('i', 0, 'status', 'q', 'at', v_now, 'hidden', '[]'::jsonb, 'used', '{}'::jsonb, 'pick', null, 'timeout', false, 'joke', tv_rand(0, 2), 'picks', '[]'::jsonb, 'extra', '[]'::jsonb);
   end if;
   v_i := (s->>'i')::int; v_st := s->>'status'; q := it.secret->'qs'->v_i;
-  v_left := case when (s->'used'->>'expert')::int = v_i then null else (s->>'at')::bigint + case when v_i < 5 then 20000 else 30000 end - v_now end;
+  v_left := case when (s->'used'->>'expert')::int = v_i then null else (s->>'at')::bigint + 30000 - v_now end;
 
   if v_st = 'q' and v_left < -2500 then
     s := s || jsonb_build_object('status', 'lost', 'pick', null, 'timeout', true);
@@ -2356,7 +2356,7 @@ begin
 
   v_k := case when v_st = 'left' and s->>'pick' is not null then v_i - 1 else v_i end; -- walked away right after a hit: show that question
   q := it.secret->'qs'->v_k;
-  v_left := case when v_st <> 'q' or (s->'used'->>'expert')::int = v_i then null else greatest(0, (s->>'at')::bigint + case when v_i < 5 then 20000 else 30000 end - v_now) end;
+  v_left := case when v_st <> 'q' or (s->'used'->>'expert')::int = v_i then null else greatest(0, (s->>'at')::bigint + 30000 - v_now) end;
   return (s - 'at' - 'picks' - 'extra') || jsonb_build_object('left', v_left, 'level', v_lv, 'q', q - 'ok' - 'fact' - 'id')
     || case when v_st <> 'q' and not (v_st = 'left' and s->>'pick' is null) then jsonb_build_object('ok', q->'ok', 'fact', q->'fact') else '{}'::jsonb end
     || case when v_st = 'q' and (s->'used'->>'public')::int = v_i then jsonb_build_object('hint', q->'ok') else '{}'::jsonb end;
