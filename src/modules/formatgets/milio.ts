@@ -9,7 +9,7 @@ export const N_Q = LADDER.length;
 export const prize = (level: number) => (level ? LADDER[level - 1] : 0);
 /** Level you fall to if you miss with `right` correct answers so far. */
 export const fallTo = (right: number) => Math.max(0, ...SAFE.filter((s) => right >= s));
-export const limitMs = (i: number) => (i < 5 ? 20000 : 30000);
+export const limitMs = (_i: number) => 30000; // same for every question; mirrored in tv_milio (SQL)
 
 export interface MOpt { t: string; /** member id, to draw the face */ m?: string }
 export interface MQ { id: string; app: boolean; q: string; opts: MOpt[]; ok: number; fact: string }

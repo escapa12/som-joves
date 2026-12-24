@@ -44,14 +44,14 @@ it('safe levels at 5 and 10; walking away keeps everything', () => {
 });
 it('clock and lifelines', () => {
   const s = newGame(buildMilio(facts, 'c', SAMPLES), 0, 0), ok = s.qs[0].ok;
-  expect(answer(s, ok, 21000).status).toBe('ok');
-  expect(answer(s, ok, 22000).status).toBe('lost');
+  expect(answer(s, ok, 31000).status).toBe('ok');
+  expect(answer(s, ok, 32000).status).toBe('lost');
   const e = lifeline(s, 'expert', rng('x'));
   expect(leftMs(e, 9e12)).toBe(Infinity); expect(answer(e, ok, 9e12).status).toBe('ok');
-  expect(leftMs(next(answer(e, ok, 5), 5), 5)).toBe(20000); // only for that question
+  expect(leftMs(next(answer(e, ok, 5), 5), 5)).toBe(30000); // only for that question
   const h = lifeline(s, 'fifty', rng('x'));
   expect(h.hidden.length).toBe(2); expect(h.hidden).not.toContain(ok); expect(lifeline(h, 'fifty', rng('y'))).toBe(h);
-  expect(leftMs(lifeline(s, 'public', rng('x')), 0)).toBe(32000);
+  expect(leftMs(lifeline(s, 'public', rng('x')), 0)).toBe(42000);
   for (const j of PUBLIC_JOKES) expect(j.o.reduce((a, x) => a + x[1], 0)).toBe(100);
 });
 it('level check shows every sample once', () => {
