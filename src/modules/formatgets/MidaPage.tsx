@@ -11,7 +11,8 @@ import { musicMuted, musicPlay, musicPreload, musicPrime, musicStop, setMusicMut
 import { useAudioState } from './sound';
 import { MIDA_MAX, MIDA_QS, MIDA_TRAIN, fmtSize, scoreMida, type MidaQ, type MidaThing } from './mida';
 
-const faceOf = (who?: string) => (who ? getState().data.members.find((m) => m.nickname === who)?.avatar_data ?? (window as any).__DEMO_AVATARS?.[who] : null);
+const AKA: Record<string, string> = { Roc: 'Roco' }; // changed his nickname in the app
+const faceOf = (who?: string) => (who ? getState().data.members.find((m) => m.nickname === who || m.nickname === AKA[who])?.avatar_data ?? (window as any).__DEMO_AVATARS?.[who] : null);
 const box = (a: Art) => ({ w: a.w, h: a.h, len: artLen(a) });
 
 /** Size arrow along the measured segment (stage px). */
@@ -124,7 +125,7 @@ export function Round({ q, onDone, last, train, onLock, saved, busy }: { q: Mida
   );
 }
 
-/** Background music (the bank track of La paperera). It must be primed inside a button's click (iPhone, see sound.ts). */
+/** Background music on / off. It must be primed inside a button's click (iPhone, see sound.ts). */
 export function MusicButton() {
   const [muted, setMuted] = useState(musicMuted());
   const au = useAudioState();
@@ -142,8 +143,8 @@ const RULES = <>
 /** Real day: rules and training before the first comparison. */
 export function MidaIntro({ onPlay, busy, children }: { onPlay: () => void; busy: boolean; children?: ComponentChildren }) {
   const [t, setT] = useState<number | null>(null); // training example, null = rules
-  useEffect(() => { musicPreload('banc'); return () => musicStop(); }, []);
-  useEffect(() => { musicPlay(t === null ? null : 'banc'); }, [t === null]);
+  useEffect(() => { musicPreload('mida'); return () => musicStop(); }, []);
+  useEffect(() => { musicPlay(t === null ? null : 'mida'); }, [t === null]);
   if (t !== null) return (
     <div class="stack">
       <div class="row small-gap"><b class="grow">🏋️ Entrenament {t + 1} de {MIDA_TRAIN.length}</b><MusicButton /><button class="btn small" onClick={() => setT(null)}>✕ Sortir</button></div>
@@ -163,7 +164,7 @@ export function MidaIntro({ onPlay, busy, children }: { onPlay: () => void; busy
 }
 /** Music while the real comparisons last. */
 export function useMidaMusic(on: boolean) {
-  useEffect(() => { if (!on) return; musicPlay('banc'); return () => musicStop(); }, [on]);
+  useEffect(() => { if (!on) return; musicPlay('mida'); return () => musicStop(); }, [on]);
 }
 
 export function MidaPage({ test }: { test: boolean }) {
@@ -174,8 +175,8 @@ export function MidaPage({ test }: { test: boolean }) {
   const playing = mode !== 'intro' && i < n;
   const total = res.reduce((a, r) => a + r.score, 0);
   const me = memberById(getState().meId);
-  useEffect(() => { musicPreload('banc'); return () => musicStop(); }, []);
-  useEffect(() => { musicPlay(mode === 'intro' ? null : 'banc'); }, [mode]);
+  useEffect(() => { musicPreload('mida'); return () => musicStop(); }, []);
+  useEffect(() => { musicPlay(mode === 'intro' ? null : 'mida'); }, [mode]);
   const start = (m: 'train' | 'play') => { musicPrime(); setRes([]); setI(0); setMode(m); window.scrollTo(0, 0); };
   const buttons = (
     <>
