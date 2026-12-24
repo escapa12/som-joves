@@ -6,7 +6,9 @@ import { api, getState, memberById, toast } from '../../core/store';
 import { humanError } from '../../core/api';
 import type { TvPlay } from '../../core/types';
 import { Avatar, Header, Sheet, useConfirm } from '../../ui/components';
+import { MusicButton } from './Mida';
 import { gather } from './milioFacts';
+import { musicPlay, musicPreload, musicPrime, musicStop } from './paperMusic';
 import {
   act as step, buildMilio, extra as stepExtra, extraFrom, fallTo, LADDER, limitMs, newGame, N_Q, prize, PUBLIC_JOKES, SAFE, samples, SAMPLES, view,
   type MAct, type MExtra, type MPlay, type MQ, type MState, type MView,
@@ -176,6 +178,10 @@ export function MilioGame({ act, extra, end }: { act: (a: MAct, arg?: number | n
     return () => { document.removeEventListener('visibilitychange', back); clearTimeout(timer.current); };
   }, []);
   useEffect(() => { if (!hold && v && v.status !== 'q' && v.status !== 'ok') window.scrollTo(0, 0); }, [hold, v?.status]);
+  // tension music until the game is over (primed in the click on «Comença» / «Continuar la partida»: iPhone)
+  const tense = !!v && !more && (hold || v.status === 'q' || v.status === 'ok');
+  useEffect(() => { musicPreload('milio'); return () => musicStop(); }, []);
+  useEffect(() => { musicPlay(tense ? 'milio' : null); }, [tense]);
   const reconnect = <button class="btn block" disabled={busy} onClick={() => run('get')}>{busy ? '…' : '📡 Tornar a connectar'}</button>;
   if (!v) return fail ? reconnect : <p class="muted center-text">Preparant les preguntes…</p>;
   if (more) return <Extra step={extra} onExit={() => { setMore(false); window.scrollTo(0, 0); }} />;
@@ -215,7 +221,7 @@ export function MilioGame({ act, extra, end }: { act: (a: MAct, arg?: number | n
       )}
       {!(over && shown) && (
         <>
-          <button class="mil-top" onClick={() => setSheet('ladder')}><span>Pregunta <b>{v.i + 1}</b> de {N_Q}</span><b class="mil-money">{money(LADDER[v.i])}</b></button>
+          <div class="row small-gap"><button class="mil-top grow" onClick={() => setSheet('ladder')}><span>Pregunta <b>{v.i + 1}</b> de {N_Q}</span><b class="mil-money">{money(LADDER[v.i])}</b></button><MusicButton /></div>
           <div class="mil-steps">{LADDER.map((_, k) => <span class={(k < v.i || (k === v.i && shown) ? 'on' : k === v.i ? 'cur' : '') + (SAFE.includes(k + 1) ? ' safe' : '')} />)}</div>
         </>
       )}
@@ -339,7 +345,7 @@ export function MilioPage() {
           <div class="card stack center-text tv-intro">
             <span class="big">🤑</span><h2>Qui vol ser milionari?</h2>
             <MilioRules />
-            <button class="btn primary block" disabled={busy} onClick={start}>{busy ? 'Preparant…' : 'Comença'}</button>
+            <button class="btn primary block" disabled={busy} onClick={() => { musicPrime(); start(); }}>{busy ? 'Preparant…' : 'Comença'}</button>
           </div>
           <div class="card stack">
             <b>🔎 Comprovar el nivell</b>

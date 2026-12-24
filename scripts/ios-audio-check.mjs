@@ -26,6 +26,7 @@ const SHIM = () => {
   AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop) window.__loops++; return st.apply(this, a); };
 };
 const rms = (p) => p.evaluate(() => { const c = window.__ac[window.__ac.length - 1]; if (!c || c.state !== 'running') return 0; const f = new Float32Array(c.__an.fftSize); c.__an.getFloatTimeDomainData(f); return Math.sqrt(f.reduce((s, v) => s + v * v, 0) / f.length); });
+const loud = async (p) => { let m = 0; for (let k = 0; k < 20; k++) { m = Math.max(m, await rms(p)); await p.waitForTimeout(60); } return m; };
 const state = (p) => p.evaluate(() => ({ ctx: window.__ac.map((c) => c.state), loops: window.__loops }));
 async function swipe(p) {
   const box = await p.locator('canvas.tv-paper').boundingBox(), cdp = await p.context().newCDPSession(p);
@@ -71,6 +72,32 @@ try {
     await p.getByText('Escolta el ritme').tap();
     let max = 0; for (let k = 0; k < 130; k++) { await p.waitForTimeout(30); max = Math.max(max, await rms(p)); }
     check(max > 0.02 && (await p.locator('.tv-lost').count()) === 0, 'Ritme: sonen els clics de referència');
+    await p.context().close();
+  }
+  { // SuperNadal, start to finish: each game's own track must start from its button's tap
+    const p = await login(b), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+    const shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); };
+    const track = () => p.evaluate(() => (window.__now ?? []).map((x) => Math.round(x)));
+    await p.evaluate(() => { const st = AudioBufferSourceNode.prototype.start, sp = AudioBufferSourceNode.prototype.stop; window.__now = []; AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop) { this.__d = this.loopEnd - this.loopStart; window.__now.push(this.__d); } return st.apply(this, a); }; AudioBufferSourceNode.prototype.stop = function (...a) { if (this.loop) window.__now = window.__now.filter((x) => x !== this.__d); return sp.apply(this, a); }; });
+    await p.evaluate(() => { location.hash = '#/formatgets'; }); await p.waitForTimeout(1000);
+    await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Començar el SuperNadal')).click()); await p.waitForTimeout(1500);
+    await shot('0'); await p.evaluate(() => { location.hash = '#/formatgets/jugar'; }); await p.waitForTimeout(1200); await shot('1');
+    await p.getByText('Comença', { exact: true }).tap(); await p.waitForTimeout(2500); await shot('2');
+    check((await track()).join() === '34' && (await loud(p)) > 0.005, 'Milionari: sona la sintonia');
+    for (let k = 0; k < 15 && !(await p.getByText('Següent prova: La mida importa').count()); k++) {
+      await p.locator('.mil-opts button:not([disabled])').first().tap(); await p.getByText('resposta definitiva').first().tap(); await p.waitForTimeout(2100);
+      const go = p.locator('button', { hasText: `Pregunta ${k + 2}, per` }); if (await go.count()) { await go.tap(); await p.waitForTimeout(400); }
+    }
+    await p.waitForTimeout(900); await shot('3'); check((await track()).length === 0, 'Milionari: la música para en acabar');
+    await p.getByText('Següent prova: La mida importa').tap(); await p.waitForTimeout(900); await shot('4');
+    await p.getByText('Jugar la partida').tap(); await p.waitForTimeout(2500);
+    check((await track()).join() === '29' && (await loud(p)) > 0.005, 'La mida importa: sona «Qui la té més gran?»');
+    for (let k = 0; k < 12; k++) {
+      await p.getByText('Bloquejar').tap(); await p.waitForTimeout(1300); await shot('m' + (k + 1));
+      if (k === 6) check((await track()).join() === '29', 'La mida importa: la música no es talla entre comparacions');
+      await p.locator('.tv-result button').tap(); await p.waitForTimeout(500);
+    }
+    await p.waitForTimeout(900); await shot('5'); check((await track()).length === 0 && !errs.length, 'SuperNadal: partida sencera sense errors ' + errs.join(' '));
     await p.context().close();
   }
 } finally { await b.close(); }

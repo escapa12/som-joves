@@ -1985,13 +1985,13 @@ begin
     insert into tv_items(day, idx, data)
       select p_day, x.k, jsonb_build_object('game', 'mida', 'params', jsonb_build_object('id', x.id, 'cm', x.cm, 'tol', x.tol)) from (values
         -- >>> mida
-        (1, 'karbon', 2::float8, 0.2::float8),
-        (2, 'fletxa', 5::float8, 0.2::float8),
-        (3, 'aniol', 35::float8, 0.2::float8),
-        (4, 'pere3', 175::float8, 0.2::float8),
-        (5, 'djnovita', 175::float8, 0.2::float8),
-        (6, 'monki', 175::float8, 0.2::float8),
-        (7, 'hanamichi', 21::float8, 0.2::float8),
+        (1, 'pere3', 181::float8, 0.2::float8),
+        (2, 'karbon', 2::float8, 0.2::float8),
+        (3, 'fletxa', 5::float8, 0.2::float8),
+        (4, 'aniol', 35::float8, 0.2::float8),
+        (5, 'djnovita', 174::float8, 0.2::float8),
+        (6, 'monki', 193::float8, 0.2::float8),
+        (7, 'hanamichi', 290::float8, 0.2::float8),
         (8, 'escarpa', 193::float8, 0.2::float8),
         (9, 'markina', 196::float8, 0.2::float8),
         (10, 'granate', 1102.5::float8, 0.2::float8),

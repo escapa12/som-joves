@@ -692,7 +692,7 @@ function Play() {
         <div class="card stack center-text tv-intro">
           <span class="small muted">{info.emoji} Prova 1 de 2</span><span class="big">🤑</span><h2>Qui vol ser milionari?</h2>
           <MilioRules />
-          <button class="btn primary block" disabled={busy} onClick={() => start()}>{busy ? '…' : started ? 'Continuar la partida' : 'Comença'}</button>
+          <button class="btn primary block" disabled={busy} onClick={() => { musicPrime(); start(); }}>{busy ? '…' : started ? 'Continuar la partida' : 'Comença'}</button>
           <p class="small muted" style={{ margin: 0 }}>Després ve La mida importa. A cada prova sumes tants punts com el lloc on quedes (mateix nivell, mateixos punts) i guanya qui en sumi menys.</p>
         </div>
       ) : idx === 1 && !started ? (
