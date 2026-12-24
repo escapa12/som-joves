@@ -10,7 +10,7 @@ const PAPER: Partial<Record<Track, string>> = { banc: 'music/banc.mp3', assaig: 
 const TRACKS: Partial<Record<Track, string>> = { ...PAPER, milio: 'music/milio.mp3', mida: 'music/mida.mp3' };
 // Exact loop [start, length] in s. These files carry 150 ms of the loop on each side, so the silence an mp3 adds at its
 // ends (and that iOS may not trim) never falls inside the loop. Without an entry the whole file loops.
-const LOOP: Partial<Record<Track, [number, number]>> = { milio: [0.15, (64 * 60) / 112], mida: [0.15, (64 * 60) / 132] };
+const LOOP: Partial<Record<Track, [number, number]>> = { milio: [0.15, (64 * 60) / 112], mida: [0.15, 32.2776] };
 const VOL = 0.35, FADE = 0.7;
 const KEY = 'somjoves-paper-music';
 

@@ -91,10 +91,10 @@ try {
     await p.waitForTimeout(900); await shot('3'); check((await track()).length === 0, 'Milionari: la música para en acabar');
     await p.getByText('Següent prova: La mida importa').tap(); await p.waitForTimeout(900); await shot('4');
     await p.getByText('Jugar la partida').tap(); await p.waitForTimeout(2500);
-    check((await track()).join() === '29' && (await loud(p)) > 0.005, 'La mida importa: sona «Qui la té més gran?»');
+    check((await track()).join() === '32' && (await loud(p)) > 0.005, 'La mida importa: sona «Qui la té més gran?»');
     for (let k = 0; k < 12; k++) {
       await p.getByText('Bloquejar').tap(); await p.waitForTimeout(1300); await shot('m' + (k + 1));
-      if (k === 6) check((await track()).join() === '29', 'La mida importa: la música no es talla entre comparacions');
+      if (k === 6) check((await track()).join() === '32', 'La mida importa: la música no es talla entre comparacions');
       await p.locator('.tv-result button').tap(); await p.waitForTimeout(500);
     }
     await p.waitForTimeout(900); await shot('5'); check((await track()).length === 0 && !errs.length, 'SuperNadal: partida sencera sense errors ' + errs.join(' '));
