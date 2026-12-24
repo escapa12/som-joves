@@ -4,8 +4,8 @@ import { midaScore } from './logic';
 
 export const MIDA_TOL = 0.2; // on |ln(guess / real)|: 10 % off ≈ 88 points, 20 % ≈ 65, half or double ≈ 0
 
-/** Heights in cm. Escarpa, Markina, MonkiBusiness, Pere3, DjNovita, Granate, Hanamichi, WillyBux and Aniol are real; Roc is 175 until Arnau has his. */
-export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 181, DjNovita: 174, MonkiBusiness: 193, Hanamichi: 173, Roc: 175, Granate: 178, WillyBux: 175.5 };
+/** Heights in cm, all real (Roc: Arnau, 2026-12-24). */
+export const HEIGHTS: Record<string, number> = { Escarpa: 193, Markina: 178, Pere3: 181, DjNovita: 174, MonkiBusiness: 193, Hanamichi: 173, Roc: 174, Granate: 178, WillyBux: 175.5 };
 
 export interface MidaThing { art: string; name: string; /** what is measured */ dim: string; cm: number; who?: string; /** the size is already in the name, on purpose (a joke) */ said?: boolean }
 export interface MidaQ {
