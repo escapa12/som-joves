@@ -3,11 +3,11 @@ import { musicPreload, musicPrime, musicStop } from './paperMusic';
 import { SoundTest } from './SoundTest';
 import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './MidaPage';
 import { fmtSize, MIDA_QS } from './mida';
-import type { MQ } from './milio';
+import type { MPlay, MQ } from './milio';
 import { GeoLab } from './GeoLab';
 import { SignePage } from './SignePage';
 import { VoicePage } from './VoicePage';
-import { MilioGame, MilioPage, MilioResults, MilioRules } from './MilioPage';
+import { Extra, extraLeft, MilioGame, MilioPage, MilioResults, MilioRules } from './MilioPage';
 import type { ModuleDef } from '../../core/registry';
 import { api, getState, memberById, toast, useStore } from '../../core/store';
 import { humanError } from '../../core/api';
@@ -818,6 +818,7 @@ function Day({ day }: { day: string }) {
   const days = useHistory();
   const [items, setItems] = useState<TvReveal[] | null>(null);
   const [plays, setPlays] = useState<TvPlay[] | null>(null);
+  const [more, setMore] = useState(false); // trying the millionaire questions left (today only, no points)
   useEffect(() => {
     api.tvItems(day).then(setItems).catch(() => setItems([]));
     api.tvResults(day).then(setPlays).catch(() => setPlays([]));
@@ -839,6 +840,13 @@ function Day({ day }: { day: string }) {
   let milQs: MQ[] | null = null;
   try { milQs = JSON.parse(items.find((i) => gameOf(i.data) === 'milio')?.expected ?? 'null'); } catch { /* no questions */ }
   const playOf = (m: string, i: number) => plays.find((p) => p.member_id === m && p.idx === i);
+  const milLeft = mil && isToday && meId ? extraLeft(playOf(meId, 0)?.answer as MPlay | null) : 0;
+  if (more) return (
+    <div class="page">
+      <Header title="Qui vol ser milionari?" back="formatgets" />
+      <Extra step={(p) => api.tvMilioExtra(p)} onExit={() => { setMore(false); window.scrollTo(0, 0); api.tvResults(day).then(setPlays).catch(() => {}); }} />
+    </div>
+  );
 
   return (
     <div class="page">
@@ -848,6 +856,8 @@ function Day({ day }: { day: string }) {
         <div class="grow"><b>{kindInfo(kind, day).name}</b><div class="small muted">{isToday ? 'Avui · provisional fins a mitjanit' : 'Dia tancat'}</div></div>
         <Cheese n={1} kind={kind} size={34} />
       </div>
+
+      {milLeft > 0 && <button class="btn primary block" onClick={() => { setMore(true); window.scrollTo(0, 0); }}>🤓 Provar {milLeft === 1 ? 'la que et queda' : `les ${milLeft} que et queden`} del milionari (no compta)</button>}
 
       <section class="stack">
         <h3 class="section-title">Classificació</h3>

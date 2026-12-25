@@ -102,7 +102,11 @@ function LevelCheck({ onExit }: { onExit: () => void }) {
 }
 
 /** The questions left after walking away or missing: no clock, no points. */
-function Extra({ step: ask, onExit }: { step: (pick: number | null) => Promise<MExtra>; onExit: () => void }) {
+/** How many questions a finished game leaves to try for fun. */
+export const extraLeft = (a?: MPlay | null) => (a && (a.status === 'lost' || a.status === 'left') ? Math.max(0, N_Q - extraFrom(a.status, a.right) - (a.extra?.length ?? 0)) : 0);
+
+/** The questions left after losing or walking away: no points. */
+export function Extra({ step: ask, onExit }: { step: (pick: number | null) => Promise<MExtra>; onExit: () => void }) {
   const [x, setX] = useState<MExtra | null>(null);
   const [n, setN] = useState({ hits: 0, of: 0 });
   const [busy, setBusy] = useState(false);
