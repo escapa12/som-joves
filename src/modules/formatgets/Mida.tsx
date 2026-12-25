@@ -12,7 +12,7 @@ import { useAudioState } from './sound';
 import { MIDA_MAX, MIDA_QS, MIDA_TRAIN, fmtSize, scoreMida, type MidaQ, type MidaThing } from './mida';
 
 const AKA: Record<string, string> = { Roc: 'Roco' }; // changed his nickname in the app
-const faceOf = (who?: string) => (who ? getState().data.members.find((m) => m.nickname === who || m.nickname === AKA[who])?.avatar_data ?? (window as any).__DEMO_AVATARS?.[who] : null);
+export const faceOf = (who?: string) => (who ? getState().data.members.find((m) => m.nickname === who || m.nickname === AKA[who])?.avatar_data ?? (window as any).__DEMO_AVATARS?.[who] : null);
 const box = (a: Art) => ({ w: a.w, h: a.h, len: artLen(a) });
 
 /** Size arrow along the measured segment (stage px). */
@@ -78,7 +78,7 @@ const Tag = ({ t, cls, size }: { t: MidaThing; cls: string; size?: boolean }) =>
 );
 
 /** onLock: the real day, sends the answer as soon as it's locked; `saved` = the server has it (with its score: 0 if it arrived too late), `busy` = sending. */
-export function Round({ q, onDone, last, train, onLock, saved, busy }: { q: MidaQ; train: boolean; onDone: (score: number, guess: number) => void; last: boolean; onLock?: (cm: number) => void; saved?: { score: number; expected: string } | null; busy?: boolean }) {
+export function Round({ q, onDone, last, train, onLock, saved, busy, refSize }: { q: MidaQ; train: boolean; /** chain mode: the reference's size is known from the start */ refSize?: boolean; onDone: (score: number, guess: number) => void; last: boolean; onLock?: (cm: number) => void; saved?: { score: number; expected: string } | null; busy?: boolean }) {
   const ra = ART[q.ref.art], ta = ART[q.target.art], L = midaLayout(q, box(ra), box(ta));
   const clamp = (v: number) => Math.max(2 / Math.max(ta.w, ta.h), v); // no upper limit
   const [k, setK] = useState(() => L.kStart);
@@ -98,7 +98,7 @@ export function Round({ q, onDone, last, train, onLock, saved, busy }: { q: Mida
   const r = own && (late ? { ...own, score: 0 } : own);
   return (
     <div class="stack">
-      <div class="mida-tags"><Tag t={q.ref} cls="ref" size={!!r} /><Tag t={q.target} cls="tgt" size={!!r} /></div>
+      <div class="mida-tags"><Tag t={q.ref} cls="ref" size={!!r || refSize} /><Tag t={q.target} cls="tgt" size={!!r} /></div>
       {!r && !train && <TimeLimit onEnd={lock} />}
       <div class="mida-wrap">
       <Stage q={q} zoom={zoom} k={k} setK={(f) => setK((v) => clamp(f(v)))} locked={!!r} guessK={guess} />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { musicPreload, musicPrime } from './paperMusic';
 import { SoundTest } from './SoundTest';
 import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './Mida';
+import { CadenaCard, CadenaPage, useCadena } from './CadenaPage';
 import { fmtSize, MIDA_QS } from './mida';
 import type { MPlay, MQ } from './milio';
 import { Extra, extraLeft, MilioGame, MilioPage, MilioResults, MilioRules } from './Milio';
@@ -149,6 +150,7 @@ function Main() {
   const { data, meId } = useStore();
   const season = useMemo(() => (days ? seasons(days) : null), [days]);
   const [today, setToday] = useState<BoardRow[] | null>(null);
+  const cadena = useCadena(st);
   useEffect(() => {
     if (!st) return;
     api.tvBoard(st.day).then(setToday).catch(() => setToday([]));
@@ -172,6 +174,7 @@ function Main() {
       {st?.kind === 'super' && <SuperSpin day={st.day} />}
       {days && season && meId && <WildCard days={days} season={season} meId={meId} />}
       <TodayCard st={st} />
+      {cadena && <CadenaCard />}
       {api.demo && <DemoTools />}
 
       <section class="card stack">
@@ -753,6 +756,8 @@ function Play() {
   );
 }
 
+const Cadena = () => <CadenaPage st={useTvState()} />;
+
 // ───────────────────────── Day ─────────────────────────
 function Day({ day }: { day: string }) {
   const { meId } = useStore();
@@ -760,6 +765,7 @@ function Day({ day }: { day: string }) {
   const days = useHistory();
   const [items, setItems] = useState<TvReveal[] | null>(null);
   const [plays, setPlays] = useState<TvPlay[] | null>(null);
+  const cadena = useCadena(st);
   const [more, setMore] = useState(false); // trying the millionaire questions left (today only, no points)
   useEffect(() => {
     api.tvItems(day).then(setItems).catch(() => setItems([]));
@@ -800,6 +806,7 @@ function Day({ day }: { day: string }) {
       </div>
 
       {milLeft > 0 && <button class="btn primary block" onClick={() => { setMore(true); window.scrollTo(0, 0); }}>🤓 Provar {milLeft === 1 ? 'la que et queda' : `les ${milLeft} que et queden`} del milionari (no compta)</button>}
+      {mil && cadena && <CadenaCard />}
 
       <section class="stack">
         <h3 class="section-title">Classificació</h3>
@@ -1058,6 +1065,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'entrena') return <Train game={id} key={id ?? ''} />;
   if (p === 'stats') return <Stats />;
   if (p === 'milio' && api.demo) return <MilioPage />; // demo only
+  if (p === 'cadena') return <Cadena />;
   if (p === 'mida' && api.demo) return <MidaPage />; // demo only
   if (p === 'so') return <SoundTest />;
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;
