@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CHAIN_N, MAX_PEOPLE, SPACE, THINGS, chain, chainQs } from './cadena';
+import { CHAIN_N, MAX_PEOPLE, SPACE, THINGS, chain, chainQs, playedNadal } from './cadena';
 import { MIDA_QS } from './mida';
 import { ART, artLen } from './MidaArt';
 import { MH, MW, midaLayout } from './midaLayout';
@@ -37,4 +37,16 @@ it('2000 games: 11 different things, never too similar nor too far apart, and bo
   }
   expect(seen.size).toBe(THINGS.length + SPACE.length); expect(games.size).toBeGreaterThan(1900);
   expect(trips / 2000).toBeGreaterThan(0.2); expect(trips / 2000).toBeLessThan(0.3);
+});
+
+it('the lock: only whoever has answered the whole SuperNadal', () => {
+  const rows = (id: string, n: number, answered = true) => Array.from({ length: n }, () => ({ member_id: id, answered }));
+  const nadal = (finished: boolean) => playedNadal({ day: '2026-12-25', finished }, null, 'a', 13);
+  expect([playedNadal({ day: '2026-12-24', finished: true }, null, 'a', 13), nadal(false), nadal(true)]).toEqual([false, false, true]);
+  const after = (ps: ReturnType<typeof rows>) => playedNadal({ day: '2026-12-26', finished: true }, ps, 'a', 13);
+  expect(after(rows('a', 13))).toBe(true);
+  expect(after(rows('b', 13))).toBe(false); // somebody else played it
+  expect(after([...rows('a', 4), ...rows('b', 13)])).toBe(false); // left half-way
+  expect(after([...rows('a', 12), ...rows('a', 1, false)])).toBe(false);
+  expect(after([])).toBe(false);
 });
