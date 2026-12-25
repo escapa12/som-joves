@@ -2,7 +2,10 @@
 // the object you have just sized becomes the reference of the next one. No clock, no ranking. Pure (tested).
 import { HEIGHTS, MIDA_TOL, type MidaQ, type MidaThing } from './mida';
 
-export const CHAIN_N = 10;
+export const CHAIN_N = 10, NADAL = '2026-12-25';
+/** The lock: every round of the SuperNadal answered. That day, from today's state; afterwards, from the day's results (`plays`). */
+export const playedNadal = (st: { day: string; finished: boolean }, plays: { member_id: string; answered: boolean }[] | null, me: string, rounds: number) =>
+  st.day < NADAL ? false : st.day === NADAL ? st.finished : !!plays && plays.filter((p) => p.member_id === me && p.answered).length >= rounds;
 export interface ChainThing extends MidaThing { id: string; fact: string; person?: boolean }
 const T = (art: string, name: string, dim: string, cm: number, fact: string, more: Partial<ChainThing> = {}): ChainThing => ({ id: art, art, name, dim, cm, fact, ...more });
 const P = (who: string, fact: string): ChainThing => ({ id: who, art: 'person', who, name: who, dim: 'alçada', cm: HEIGHTS[who], fact, person: true });

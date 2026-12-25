@@ -4,30 +4,31 @@ import { Header } from '../../ui/components';
 import { api, useStore } from '../../core/store';
 import { href } from '../../core/router';
 import type { TvState } from '../../core/types';
-import { CHAIN_N, chain, chainQs, type ChainThing } from './cadena';
+import { CHAIN_N, NADAL, chain, chainQs, playedNadal, type ChainThing } from './cadena';
 import { superDef } from './logic';
 import { MusicButton, Round, faceOf } from './MidaPage';
 import { fmtSize, type MidaQ } from './mida';
 import { ART } from './MidaArt';
 import { musicPlay, musicPreload, musicPrime, musicStop } from './paperMusic';
 
-const NADAL = '2026-12-25';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const flat = (art: string) => { const a = ART[art]; return a.m[1] === a.m[3] && a.w > a.h * 1.5; };
 
-/** Has this player finished the SuperNadal? null = still checking. Remembered on the device once it's true. */
+/** Has this player finished the SuperNadal? null = still checking. Asked again for each member; remembered on the device once it's true. */
 export function useCadena(st: TvState | null): boolean | null {
   const { meId } = useStore();
-  const key = 'somjoves-cadena-' + meId;
-  const [ok, setOk] = useState<boolean | null>(() => (api.demo || get(key) ? true : null));
+  const [r, setR] = useState<{ who: string; ok: boolean } | null>(null);
+  const known = api.demo || (!!meId && !!get('somjoves-cadena-' + meId));
   useEffect(() => {
-    if (ok || !st || !meId) return;
-    const yes = (v: boolean) => { if (v) set(key, '1'); setOk(v); };
-    if (st.day <= NADAL) return yes(st.day === NADAL && st.finished);
-    api.tvResults(NADAL).then((ps) => yes(ps.filter((p) => p.member_id === meId && p.answered).length >= superDef(NADAL).rounds)).catch(() => {});
-  }, [st?.day, st?.finished, meId]);
-  return ok;
+    if (known || !st || !meId) return;
+    let live = true;
+    const yes = (ok: boolean) => { if (!live) return; if (ok) set('somjoves-cadena-' + meId, '1'); setR({ who: meId, ok }); };
+    if (st.day <= NADAL) yes(playedNadal(st, null, meId, superDef(NADAL).rounds));
+    else api.tvResults(NADAL).then((ps) => yes(playedNadal(st, ps, meId, superDef(NADAL).rounds))).catch(() => {});
+    return () => { live = false; };
+  }, [st?.day, st?.finished, meId, known]);
+  return known ? true : r && r.who === meId ? r.ok : null;
 }
 
 export function CadenaCard() {
