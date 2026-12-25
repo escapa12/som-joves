@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { musicPreload, musicPrime, musicStop } from './paperMusic';
 import { SoundTest } from './SoundTest';
 import { MidaIntro, MidaPage, MusicButton, Round as MidaRound, useMidaMusic } from './MidaPage';
+import { CadenaCard, CadenaPage, useCadena } from './CadenaPage';
 import { fmtSize, MIDA_QS } from './mida';
 import type { MPlay, MQ } from './milio';
 import { GeoLab } from './GeoLab';
@@ -152,6 +153,7 @@ function Main() {
   const { data, meId } = useStore();
   const season = useMemo(() => (days ? seasons(days) : null), [days]);
   const [today, setToday] = useState<BoardRow[] | null>(null);
+  const cadena = useCadena(st);
   useEffect(() => {
     if (!st) return;
     api.tvBoard(st.day).then(setToday).catch(() => setToday([]));
@@ -175,6 +177,7 @@ function Main() {
       {st?.kind === 'super' && <SuperSpin day={st.day} />}
       {days && season && meId && <WildCard days={days} season={season} meId={meId} />}
       <TodayCard st={st} />
+      {cadena && <CadenaCard />}
       {api.demo && <DemoTools />}
 
       <section class="card stack">
@@ -397,6 +400,7 @@ function SuperLab({ flags }: { flags: boolean }) {
           </div>
         </div>
       ))}
+      <CadenaCard />
       <div class="card stack tight">
         <b>📅 Dies sencers</b>
         <span class="small muted">Amb la ruleta, les dues proves i la classificació. Els rivals són inventats.</span>
@@ -811,6 +815,8 @@ function Play() {
   );
 }
 
+const Cadena = () => <CadenaPage st={useTvState()} />;
+
 // ───────────────────────── Day ─────────────────────────
 function Day({ day }: { day: string }) {
   const { meId } = useStore();
@@ -818,6 +824,7 @@ function Day({ day }: { day: string }) {
   const days = useHistory();
   const [items, setItems] = useState<TvReveal[] | null>(null);
   const [plays, setPlays] = useState<TvPlay[] | null>(null);
+  const cadena = useCadena(st);
   const [more, setMore] = useState(false); // trying the millionaire questions left (today only, no points)
   useEffect(() => {
     api.tvItems(day).then(setItems).catch(() => setItems([]));
@@ -858,6 +865,7 @@ function Day({ day }: { day: string }) {
       </div>
 
       {milLeft > 0 && <button class="btn primary block" onClick={() => { setMore(true); window.scrollTo(0, 0); }}>🤓 Provar {milLeft === 1 ? 'la que et queda' : `les ${milLeft} que et queden`} del milionari (no compta)</button>}
+      {mil && cadena && <CadenaCard />}
 
       <section class="stack">
         <h3 class="section-title">Classificació</h3>
@@ -1120,6 +1128,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'mida' && api.demo) return <MidaPage test={id === 'test'} key={id ?? ''} />;
   if (p === 'geo' && api.demo) return <GeoLab />;
   if (p === 'signe' && api.demo) return <SignePage mode={id === 'test' ? 'test' : id === 'entrena' ? 'train' : 'official'} key={id ?? ''} />;
+  if (p === 'cadena') return <Cadena />;
   if (p === 'so') return <SoundTest />;
   if (p === 'veu') return <VoicePage />; // hidden page: voice test for a future game
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;

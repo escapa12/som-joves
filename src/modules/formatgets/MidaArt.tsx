@@ -1,6 +1,7 @@
 // Drawings for «La mida importa». Each one lives in its own w × h box standing on y = h; `m` = the measured segment
 // [x0, y0, x1, y1] (vertical or horizontal), whose length is the object's size.
 import type { ComponentChildren } from 'preact';
+import { MORE } from './MidaArtMore';
 
 export interface Art { w: number; h: number; m: [number, number, number, number]; /** handle position across the width, 0–1 (default: centre) */ hx?: number; draw: (who?: string, face?: string | null) => ComponentChildren }
 const O = '#15121f'; // outline
@@ -18,6 +19,7 @@ const Finger = ({ x, y, h, r = 0 }: { x: number; y: number; h: number; r?: numbe
 );
 
 export const ART: Record<string, Art> = {
+  ...MORE,
   padel: { w: 66, h: 66, m: [0, -9, 66, -9], draw: () => (
     <><circle cx={33} cy={33} r={32} fill="#d6ec3b" {...ol} stroke-width={2} />
       <path d="M12 10q18 22 0 46M54 10q-18 22 0 46" fill="none" stroke="#fff" stroke-width={3.5} /></>) },

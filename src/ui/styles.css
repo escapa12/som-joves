@@ -619,3 +619,4 @@ body.tv-noscroll { overflow: hidden; }
 
 /* laboratori de Superdiumenge */
 .lab-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; } .lab-pair b { font-size: .8rem; white-space: nowrap; letter-spacing: -.01em; } .lab-pair .btn { display: grid; gap: .1rem; align-content: center; justify-items: center; text-align: center; padding: .55rem .2rem; min-width: 0; } .lab-pair small { font-weight: 500; font-size: .74rem; line-height: 1.2; opacity: .85; }
+.cad-thumb { width: 40px; height: 40px; flex: none; } .cad-row { min-height: 44px; } .cad-card { color: inherit; text-decoration: none; }
