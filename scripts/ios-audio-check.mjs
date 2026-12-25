@@ -36,9 +36,10 @@ async function swipe(p) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await p.waitForTimeout(3500);
 }
-async function login(b) {
+async function login(b, today = false) { // the old games on a fixed ordinary day: on a real Superdiumenge the demo changes
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage(); await p.addInitScript(SHIM);
+  if (!today) await p.addInitScript(() => { const off = new Date('2026-12-22T12:00:00Z').getTime() - Date.now(), D = Date; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off); } static now() { return D.now() + off; } }; });
   await p.goto(URL0 + '/#/formatgets'); await p.waitForTimeout(1000);
   await p.getByText('Escarpa', { exact: true }).tap(); await p.waitForTimeout(500);
   const ins = p.locator('input'); for (let k = 0; k < await ins.count(); k++) await ins.nth(k).fill('1234');
@@ -75,7 +76,7 @@ try {
     await p.context().close();
   }
   { // SuperNadal, start to finish: each game's own track must start from its button's tap
-    const p = await login(b), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+    const p = await login(b, true), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
     const shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); };
     const track = () => p.evaluate(() => (window.__now ?? []).map((x) => Math.round(x)));
     await p.evaluate(() => { const st = AudioBufferSourceNode.prototype.start, sp = AudioBufferSourceNode.prototype.stop; window.__now = []; AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop) { this.__d = this.loopEnd - this.loopStart; window.__now.push(this.__d); } return st.apply(this, a); }; AudioBufferSourceNode.prototype.stop = function (...a) { if (this.loop) window.__now = window.__now.filter((x) => x !== this.__d); return sp.apply(this, a); }; });
@@ -98,6 +99,17 @@ try {
       await p.locator('.tv-result button').tap(); await p.waitForTimeout(500);
     }
     await p.waitForTimeout(900); await shot('5'); check((await track()).length === 0 && !errs.length, 'SuperNadal: partida sencera sense errors ' + errs.join(' '));
+    const btn = p.locator('button', { hasText: 'del milionari (no compta)' }), pts = () => p.evaluate(() => [...document.querySelectorAll('.tv-pts')].map((x) => x.textContent).join());
+    if (await btn.count()) { // the questions left, from the results
+      const t = await btn.textContent(), left = Number(t.match(/les (\d+)/)?.[1] ?? 1), before = await pts();
+      await btn.tap(); await p.waitForTimeout(500);
+      await p.locator('.mil-opts button').first().tap(); await p.waitForTimeout(500); await shot('6'); await p.getByText('Deixar-ho').tap(); await p.waitForTimeout(600);
+      check((await btn.textContent()).includes(left === 2 ? 'la que et queda' : `les ${left - 1} que`), 'Resultats: en queda una menys');
+      await btn.tap(); await p.waitForTimeout(500);
+      for (let k = 1; k < left; k++) { await p.locator('.mil-opts button').first().tap(); await p.waitForTimeout(300); await p.locator('button.primary').tap(); await p.waitForTimeout(300); }
+      await p.getByText('Tornar', { exact: true }).tap(); await p.waitForTimeout(600);
+      check((await btn.count()) === 0 && (await pts()) === before && !errs.length, 'Resultats: sense preguntes pendents, sense botó i amb els mateixos punts ' + errs.join(' '));
+    } else check(false, 'Resultats: falta el botó de les preguntes pendents');
     await p.context().close();
   }
 } finally { await b.close(); }
