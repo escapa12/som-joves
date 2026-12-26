@@ -139,15 +139,15 @@ function train(ex: { v: Float32Array; w: number }[], words: number): (v: Float32
 }
 const top = (s: number[]) => s.indexOf(Math.max(...s));
 
-/** From the raw take to one word per beat. ghosts = beats of silence where somebody was heard. */
-export function listen(x: Float32Array, beats: number[], rests: number[], beat: number) {
+/** From the raw take to one word per beat. `beat` = length of a beat, the shortest one if the tempo changes; `lens` = then, the length of each. ghosts = beats of silence where somebody was heard. */
+export function listen(x: Float32Array, beats: number[], rests: number[], beat: number, lens?: number[]) {
   const f = features(x);
   let lv = levels(f, beats, rests, beat);
   const lag = findLag(f, beats, beat), calm = rests.map((t) => t + lag + beat * 0.15);
   lv = levels(f, beats.map((t) => t + lag), calm, beat);
   const quiet = calm.flatMap((t) => Array.from({ length: F(beat * 0.75) }, (_, i) => F(t) + i)).filter((i) => i >= 0 && i < f.n);
   const c = cepstra(f, lv, quiet);
-  return { words: beats.map((t) => word(f, c, t + lag, beat, lv)), ghosts: rests.filter((t) => word(f, c, t + lag, beat, lv).spoke).length, lv, lag };
+  return { words: beats.map((t, i) => word(f, c, t + lag, lens?.[i] ?? beat, lv)), ghosts: rests.filter((t) => word(f, c, t + lag, beat, lv).spoke).length, lv, lag };
 }
 
 export interface Sample { word: number; v: Float32Array[] }

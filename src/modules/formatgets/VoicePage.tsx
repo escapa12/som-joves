@@ -10,15 +10,16 @@ import { groove } from './groove';
 
 declare const __BUILD__: string;
 const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }, { say: 'Pol', nick: 'DjNovita' }, { say: 'Pau', nick: 'Fletxa Bava' }];
-const BPM = 103, B = 60 / BPM, BAR = 4;
+/** The round starts slow and each row goes a bit faster (Arnau, 2026-12-26); the break before it is already at its speed, to catch it. */
+const BPM = 92, FASTER = 6, BAR = 4;
 const face = (w: number) => getState().data.members.find((m) => m.nickname === WORDS[w].nick);
 
 /** One beat to sing. show = the face, and always the name to sing; text = the name written under it (a false friend if it's another one); red = the lie is marked. */
 export interface Cell { beat: number; show: number; text: number; red?: boolean }
-interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number }
+export interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number; /** when each beat starts, in seconds (the last one = the end) */ at: number[]; /** speed of each row */ bpm: number[] }
 /** Rows of n beats with a 4-beat break before each one (the new row is already on screen: time to read it). */
-function layout(rows: Omit<Cell, 'beat'>[][]): Plan {
-  const out: Plan = { cells: [], rows: [], rests: [], beats: 0 };
+export function layout(rows: Omit<Cell, 'beat'>[][], faster = 0): Plan {
+  const out: Plan = { cells: [], rows: [], rests: [], beats: 0, at: [0], bpm: rows.map((_, i) => BPM + i * faster) };
   let b = BAR;
   for (const r of rows) {
     const l = r.map((c, k) => ({ ...c, beat: b + k }));
@@ -27,6 +28,8 @@ function layout(rows: Omit<Cell, 'beat'>[][]): Plan {
     b += BAR;
   }
   out.beats = b;
+  // beat → the row it belongs to (its break included; the last break keeps the last speed)
+  for (let k = 0; k < b; k++) { const r = out.rows.findIndex((l) => k <= l[l.length - 1].beat); out.at.push(out.at[k] + 60 / out.bpm[r < 0 ? rows.length - 1 : r]); }
   return out;
 }
 const plain = (l: number[]) => l.map((w) => ({ show: w, text: w }));
@@ -40,7 +43,7 @@ function round(): Plan {
     const bad = mix([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, many);
     return any().map((show, k) => (bad.includes(k) ? { show, text: (show + 1 + Math.floor(Math.random() * (n - 1))) % n, red } : { show, text: show }));
   };
-  return layout([plain([a[0], a[0], a[0], a[0], a[1], a[1], a[1], a[1]]), plain([b[0], b[0], b[1], b[1], b[2], b[2], b[3], b[3]]), plain(any()), lies(3, true), lies(4, false), lies(5, false)]);
+  return layout([plain([a[0], a[0], a[0], a[0], a[1], a[1], a[1], a[1]]), plain([b[0], b[0], b[1], b[1], b[2], b[2], b[3], b[3]]), plain(any()), lies(3, true), lies(4, false), lies(5, false)], FASTER);
 }
 
 // ── sound: the tune is in groove.ts; here, the raw recording ──
@@ -126,17 +129,17 @@ export function VoicePage() {
       const off = await tap(c, g.stream!, (f, x) => { blocks.push([f, x]); let s = 0; for (const v of x) s += v * v; peak = Math.max(peak * 0.9, Math.sqrt(s / x.length)); });
       if (run !== g.run) { off(); return null; }
       setPlan(p); setBeat(-1); setStep(on); window.scrollTo(0, 0);
-      const t0 = c.currentTime + 0.35, end = t0 + p.beats * B, mute = groove(c, t0, B, p.beats, p.rows, phones);
+      const t0 = c.currentTime + 0.35, end = t0 + p.at[p.beats], mute = groove(c, t0, p, phones);
       g.stop = () => { mute(); off(); };
       const late = (c as any).outputLatency || c.baseLatency || 0;
       while (c.currentTime < end) {
         if (run !== g.run) return null;
         if (c.state !== 'running' || document.hidden) throw new Error('tall');
-        setBeat(Math.floor((c.currentTime - late - t0) / B)); setLevel(peak);
+        { const now = c.currentTime - late - t0; let k = -1; while (k + 1 < p.beats && p.at[k + 1] <= now) k++; setBeat(k); } setLevel(peak);
         await wait(25);
       }
       g.stop(); g.stop = null;
-      const x = new Float32Array(Math.ceil((p.beats * B + 0.5) * c.sampleRate)), f0 = Math.round(t0 * c.sampleRate);
+      const x = new Float32Array(Math.ceil((p.at[p.beats] + 0.5) * c.sampleRate)), f0 = Math.round(t0 * c.sampleRate);
       let got = 0;
       for (const [f, b] of blocks) for (let i = 0; i < b.length; i++) { const k = f - f0 + i; if (k >= 0 && k < x.length) { x[k] = b[i]; got++; } }
       if (got < x.length * 0.8) throw new Error('buit');
@@ -157,14 +160,14 @@ export function VoicePage() {
   const train = async () => {
     const p = TRAIN(), x = await record(p, 'train');
     if (!x) return;
-    const r = learn(x, p.cells.map((c) => ({ t: c.beat * B, word: c.show })), p.rests.map((b) => b * B), B, WORDS.length);
+    const r = learn(x, p.cells.map((c) => ({ t: p.at[c.beat], word: c.show })), p.rests.map((b) => p.at[b]), 60 / BPM, WORDS.length);
     if (r.bad.length) g.retry++;
     g.train = x; g.samples = r.samples; setBad(r.bad); setStep('trained');
   };
   const sing = async () => {
     const p = round(), x = await record(p, 'sing');
     if (!x) return;
-    const r = listen(x, p.cells.map((c) => c.beat * B), p.rests.map((b) => b * B), B);
+    const r = listen(x, p.cells.map((c) => p.at[c.beat]), p.rests.map((b) => p.at[b]), 60 / Math.max(...p.bpm), p.cells.map((c) => p.at[c.beat + 1] - p.at[c.beat]));
     g.ghosts = r.ghosts; g.rests = p.rests.length;
     g.done = false; g.take = { x, lag: r.lag }; g.snr = r.lv.voice - r.lv.bg;
     const h = judge(r.words, g.samples, WORDS.length, p.cells.map((c) => c.show), p.cells.map((c) => c.text));
@@ -176,8 +179,8 @@ export function VoicePage() {
     const c = g.c, t = g.take; if (!c || !t) return;
     if (c.state !== 'running') c.resume().catch(() => {});
     try { g.src?.stop(); } catch { /* already over */ }
-    const at = (i: number) => rows[i].c.beat * B + t.lag, from = Math.max(0, at(a) - 0.1);
-    const x = t.x.slice(Math.round(from * 16000), Math.round((at(b) + B + 0.05) * 16000)); let max = 0.01; for (const v of x) max = Math.max(max, Math.abs(v));
+    const at = (i: number, k = 0) => plan!.at[rows[i].c.beat + k] + t.lag, from = Math.max(0, at(a) - 0.1);
+    const x = t.x.slice(Math.round(from * 16000), Math.round((at(b, 1) + 0.05) * 16000)); let max = 0.01; for (const v of x) max = Math.max(max, Math.abs(v));
     const buf = c.createBuffer(1, Math.max(1, x.length), 16000); buf.getChannelData(0).set(x.map((v) => (v / max) * 0.9));
     const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(); g.src = s;
     const t0 = c.currentTime; let id = 0;
@@ -196,8 +199,8 @@ export function VoicePage() {
   };
   const save = () => {
     if (!g.train || !g.take) return;
-    const plan = { phones, bpm: BPM, words: WORDS.map((w) => w.say), train: g.train.length, ua: navigator.userAgent, round: rows.map((q) => [q.c.beat, q.c.show, q.h.heard, q.real, q.c.text]) };
-    const a = document.createElement('a'); a.href = URL.createObjectURL(wav([g.train, g.take.x], plan)); a.download = `prova-de-veu-${phones ? 'auriculars' : 'altaveu'}.wav`; a.click();
+    const meta = { phones, bpm: plan!.bpm, words: WORDS.map((w) => w.say), train: g.train.length, ua: navigator.userAgent, round: rows.map((q) => [q.c.beat, q.c.show, q.h.heard, q.real, q.c.text]) };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(wav([g.train, g.take.x], meta)); a.download = `prova-de-veu-${phones ? 'auriculars' : 'altaveu'}.wav`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
   const finish = (l: Row[]) => {
@@ -258,11 +261,12 @@ export function VoicePage() {
           <button class="btn primary block" disabled={busy} onClick={train}>{busy ? '…' : '🎙️ Començar'}</button>
           <p class="small muted" style={{ margin: 0 }}>Et demanarà permís per al micròfon. La gravació no surt del teu mòbil i s'esborra en tancar la pàgina.</p>
           <p class="small muted" style={{ margin: 0 }}>Quan soni, digues cada nom quan s'il·lumina la seva cara: {WORDS.map((w) => w.say).join(', ')}.</p>
+          <p class="small muted" style={{ margin: 0 }}>A la ronda, cada fila va una mica més ràpida. La melodia d'abans de cada fila ja va a la velocitat nova: fes-la servir per agafar el ritme.</p>
         </div>
       )}
       {recording && plan && (
         <div class="stack voc">
-          <div class="row small-gap"><b class="grow">{step === 'train' ? `Aprenent la teva veu · ${now + 1}/${plan.rows.length}` : `Ronda · ${now + 1}/${plan.rows.length}`}</b><span class="voc-rec">● Gravant</span></div>
+          <div class="row small-gap"><b class="grow">{step === 'train' ? `Aprenent la teva veu · ${now + 1}/${plan.rows.length}` : `Ronda · ${now + 1}/${plan.rows.length}${now ? ' · 🏃 més ràpid' : ''}`}</b><span class="voc-rec">● Gravant</span></div>
           <div class="voc-count">{beat < 0 ? 'Prepara\'t' : beat < BAR ? BAR - beat : beat < plan.rows[now][0].beat ? plan.rows[now][0].beat - beat : <>&nbsp;</>}</div>
           <div class="voc-grid">{plan.rows[now].map((c) => (
             <div class={'voc-cell' + (c.beat === beat ? ' on' : c.beat < beat ? ' past' : '')}>
