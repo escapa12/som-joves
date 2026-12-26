@@ -1,9 +1,12 @@
-// The rounds of «sing the names» (#/formatgets/veu): who, in which order, what is written under each face and how fast. Pure (tested).
-export const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }, { say: 'Pol', nick: 'DjNovita' }, { say: 'Pau', nick: 'Fletxa Bava' }, { say: 'Aniol', nick: 'Aniol' }, { say: 'Carbó', nick: 'KarbonEnergy' }];
+// The rounds of «sing the names»: who, in which order, what is written under each picture and how fast. Pure (tested).
+// Two sets that share no word: REAL = the game (#/formatgets/noms, Arnau 2026-12-26) and TEST = the voice test for friends
+// (#/formatgets/veu): other words, as hard to tell apart, so that trying the recognition doesn't train anybody for the game.
+export interface Word { say: string; /** a member's face */ nick?: string; emoji?: string; /** drawn in VoicePage */ foot?: boolean }
+export interface Level { name: string; emoji: string; about: string; words: Word[]; faster: number; rows: (r: Row) => Face[][] }
 export const BPM = 96, BAR = 4;
 
-/** One beat to sing. show = the face, and always the name to sing; text = the name written under it (a false friend if it's another one); red = the lie is marked. */
-export interface Cell { beat: number; show: number; text: number; red?: boolean; /** no name under the face */ hide?: boolean }
+/** One beat to sing. show = the picture, and always the word to sing (index in the level's words); text = the one written under it (a false friend if it's another one). */
+export interface Cell { beat: number; show: number; text: number; /** the lie is marked */ red?: boolean; /** nothing written */ hide?: boolean; /** no picture: read the word */ bare?: boolean }
 type Face = Omit<Cell, 'beat'>;
 export interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number; /** when each beat starts, in seconds (the last one = the end) */ at: number[]; /** speed of each row */ bpm: number[] }
 /** Rows of n beats with a 4-beat break before each one (the new row is already on screen: time to read it). Each row goes `faster` BPM
@@ -24,34 +27,48 @@ export function layout(rows: Face[][], faster = 0): Plan {
 }
 export const plain = (l: number[]): Face[] => l.map((w) => ({ show: w, text: w }));
 const blind = (l: number[]): Face[] => plain(l).map((q) => ({ ...q, hide: true }));
-export const TRAIN = () => layout(WORDS.map((_, w) => plain([w, w, w, w])));
+const bare = (l: number[]): Face[] => plain(l).map((q) => ({ ...q, bare: true }));
+/** Learning the four words of a level: 4 times each, then all of them mixed, as they will be sung. */
+export const TRAIN = () => layout([...[0, 1, 2, 3].map((w) => plain([w, w, w, w])), plain([0, 1, 2, 3]), plain([2, 0, 3, 1])]);
 
-/** Three rounds (Arnau, 2026-12-26). All start 4 + 4, then 2 by 2, and speed up little by little. */
-export const ROUNDS = [
-  { name: 'Escalfament', emoji: '🙂', people: 4, about: '5 files i 4 noms. A les dues últimes ja no hi ha noms escrits, només cares.' },
-  { name: 'Amb mentides', emoji: '😈', people: 6, about: '7 files i 6 noms, més ràpida. Primer desapareixen els noms escrits i després tornen, però alguns són mentida: primer en vermell, després sense avisar.' },
-  { name: 'Embarbussament', emoji: '🔥', people: 8, about: '7 files i 8 noms, la més ràpida. Els mateixos noms van i tornen, i al final gairebé tot el que hi ha escrit és mentida.' },
-] as const;
-
-export function round(which: number, rnd: () => number = Math.random): Plan {
+/** Patterns over four words. All shuffled, none of them just random: names that go away and come back. */
+function row(rnd: () => number) {
   const mix = <T,>(l: T[]): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const people = Array.from({ length: ROUNDS[which].people }, (_, w) => w), n = people.length;
-  /** Everybody comes out: each call hands out the next ones of a shuffled pack. */
-  let pack: number[] = [];
-  const take = (k: number) => { const out: number[] = []; while (out.length < k) { if (!pack.length) pack = mix(people); const i = pack.findIndex((w) => !out.includes(w)); if (i < 0) { pack = mix(people.filter((w) => !out.includes(w))); continue; } out.push(pack.splice(i, 1)[0]); } return out; };
-  const by4 = () => { const [a, b] = take(2); return [a, a, a, a, b, b, b, b]; };
-  const by2 = () => take(4).flatMap((w) => [w, w]);
-  const any = () => { const r: number[] = []; while (r.length < 8) { const w = people[Math.floor(rnd() * n)]; if (w !== r[r.length - 1]) r.push(w); } return r; };
-  /** Back and forth: one name keeps coming back between the others («Willy, Marqui, Willy, Pere, Willy…»). */
-  const pivot = () => { const [a, b, c, d] = take(4); return [a, b, a, c, a, d, a, b]; };
-  const swing = () => { const [a, b, c] = take(3); return [a, b, a, b, a, c, a, c]; };
-  const mirror = () => { const [a, b, c] = take(3); return [a, b, b, a, c, a, a, c]; };
-  /** `many` false names, taken from the row itself when possible: the ones that trip you up. */
-  const lies = (l: number[], many: number, red = false): Face[] => {
-    const bad = mix(l.map((_, k) => k)).slice(0, many);
-    return l.map((show, k) => { if (!bad.includes(k)) return { show, text: show }; const near = [...new Set(l)].filter((w) => w !== show), far = people.filter((w) => w !== show); const from = rnd() < 0.7 && near.length ? near : far; return { show, text: from[Math.floor(rnd() * from.length)], red }; });
+  const pat = (p: string) => { const m = mix([0, 1, 2, 3]); return [...p].map((c) => m[c.charCodeAt(0) - 65]); };
+  let first: number[] = [];
+  return {
+    by4: () => { first = pat('AAAABBBB'); return first; },
+    by2: () => pat('AABBCCDD'),
+    swing: () => pat('ABABCDCD'),
+    pivot: () => pat('ABACADAB'),
+    mirror: () => pat('ABBACDDC'),
+    mess: () => pat(['ABCDBADC', 'ABCADCBD', 'ACBDCADB'][Math.floor(rnd() * 3)]),
+    /** `many` false words. `pairs` = who gets whose name more often (the ones that sound alike). */
+    lies: (l: number[], many: number, red = false, pairs: number[] = []): Face[] => {
+      const bad = mix(l.map((_, k) => k)).slice(0, many);
+      return l.map((show, k) => { if (!bad.includes(k)) return { show, text: show }; const other = [0, 1, 2, 3].filter((w) => w !== show); return { show, text: pairs.length && rnd() < 0.7 ? pairs[show] : other[Math.floor(rnd() * 3)], red }; });
+    },
+    /** Takes the picture away from `many` of the cells that tell the truth. */
+    strip: (l: Face[], many: number): Face[] => { const ok = mix(l.map((_, k) => k).filter((k) => l[k].show === l[k].text)).slice(0, many); return l.map((q, k) => (ok.includes(k) ? { ...q, bare: true } : q)); },
   };
-  if (which === 0) return layout([plain(by4()), plain(by2()), plain(swing()), blind(by2()), blind(any())], 4); // 96 → 112
-  if (which === 1) return layout([plain(by4()), plain(by2()), blind(any()), blind(any()), lies(any(), 3, true), lies(any(), 4), lies(any(), 5)], 6); // 96 → 132
-  return layout([plain(by4()), plain(by2()), plain(swing()), blind(pivot()), lies(mirror(), 4), lies(pivot(), 5), lies(take(8), 6)], 7); // 96 → 138
 }
+type Row = ReturnType<typeof row>;
+
+export const REAL: Level[] = [
+  { name: 'Fàcil', emoji: '🙂', about: '5 files. Sense trampes: el nom escrit és sempre el bo.', faster: 4,
+    words: [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Uri', nick: 'KarbonEnergy' }, { say: 'Arni', nick: 'Escarpa' }, { say: 'Roc', nick: 'Roc' }],
+    rows: (r) => [r.by4(), r.by2(), r.swing(), r.pivot(), r.mess()].map(plain) },
+  { name: 'Mitjà', emoji: '😈', about: '6 files. Una sense noms escrits i, després, noms que menteixen: primer en vermell, després sense avisar.', faster: 6,
+    words: [{ say: 'Pau', nick: 'Fletxa Bava' }, { say: 'Pol', nick: 'DjNovita' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Peu', foot: true }],
+    rows: (r) => [plain(r.by4()), plain(r.by2()), blind(r.swing()), r.lies(r.mirror(), 2, true, [1, 0, 3, 2]), r.lies(r.pivot(), 3, false, [1, 0, 3, 2]), r.lies(r.mess(), 4, false, [1, 0, 3, 2])] },
+  { name: 'Difícil', emoji: '🔥', about: '7 files, la més ràpida. Desapareixen els noms, després les cares, i al final tot barrejat i ple de mentides.', faster: 7,
+    words: [{ say: 'Marqui', nick: 'Markina' }, { say: 'Marc', nick: 'Granate' }, { say: 'Monki', nick: 'MonkiBusiness' }, { say: 'Martí', nick: 'Hanamichi' }],
+    rows: (r) => [plain(r.by4()), plain(r.by2()), blind(r.pivot()), bare(r.mirror()), r.lies(r.swing(), 4, false, [3, 0, 0, 1]), r.lies(r.pivot(), 5, false, [3, 0, 0, 1]), r.strip(r.lies(r.mess(), 5, false, [3, 0, 0, 1]), 2)] },
+];
+const quick = (r: Row): Face[][] => [plain(r.by4()), plain(r.by2()), plain(r.swing()), r.lies(r.mess(), 3)];
+export const TEST: Level[] = [
+  { name: 'Paraules diferents', emoji: '1️⃣', about: '4 files curtes. Per escalfar.', faster: 5, words: [{ say: 'Gat', emoji: '🐱' }, { say: 'Lluna', emoji: '🌙' }, { say: 'Foca', emoji: '🦭' }, { say: 'Sol', emoji: '☀️' }], rows: quick },
+  { name: 'Paraules curtes', emoji: '2️⃣', about: '4 files amb paraules que s\'assemblen.', faster: 9, words: [{ say: 'Nou', emoji: '9️⃣' }, { say: 'Nas', emoji: '👃' }, { say: 'Nen', emoji: '👶' }, { say: 'Neu', emoji: '❄️' }], rows: quick },
+  { name: 'Embarbussament', emoji: '3️⃣', about: '4 files, les més ràpides i les que més costen de distingir.', faster: 14, words: [{ say: 'Barca', emoji: '⛵' }, { say: 'Bar', emoji: '🍻' }, { say: 'Boira', emoji: '🌫️' }, { say: 'Bastó', emoji: '🦯' }], rows: quick },
+];
+export const round = (l: Level, rnd: () => number = Math.random): Plan => layout(l.rows(row(rnd)), l.faster);

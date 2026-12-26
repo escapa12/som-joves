@@ -384,7 +384,7 @@ function SuperLab({ flags }: { flags: boolean }) {
     { e: '🤑', name: 'Qui vol ser milionari?', cat: '🧠 Seny', test: ['Nivell, sense temps', to('milio/test')], train: ['Partida amb preguntes de mostra', to('milio')], official: 'Secret fins al 25' },
     { e: '📏', name: 'La mida importa', cat: '🔥 Rauxa', train: ['5 exemples sense temps', () => { musicPrime(); to('mida/test')(); }], official: ['Les 12 del dia 25', to('mida')] },
     { e: '➗', name: 'El signe perdut', cat: '🧠 Seny', test: ['6 operacions, dibuix o botons', to('signe/test')], train: ['20 a l\'atzar', to('signe/entrena')], official: ['Les 20 del dia', to('signe')] },
-    { e: '🎤', name: 'Cantar els noms', cat: '🔥 Rauxa', test: ['Prova de veu', to('veu')], official: 'Encara no està fet' },
+    { e: '🎤', name: 'Cantar els noms', cat: '🔥 Rauxa', test: ['Prova de veu, amb nota', to('veu')], official: ['Els 3 nivells', to('noms')] },
   ];
   if (flags) return <div class="page"><Header title="🏳️ Banderes · entrenament" back="formatgets/super" /><div class="card tv-intro"><FlagsIntro /></div><a class="btn block" href={href('formatgets/super')}>Tornar a les proves</a></div>;
   return (
@@ -1130,7 +1130,8 @@ function Page({ path }: { path: string[] }) {
   if (p === 'signe' && api.demo) return <SignePage mode={id === 'test' ? 'test' : id === 'entrena' ? 'train' : 'official'} key={id ?? ''} />;
   if (p === 'cadena') return <Cadena />;
   if (p === 'so') return <SoundTest />;
-  if (p === 'veu') return <VoicePage />; // hidden page: voice test for a future game
+  if (p === 'noms' && api.demo) return <VoicePage real key="noms" />; // the game itself, not official yet
+  if (p === 'veu') return <VoicePage key="veu" />; // hidden page: voice test for a future game
   if (p === 'dies') return <AllDays page={Math.max(1, Number(id) || 1)} key={id ?? '1'} />;
   return <Main />;
 }
