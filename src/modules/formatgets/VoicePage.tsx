@@ -6,13 +6,15 @@ import { Avatar, Header } from '../../ui/components';
 import { isIOS, isStandalone, setPlaybackSession } from './sound';
 import { crossed, judge, learn, listen, to16k, type Heard, type Sample } from './voice';
 
+import { groove } from './groove';
+
 declare const __BUILD__: string;
 const WORDS = [{ say: 'Willy', nick: 'WillyBux' }, { say: 'Marqui', nick: 'Markina' }, { say: 'Pere', nick: 'Pere3' }, { say: 'Roc', nick: 'Roc' }, { say: 'Pol', nick: 'DjNovita' }, { say: 'Pau', nick: 'Fletxa Bava' }];
 const BPM = 103, B = 60 / BPM, BAR = 4;
 const face = (w: number) => getState().data.members.find((m) => m.nickname === WORDS[w].nick);
 
 /** One beat to sing. show = the face, and always the name to sing; text = the name written under it (a false friend if it's another one); red = the lie is marked. */
-interface Cell { beat: number; show: number; text: number; red?: boolean }
+export interface Cell { beat: number; show: number; text: number; red?: boolean }
 interface Plan { cells: Cell[]; rows: Cell[][]; rests: number[]; beats: number }
 /** Rows of n beats with a 4-beat break before each one (the new row is already on screen: time to read it). */
 function layout(rows: Omit<Cell, 'beat'>[][]): Plan {
@@ -41,24 +43,7 @@ function round(): Plan {
   return layout([plain([a[0], a[0], a[0], a[0], a[1], a[1], a[1], a[1]]), plain([b[0], b[0], b[1], b[1], b[2], b[2], b[3], b[3]]), plain(any()), lies(3, true), lies(4, false), lies(5, false)]);
 }
 
-// ── sound: a small drum loop (kick, clap and hi-hat: it stays out of the voice's frequencies) and raw recording ──
-function groove(c: AudioContext, t0: number, beats: number, loud: number): () => void {
-  const out = c.createGain(); out.gain.value = loud; out.connect(c.destination);
-  const nb = c.createBuffer(1, c.sampleRate * 0.2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const env = (at: number, v: number, len: number) => { const g = c.createGain(); g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); g.connect(out); return g; };
-  const tone = (at: number, f0: number, f1: number, v: number, len: number, type: OscillatorType = 'sine') => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len * 0.6); o.connect(env(at, v, len)); o.start(at); o.stop(at + len); };
-  const hiss = (at: number, freq: number, v: number, len: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = nb; f.type = 'highpass'; f.frequency.value = freq; s.connect(f).connect(env(at, v, len)); s.start(at); s.stop(at + len); };
-  const bass = [55, 55, 65.4, 49];
-  for (let b = 0; b < beats; b++) {
-    const at = t0 + b * B;
-    if (b < BAR) { tone(at, b ? 1000 : 1500, b ? 1000 : 1500, 0.3, 0.07, 'square'); continue; } // count-in
-    tone(at, 150, 48, 0.9, 0.2);
-    tone(at + B / 2, bass[Math.floor(b / 4) % 4] * 2, bass[Math.floor(b / 4) % 4] * 2, 0.35, B * 0.4, 'triangle');
-    if (b % 2) hiss(at, 5000, 0.3, 0.1);
-    hiss(at + B / 2, 8000, 0.18, 0.05);
-  }
-  return () => { try { out.disconnect(); } catch { /* ignore */ } };
-}
+// ── sound: the tune is in groove.ts; here, the raw recording ──
 const WORKLET = `registerProcessor('tap',class extends AudioWorkletProcessor{process(i){const x=i[0]&&i[0][0];if(x)this.port.postMessage([currentFrame,x.slice(0)]);return true}})`;
 /** Records the microphone sample by sample on the context's own clock, so every beat can be found in it. */
 async function tap(c: AudioContext, stream: MediaStream, sink: (frame: number, x: Float32Array) => void): Promise<() => void> {
@@ -141,7 +126,7 @@ export function VoicePage() {
       const off = await tap(c, g.stream!, (f, x) => { blocks.push([f, x]); let s = 0; for (const v of x) s += v * v; peak = Math.max(peak * 0.9, Math.sqrt(s / x.length)); });
       if (run !== g.run) { off(); return null; }
       setPlan(p); setBeat(-1); setStep(on); window.scrollTo(0, 0);
-      const t0 = c.currentTime + 0.35, end = t0 + p.beats * B, mute = groove(c, t0, p.beats, phones ? 0.55 : 0.4);
+      const t0 = c.currentTime + 0.35, end = t0 + p.beats * B, mute = groove(c, t0, B, p.beats, p.rows, phones);
       g.stop = () => { mute(); off(); };
       const late = (c as any).outputLatency || c.baseLatency || 0;
       while (c.currentTime < end) {
