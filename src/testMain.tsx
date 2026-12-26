@@ -48,7 +48,7 @@ async function faces() {
   const { data } = await sb.from('members').select('nickname, avatar_data');
   const by = new Map((data ?? []).map((m: any) => [String(m.nickname).trim().toLowerCase(), m.avatar_data]));
   const out: Record<string, string> = {};
-  for (const n of ['Escarpa', 'Markina', 'Pere3', 'KarbonEnergy', 'Fletxa Bava', 'DjNovita', 'Granate', 'Aniol', 'MonkiBusiness', 'WillyBux', 'Hanamichi', 'Roc']) { const a = by.get(n.toLowerCase()); if (a) out[n] = a; }
+  for (const n of ['Escarpa', 'Markina', 'Pere3', 'KarbonEnergy', 'Fletxa Bava', 'DjNovita', 'Granate', 'Aniol', 'MonkiBusiness', 'WillyBux', 'Hanamichi', 'Roc']) { const a = by.get(n.toLowerCase()) ?? (n === 'Roc' ? by.get('roco') : null); if (a) out[n] = a; }
   (window as any).__DEMO_AVATARS = out;
 }
 async function start() {

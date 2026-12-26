@@ -258,6 +258,7 @@ export function VoicePage() {
           <p style={{ margin: 0 }}>Volem saber si l'app reconeix quin nom dius. Són <b>2 minuts</b>: primer aprèn la teva veu i després cantes una ronda.</p>
           <div class="row small-gap">{[true, false].map((v) => <button class={'btn grow' + (phones === v ? ' primary' : '')} aria-pressed={phones === v} onClick={() => setPhones(v)}>{v ? '🎧 Amb auriculars' : '🔊 Sense'}</button>)}</div>
           <p class="small muted" style={{ margin: 0 }}>{phones ? 'Posa\'t els auriculars ara. Millor amb cable: els Bluetooth poden empitjorar el micròfon.' : 'Puja el volum a la meitat i parla a un pam del mòbil.'}</p>
+          {WORDS.some((_, w) => !face(w)?.avatar_data) && <p class="small" role="alert" style={{ margin: 0, color: 'var(--accent)' }}>⚠️ No veus les cares, i sense cares la prova no serveix. Entra primer a <a href="../">l'app oficial</a> <b>en aquest mateix navegador</b> i després torna a obrir aquest enllaç.</p>}
           <button class="btn primary block" disabled={busy} onClick={train}>{busy ? '…' : '🎙️ Començar'}</button>
           <p class="small muted" style={{ margin: 0 }}>Et demanarà permís per al micròfon. La gravació no surt del teu mòbil i s'esborra en tancar la pàgina.</p>
           <p class="small muted" style={{ margin: 0 }}>Quan soni, digues cada nom quan s'il·lumina la seva cara: {WORDS.map((w) => w.say).join(', ')}.</p>
