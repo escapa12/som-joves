@@ -1,7 +1,7 @@
 // The tune of the «sing the names» test (#/formatgets/veu). Our own: only the idea of the TikTok challenge is borrowed
 // (a phrase to listen to, then a dry beat to talk over). Played live with oscillators, so every beat falls exactly on the clock.
 // While you read (4-beat break): marimba riff. While you sing: kick + clap + bass + bells, all out of the voice's way.
-import type { Plan } from './VoicePage';
+import type { Plan } from './rondes';
 
 const f = (m: number) => 440 * 2 ** ((m - 69) / 12);
 /** Riffs of the break: [sixteenth, MIDI note]. C major pentatonic, and the last one asks for more. */
@@ -14,9 +14,9 @@ const BASS = [36, 36, 41, 43]; // one note per beat pair: C C F G
 
 /** Schedules the whole take. Each row is a bit faster and a semitone higher, and its break already runs at the new speed: riff, steady
  * hi-hats and snaps that get closer, so that you have the pulse before the first name. Returns the off switch. */
-export function groove(c: BaseAudioContext, t0: number, p: Plan, phones: boolean): () => void {
+export function groove(c: BaseAudioContext, t0: number, p: Plan, phones: boolean, dest: AudioNode = c.destination): () => void {
   const { beats, rows } = p;
-  const out = c.createGain(); out.gain.value = phones ? 0.55 : 0.42; out.connect(c.destination);
+  const out = c.createGain(); out.gain.value = phones ? 0.55 : 0.42; out.connect(dest);
   const nb = c.createBuffer(1, Math.ceil(c.sampleRate * 0.2), c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const env = (at: number, v: number, len: number) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.003); g.gain.exponentialRampToValueAtTime(0.001, at + len); g.connect(out); return g; };
   const tone = (at: number, a: number, b: number, v: number, len: number, type: OscillatorType = 'sine') => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(a, at); o.frequency.exponentialRampToValueAtTime(b, at + len * 0.6); o.connect(env(at, v, len)); o.start(at); o.stop(at + len); };
