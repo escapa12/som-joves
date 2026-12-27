@@ -89,6 +89,8 @@ export const SAMPLES: Pools = {
   ],
 };
 const mix = (x: Raw, r: () => number): MQ => { const o = shuffle(x.o, r); return { id: x.id, app: !!x.app, q: x.q, opts: o, ok: o.indexOf(x.o[0]), fact: x.fact }; };
+/** A fixed game (the duel): the questions in this order, the first option is the right one. */
+export const buildFixed = (qs: { q: string; o: string[]; f: string }[], seed: string): MQ[] => { const r = rng(seed); return qs.map((x, i) => mix(g('f' + i, x.q, x.o, x.f), r)); };
 /** Every general sample with its position, in order: the level check. */
 export const samples = (seed: string): { at: string; q: MQ }[] => {
   const r = rng(seed);

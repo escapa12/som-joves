@@ -157,7 +157,7 @@ export function MilioRules() {
 }
 
 /** The whole game. `act` / `extra`: the engine. `end`: what comes next once it's over. */
-export function MilioGame({ act, extra, end }: { act: (a: MAct, arg?: number | null) => Promise<MView>; extra: (pick: number | null) => Promise<MExtra>; end: ComponentChildren }) {
+export function MilioGame({ act, extra, end, onSel }: { act: (a: MAct, arg?: number | null) => Promise<MView>; /** without it, no «provar les que quedaven» */ extra?: (pick: number | null) => Promise<MExtra>; end: ComponentChildren; /** the option being considered (live duel) */ onSel?: (k: number | null) => void }) {
   const [v, setV] = useState<V | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [hold, setHold] = useState(false); // drum roll between «definitiva» and the result
@@ -181,6 +181,7 @@ export function MilioGame({ act, extra, end }: { act: (a: MAct, arg?: number | n
     document.addEventListener('visibilitychange', back);
     return () => { document.removeEventListener('visibilitychange', back); clearTimeout(timer.current); };
   }, []);
+  useEffect(() => { onSel?.(sel); }, [sel]);
   useEffect(() => { if (!hold && v && v.status !== 'q' && v.status !== 'ok') window.scrollTo(0, 0); }, [hold, v?.status]);
   // tension music until the game is over (primed in the click on «Comença» / «Continuar la partida»: iPhone)
   const tense = !!v && !more && (hold || v.status === 'q' || v.status === 'ok');
@@ -188,7 +189,7 @@ export function MilioGame({ act, extra, end }: { act: (a: MAct, arg?: number | n
   useEffect(() => { musicPlay(tense ? 'milio' : null); }, [tense]);
   const reconnect = <button class="btn block" disabled={busy} onClick={() => run('get')}>{busy ? '…' : '📡 Tornar a connectar'}</button>;
   if (!v) return fail ? reconnect : <p class="muted center-text">Preparant les preguntes…</p>;
-  if (more) return <Extra step={extra} onExit={() => { setMore(false); window.scrollTo(0, 0); }} />;
+  if (more && extra) return <Extra step={extra} onExit={() => { setMore(false); window.scrollTo(0, 0); }} />;
 
   const lock = async () => {
     if (sel === null || busy) return;
@@ -220,7 +221,7 @@ export function MilioGame({ act, extra, end }: { act: (a: MAct, arg?: number | n
           <b>{lv ? `T'emportes ${money(prize(lv))}` : 'Te\'n vas amb les mans buides'}</b>
           {v.status === 'lost' && <span class="small muted">Havies encertat {v.i}. {fallTo(v.i) ? `Caus a la pregunta segura, la ${fallTo(v.i)}.` : 'No havies arribat a la primera pregunta segura.'}</span>}
           {end}
-          {v.status !== 'won' && from < N_Q && <button class="btn block" onClick={() => setMore(true)}>🤓 Provar les que quedaven (no compta)</button>}
+          {extra && v.status !== 'won' && from < N_Q && <button class="btn block" onClick={() => setMore(true)}>🤓 Provar les que quedaven (no compta)</button>}
         </div>
       )}
       {!(over && shown) && (

@@ -6,6 +6,7 @@ import { enquesta } from './enquesta';
 import { tierdia } from './tierdia';
 import { formatgets } from './formatgets';
 import { nomateix } from './nomateix';
+import { duelo } from './duel';
 
 /** Order here = order on the home screen. Add new mini-games to this list. */
-export const modules: ModuleDef[] = [assistencia, formatgets, enquesta, tierdia, fdps, tiers, nomateix];
+export const modules: ModuleDef[] = [assistencia, formatgets, enquesta, tierdia, fdps, tiers, nomateix, duelo];

@@ -757,4 +757,11 @@ export class DemoApi implements Api {
     });
     this.save();
   }
+  /** Demo: between tabs of the same browser. */
+  live(name: string, me: string, on: { msg: (m: any) => void; up: (ok: boolean) => void; watch: (ids: string[]) => void }) {
+    const ch = new BroadcastChannel(name);
+    ch.onmessage = (e) => on.msg(e.data);
+    const t = setTimeout(() => { on.up(true); on.watch([me]); }, 0);
+    return { send: (m: unknown) => ch.postMessage(m), close: () => { clearTimeout(t); ch.close(); } };
+  }
 }

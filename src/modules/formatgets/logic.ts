@@ -464,7 +464,10 @@ export interface SeasonState {
  * Replays the history (any order) and returns the current season. A season ends the day someone completes
  * both cheeses (6 + 6); everybody who completes them that day is champion, and next day all cheeses reset.
  */
+/** The «Duel a mort» wedge (modules/duel): its winner puts it with tv_wild_pick on one of these Superdiumenges, one they didn't win. It counts from DUEL_FROM on. */
+export const DUEL_FROM = '2026-12-27', DUEL_SLOTS = ['2026-12-25', '2026-12-20'];
 export function seasons(days: DayRow[]): SeasonState {
+  let duel: Record<string, 'coneixement' | 'sensorial'> = {};
   const st: SeasonState = { season: 1, since: null, cheeses: {}, champions: [], wins: {}, dayWinners: {} };
   for (const d of [...days].sort((a, b) => a.day.localeCompare(b.day))) {
     const w = winners(d.kind, d.board, d.day);
@@ -476,6 +479,11 @@ export function seasons(days: DayRow[]): SeasonState {
       // Superdiumenge: the wildcard wedge goes where the winner chose (not counted until they choose)
       const k = d.kind === 'super' ? d.wild?.[m] : d.kind;
       if (k === 'coneixement' || k === 'sensorial') c[k] = Math.min(CHEESE, c[k] + 1);
+    }
+    if (DUEL_SLOTS.includes(d.day)) for (const [m, k] of Object.entries(d.wild ?? {})) if (!w.includes(m)) duel[m] = k;
+    if (d.day >= DUEL_FROM) {
+      for (const [m, k] of Object.entries(duel)) { const c = (st.cheeses[m] ??= { coneixement: 0, sensorial: 0 }); c[k] = Math.min(CHEESE, c[k] + 1); }
+      duel = {};
     }
     const champs = Object.entries(st.cheeses).filter(([, c]) => c.coneixement >= CHEESE && c.sensorial >= CHEESE).map(([m]) => m);
     if (champs.length) {
