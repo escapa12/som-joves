@@ -1,7 +1,7 @@
 // «Duel a mort» (2026-12-27): two members, live, everyone else watches. Pure logic (tested); UI in index.tsx.
 // Stages: 1 = «Qui vol ser milionari?», 2 = «La mida importa», 3… = sudden death, only at 1–1 or 0–0 (one comparison: the closest wins).
 // No referee: each player publishes their own state (`P`) and every device works out the rest from the two of them.
-import { buildFixed, level, type MQ, type MState } from '../formatgets/milio';
+import { buildFixed, level, unpack, type MQ, type MState } from '../formatgets/milio';
 import { scoreMida, type MidaQ, type MidaThing } from '../formatgets/mida';
 import { PACK } from './duelQs';
 
@@ -17,11 +17,7 @@ export const newP = (id: string, g: number): P => ({ id, g, n: 0, r: 0, m: null,
 /** Does `b` replace `a`? */
 export const newer = (a: P | undefined, b: P) => !a || b.g > a.g || (b.g === a.g && b.n > a.n);
 
-const unpack = () => {
-  const key = 'formatget', raw = atob(PACK), by = Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ key.charCodeAt(i % key.length));
-  return JSON.parse(new TextDecoder().decode(by)) as { q: string; o: string[]; f: string }[];
-};
-export const DUEL_QS: MQ[] = buildFixed(unpack(), 'duel-' + DUEL_DAY);
+export const DUEL_QS: MQ[] = buildFixed(unpack(PACK), 'duel-' + DUEL_DAY);
 
 const t = (art: string, name: string, dim: string, cm: number): MidaThing => ({ art, name, dim, cm });
 const q = (id: string, layout: MidaQ['layout'], ref: MidaThing, target: MidaThing, fact: string): MidaQ => ({ id, layout, ref, target, fact });

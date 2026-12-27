@@ -89,6 +89,11 @@ export const SAMPLES: Pools = {
   ],
 };
 const mix = (x: Raw, r: () => number): MQ => { const o = shuffle(x.o, r); return { id: x.id, app: !!x.app, q: x.q, opts: o, ok: o.indexOf(x.o[0]), fact: x.fact }; };
+/** Reads a scrambled pack of questions (duelQs.ts, milionari/packs.ts). */
+export const unpack = (pack: string) => {
+  const key = 'formatget', by = Uint8Array.from(atob(pack), (c, i) => c.charCodeAt(0) ^ key.charCodeAt(i % key.length));
+  return JSON.parse(new TextDecoder().decode(by)) as { q: string; o: string[]; f: string }[];
+};
 /** A fixed game (the duel): the questions in this order, the first option is the right one. */
 export const buildFixed = (qs: { q: string; o: string[]; f: string }[], seed: string): MQ[] => { const r = rng(seed); return qs.map((x, i) => mix(g('f' + i, x.q, x.o, x.f), r)); };
 /** Every general sample with its position, in order: the level check. */

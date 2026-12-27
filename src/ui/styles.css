@@ -207,7 +207,7 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 }
 
 /* No diguis el mateix */
-.module-card:nth-child(3) { background: linear-gradient(135deg, #1f5a52, #1d2a3d); border-color: #2f7a6d; }
+.module-card:nth-child(4) { background: linear-gradient(135deg, #1f5a52, #1d2a3d); border-color: #2f7a6d; }
 .nm-q h2 { font-size: 1.35rem; }
 .nm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .nm-grid .option { min-height: 4.2rem; text-align: center; display: grid; place-items: center; }
@@ -233,7 +233,7 @@ button, .btn, .chip, .pick, .seg, .topbar, .tier-label { -webkit-user-select: no
 .nm-by-badge { position: absolute; right: -6px; bottom: -4px; font-size: 1.05rem; filter: drop-shadow(0 1px 2px #000a); }
 
 /* Fill de puta o Subnormal */
-.module-card:nth-child(4) { background: linear-gradient(135deg, #6b4a1f, #2d1d3d); border-color: #8a6430; }
+.module-card:nth-child(5) { background: linear-gradient(135deg, #6b4a1f, #2d1d3d); border-color: #8a6430; }
 .fs-cta { background: linear-gradient(135deg, #ff5c8a, #b03a8c); color: #fff; }
 .fs-cta .chev, .fs-cta .small { color: #ffe3ee; }
 .fs-cta.done { background: var(--card); color: var(--text); }
@@ -585,3 +585,4 @@ body.tv-noscroll { overflow: hidden; }
 .duel-bar { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; } .duel-bar i { display: block; height: 100%; background: var(--accent); transition: width .25s linear; }
 .duel-row { display: grid; grid-template-columns: 1fr 5.2rem 5.2rem; gap: .4rem; align-items: center; } .duel-row > :not(:first-child) { text-align: right; overflow: hidden; text-overflow: ellipsis; }
 .duel-off { background: #ff6b6b22; color: var(--red); }
+.module-card[href="#/milionari"] { background: linear-gradient(135deg, #6b5a1f, #2d1d3d); border-color: #8a7830; }

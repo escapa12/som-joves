@@ -18,13 +18,13 @@ const KEY = () => 'sj.milio2.' + (getState().meId ?? '');
 function loadMilio(): MState | null { try { return JSON.parse(localStorage.getItem(KEY()) ?? 'null'); } catch { return null; } }
 function store(s: MState | null) { try { s ? localStorage.setItem(KEY(), JSON.stringify(s)) : localStorage.removeItem(KEY()); } catch { /* private mode */ } }
 
-const money = (v: number) => v.toLocaleString('ca-ES', { useGrouping: 'always' as any }) + ' 🧀';
+const money = (v: number, casual?: boolean) => v.toLocaleString('ca-ES', { useGrouping: 'always' as any }) + (casual ? ' €' : ' 🧀');
 const AB = 'ABCD';
 
-function Ladder({ at, done }: { at: number; done: number }) {
+function Ladder({ at, done, casual }: { at: number; done: number; casual?: boolean }) {
   return (
     <ol class="mil-ladder">
-      {LADDER.map((v, k) => <li class={(k < done ? 'done ' : '') + (k === at ? 'cur ' : '') + (SAFE.includes(k + 1) || k === N_Q - 1 ? 'safe' : '')}><span>{k + 1}</span><b>{money(v)}</b>{SAFE.includes(k + 1) && <i>segur</i>}</li>).reverse()}
+      {LADDER.map((v, k) => <li class={(k < done ? 'done ' : '') + (k === at ? 'cur ' : '') + (SAFE.includes(k + 1) || k === N_Q - 1 ? 'safe' : '')}><span>{k + 1}</span><b>{money(v, casual)}</b>{SAFE.includes(k + 1) && <i>segur</i>}</li>).reverse()}
     </ol>
   );
 }
@@ -106,7 +106,7 @@ function LevelCheck({ onExit }: { onExit: () => void }) {
 export const extraLeft = (a?: MPlay | null) => (a && (a.status === 'lost' || a.status === 'left') ? Math.max(0, N_Q - extraFrom(a.status, a.right) - (a.extra?.length ?? 0)) : 0);
 
 /** The questions left after losing or walking away: no points. */
-export function Extra({ step: ask, onExit }: { step: (pick: number | null) => Promise<MExtra>; onExit: () => void }) {
+export function Extra({ step: ask, onExit, casual }: { casual?: boolean; step: (pick: number | null) => Promise<MExtra>; onExit: () => void }) {
   const [x, setX] = useState<MExtra | null>(null);
   const [n, setN] = useState({ hits: 0, of: 0 });
   const [busy, setBusy] = useState(false);
@@ -129,7 +129,7 @@ export function Extra({ step: ask, onExit }: { step: (pick: number | null) => Pr
   return (
     <div class="stack">
       <div class="mil-call">🤓 Per curiositat: això ja no compta. Sense temps ni comodins.</div>
-      <div class="mil-top"><span>Pregunta <b>{x.i + 1}</b> de {N_Q}</span><b class="mil-money">{money(LADDER[x.i])}</b></div>
+      <div class="mil-top"><span>Pregunta <b>{x.i + 1}</b> de {N_Q}</span><b class="mil-money">{money(LADDER[x.i], casual)}</b></div>
       <div class="card mil-q">{x.q.app && <span class="small mil-tag">📱 De l'app</span>}<h2>{x.q.q}</h2></div>
       <div class="mil-opts">{x.q.opts.map((o, k) => <button disabled={seen || busy} class={!seen ? '' : k === x.ok ? 'ok' : k === x.pick ? 'ko' : ''} onClick={() => run(k)}><b>{AB[k]}</b>{o.m && <Avatar m={memberById(o.m)} size={34} />}<span>{o.t}</span></button>)}</div>
       {seen && <p class="center-text small" style={{ margin: 0 }}><b>{x.pick === x.ok ? 'L\'hauries encertada.' : 'L\'hauries fallada.'}</b> <span class="muted">{x.fact}</span></p>}
@@ -157,7 +157,7 @@ export function MilioRules({ noPublic }: { /** the duel */ noPublic?: boolean })
 }
 
 /** The whole game. `act` / `extra`: the engine. `end`: what comes next once it's over. */
-export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without the audience, who whispers the right answer (the duel) */ noPublic?: boolean; act: (a: MAct, arg?: number | null) => Promise<MView>; /** without it, no «provar les que quedaven» */ extra?: (pick: number | null) => Promise<MExtra>; end: ComponentChildren; /** the option being considered (live duel) */ onSel?: (k: number | null) => void }) {
+export function MilioGame({ act, extra, end, onSel, noPublic, casual }: { /** the milionari for everyone: no cheese and no midnight */ casual?: boolean; /** without the audience, who whispers the right answer (the duel) */ noPublic?: boolean; act: (a: MAct, arg?: number | null) => Promise<MView>; /** without it, no «provar les que quedaven» */ extra?: (pick: number | null) => Promise<MExtra>; end: ComponentChildren; /** the option being considered (live duel) */ onSel?: (k: number | null) => void }) {
   const [v, setV] = useState<V | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [hold, setHold] = useState(false); // drum roll between «definitiva» and the result
@@ -189,7 +189,7 @@ export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without th
   useEffect(() => { musicPlay(tense ? 'milio' : null); }, [tense]);
   const reconnect = <button class="btn block" disabled={busy} onClick={() => run('get')}>{busy ? '…' : '📡 Tornar a connectar'}</button>;
   if (!v) return fail ? reconnect : <p class="muted center-text">Preparant les preguntes…</p>;
-  if (more && extra) return <Extra step={extra} onExit={() => { setMore(false); window.scrollTo(0, 0); }} />;
+  if (more && extra) return <Extra casual={casual} step={extra} onExit={() => { setMore(false); window.scrollTo(0, 0); }} />;
 
   const lock = async () => {
     if (sel === null || busy) return;
@@ -206,7 +206,7 @@ export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without th
     } else if (v.used[l] !== v.i) return;
     if (l !== 'fifty') setSheet(l);
   };
-  const leave = async () => { if (await ask(`Et plantes amb ${money(prize(v.level))} (nivell ${v.level})?`, 'Em planto')) run('walk'); };
+  const leave = async () => { if (await ask(`Et plantes amb ${money(prize(v.level), casual)} (nivell ${v.level})?`, 'Em planto')) run('walk'); };
   const go = async () => { if (await run('next')) { setSel(null); window.scrollTo(0, 0); } };
 
   const { q } = v, live = v.status === 'q' && !hold, shown = v.status !== 'q' && !hold, over = v.status === 'lost' || v.status === 'left' || v.status === 'won';
@@ -216,9 +216,9 @@ export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without th
       {over && shown && (
         <div class={'card stack center-text tv-intro mil-end ' + v.status}>
           <span class="big">{v.status === 'won' ? '🤑' : left ? '🫡' : '💸'}</span>
-          <h2>{v.status === 'won' ? 'Milionari de formatgets!' : left ? 'T\'has plantat' : v.timeout ? 'S\'ha acabat el temps' : 'Has fallat'}</h2>
+          <h2>{v.status === 'won' ? (casual ? 'Milionari!' : 'Milionari de formatgets!') : left ? 'T\'has plantat' : v.timeout ? 'S\'ha acabat el temps' : 'Has fallat'}</h2>
           <span class="tv-score">{lv}<small>/{N_Q}</small></span>
-          <b>{lv ? `T'emportes ${money(prize(lv))}` : 'Te\'n vas amb les mans buides'}</b>
+          <b>{lv ? `T'emportes ${money(prize(lv), casual)}` : 'Te\'n vas amb les mans buides'}</b>
           {v.status === 'lost' && <span class="small muted">Havies encertat {v.i}. {fallTo(v.i) ? `Caus a la pregunta segura, la ${fallTo(v.i)}.` : 'No havies arribat a la primera pregunta segura.'}</span>}
           {end}
           {extra && v.status !== 'won' && from < N_Q && <button class="btn block" onClick={() => setMore(true)}>🤓 Provar les que quedaven (no compta)</button>}
@@ -226,7 +226,7 @@ export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without th
       )}
       {!(over && shown) && (
         <>
-          <div class="row small-gap"><button class="mil-top grow" onClick={() => setSheet('ladder')}><span>Pregunta <b>{v.i + 1}</b> de {N_Q}</span><b class="mil-money">{money(LADDER[v.i])}</b></button><MusicButton /></div>
+          <div class="row small-gap"><button class="mil-top grow" onClick={() => setSheet('ladder')}><span>Pregunta <b>{v.i + 1}</b> de {N_Q}</span><b class="mil-money">{money(LADDER[v.i], casual)}</b></button><MusicButton /></div>
           <div class="mil-steps">{LADDER.map((_, k) => <span class={(k < v.i || (k === v.i && shown) ? 'on' : k === v.i ? 'cur' : '') + (SAFE.includes(k + 1) ? ' safe' : '')} />)}</div>
         </>
       )}
@@ -248,27 +248,27 @@ export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without th
         <>
           <button class="btn primary block big" disabled={sel === null || busy} onClick={lock}>{sel === null ? 'Tria una resposta' : `${AB[sel]}, resposta definitiva`}</button>
           <div class="mil-lines" style={noPublic ? { gridTemplateColumns: '1fr 1fr' } : undefined}>{LL.filter(([l]) => !noPublic || l !== 'public').map(([l, t]) => { const u = v.used[l], again = u === v.i && l !== 'fifty'; return <button class={u !== undefined ? (again ? 'again' : 'used') : ''} disabled={busy || (u !== undefined && !again)} onClick={() => use(l)}><span class="mil-ico">{ICO[l]}</span>{t}</button>; })}</div>
-          {v.i > 0 && <button class="btn ghost block" disabled={busy} onClick={leave}>Plantar-me amb {money(prize(v.i))}</button>}
+          {v.i > 0 && <button class="btn ghost block" disabled={busy} onClick={leave}>Plantar-me amb {money(prize(v.i), casual)}</button>}
         </>
       )}
       {hold && <p class="center-text muted">Resposta definitiva…</p>}
       {shown && !left && v.ok !== undefined && <p class="center-text small" style={{ margin: 0 }}><b>{AB[v.ok]}: {q.opts[v.ok].t}.</b> <span class="muted">{v.fact}</span></p>}
       {shown && v.status === 'ok' && (
         <div class="card stack center-text">
-          <b>Correcte! Ja tens {money(prize(lv))}{SAFE.includes(lv) ? ', i són segurs' : ''}</b>
-          <span class="small muted">Si falles la següent, {fallTo(lv) ? `caus a ${money(prize(fallTo(lv)))}` : 'ho perds tot'}.</span>
-          <button class="btn primary block" disabled={busy} onClick={go}>Pregunta {v.i + 2}, per {money(LADDER[v.i + 1])} ›</button>
+          <b>Correcte! Ja tens {money(prize(lv), casual)}{SAFE.includes(lv) ? ', i són segurs' : ''}</b>
+          <span class="small muted">Si falles la següent, {fallTo(lv) ? `caus a ${money(prize(fallTo(lv)), casual)}` : 'ho perds tot'}.</span>
+          <button class="btn primary block" disabled={busy} onClick={go}>Pregunta {v.i + 2}, per {money(LADDER[v.i + 1], casual)} ›</button>
           <button class="btn ghost block" disabled={busy} onClick={leave}>Plantar-me</button>
         </div>
       )}
-      {over && shown && <div class="card"><Ladder at={-1} done={lv} /></div>}
-      <Sheet open={sheet === 'ladder'} onClose={() => setSheet(null)} title="Premis"><Ladder at={v.i} done={live ? v.i : lv} /></Sheet>
+      {over && shown && <div class="card"><Ladder casual={casual} at={-1} done={lv} /></div>}
+      <Sheet open={sheet === 'ladder'} onClose={() => setSheet(null)} title="Premis"><Ladder casual={casual} at={v.i} done={live ? v.i : lv} /></Sheet>
       <Sheet open={sheet === 'public' && live} onClose={() => setSheet(null)} title="👥 El públic">{sheet === 'public' && live && <Audience v={v} />}</Sheet>
       <Sheet open={sheet === 'expert' && live} onClose={() => setSheet(null)} title="📞 Trucada a l'expert">
         <div class="stack center-text">
           <span class="big" style={{ fontSize: '3rem' }}>📞</span>
           <p style={{ margin: 0 }}><b>«Ara no puc parlar. Busca-ho tu i em dius què.»</b></p>
-          <p style={{ margin: 0 }}>Aquesta pregunta ja <b>no té límit de temps</b>. Surt de l'app, busca-ho on vulguis i torna quan ho tinguis, encara que sigui d'aquí a una estona. La partida et quedarà guardada aquí, però acaba-la avui: a mitjanit et quedes el nivell que tinguis.</p>
+          <p style={{ margin: 0 }}>Aquesta pregunta ja <b>no té límit de temps</b>. Surt de l'app, busca-ho on vulguis i torna quan ho tinguis, encara que sigui d'aquí a una estona. La partida et quedarà guardada aquí{casual ? '.' : ', però acaba-la avui: a mitjanit et quedes el nivell que tinguis.'}</p>
           <button class="btn primary block" onClick={() => setSheet(null)}>Entesos</button>
         </div>
       </Sheet>
