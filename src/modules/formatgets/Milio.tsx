@@ -141,7 +141,7 @@ export function Extra({ step: ask, onExit }: { step: (pick: number | null) => Pr
 
 const ICO = { fifty: '½', public: '👥', expert: '📞' } as const;
 const LL = [['fifty', '50 %'], ['public', 'Públic'], ['expert', 'Expert']] as const;
-export function MilioRules() {
+export function MilioRules({ noPublic }: { /** the duel */ noPublic?: boolean }) {
   return (
     <>
       <p style={{ margin: 0 }}>15 preguntes, cada cop més difícils. Si et plantes, et quedes el nivell on ets. Si falles o se t'acaba el temps, caus fins a l'última pregunta segura: la <b>5</b>, la <b>10</b> o <b>zero</b>.</p>
@@ -149,7 +149,7 @@ export function MilioRules() {
       <div class="stack tight" style={{ textAlign: 'left' }}>
         <b>Comodins (un cop cadascun)</b>
         <div class="row small-gap small"><span class="mil-ico">½</span><span class="grow"><b>50 %</b>: treu dues respostes dolentes.</span></div>
-        <div class="row small-gap small"><span class="mil-ico">👥</span><span class="grow"><b>El públic</b>: vota la pregunta. Més o menys.</span></div>
+        {!noPublic && <div class="row small-gap small"><span class="mil-ico">👥</span><span class="grow"><b>El públic</b>: vota la pregunta. Més o menys.</span></div>}
         <div class="row small-gap small"><span class="mil-ico">📞</span><span class="grow"><b>Trucar a l'expert</b>: aquella pregunta no té límit de temps. Surt de l'app, busca-ho i torna quan vulguis.</span></div>
       </div>
     </>
@@ -157,7 +157,7 @@ export function MilioRules() {
 }
 
 /** The whole game. `act` / `extra`: the engine. `end`: what comes next once it's over. */
-export function MilioGame({ act, extra, end, onSel }: { act: (a: MAct, arg?: number | null) => Promise<MView>; /** without it, no «provar les que quedaven» */ extra?: (pick: number | null) => Promise<MExtra>; end: ComponentChildren; /** the option being considered (live duel) */ onSel?: (k: number | null) => void }) {
+export function MilioGame({ act, extra, end, onSel, noPublic }: { /** without the audience, who whispers the right answer (the duel) */ noPublic?: boolean; act: (a: MAct, arg?: number | null) => Promise<MView>; /** without it, no «provar les que quedaven» */ extra?: (pick: number | null) => Promise<MExtra>; end: ComponentChildren; /** the option being considered (live duel) */ onSel?: (k: number | null) => void }) {
   const [v, setV] = useState<V | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [hold, setHold] = useState(false); // drum roll between «definitiva» and the result
@@ -247,7 +247,7 @@ export function MilioGame({ act, extra, end, onSel }: { act: (a: MAct, arg?: num
       {live && (
         <>
           <button class="btn primary block big" disabled={sel === null || busy} onClick={lock}>{sel === null ? 'Tria una resposta' : `${AB[sel]}, resposta definitiva`}</button>
-          <div class="mil-lines">{LL.map(([l, t]) => { const u = v.used[l], again = u === v.i && l !== 'fifty'; return <button class={u !== undefined ? (again ? 'again' : 'used') : ''} disabled={busy || (u !== undefined && !again)} onClick={() => use(l)}><span class="mil-ico">{ICO[l]}</span>{t}</button>; })}</div>
+          <div class="mil-lines" style={noPublic ? { gridTemplateColumns: '1fr 1fr' } : undefined}>{LL.filter(([l]) => !noPublic || l !== 'public').map(([l, t]) => { const u = v.used[l], again = u === v.i && l !== 'fifty'; return <button class={u !== undefined ? (again ? 'again' : 'used') : ''} disabled={busy || (u !== undefined && !again)} onClick={() => use(l)}><span class="mil-ico">{ICO[l]}</span>{t}</button>; })}</div>
           {v.i > 0 && <button class="btn ghost block" disabled={busy} onClick={leave}>Plantar-me amb {money(prize(v.i))}</button>}
         </>
       )}

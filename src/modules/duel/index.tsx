@@ -141,7 +141,7 @@ function Countdown({ stage, onGo }: { stage: number; onGo: () => void }) {
 }
 function PlayMilio({ live, onEnd }: { live: Live; onEnd: () => void }) {
   const put = (s: MState) => { const { qs: _, ...m } = s; live.set({ m }); };
-  return <MilioGame onSel={(k) => { if (live.get().sel !== k) live.set({ sel: k }); }}
+  return <MilioGame noPublic onSel={(k) => { if (live.get().sel !== k) live.set({ sel: k }); }}
     act={async (a, arg = null) => { const s = full(live.get()), n = step(s, a, arg, Date.now()); if (n !== s) put(n); return view(n, Date.now()); }}
     end={<button class="btn primary block" onClick={() => { onEnd(); window.scrollTo(0, 0); }}>Continuar ›</button>} />;
 }
@@ -234,7 +234,7 @@ function Arena({ me, ms }: { me: string; ms: [Member, Member] }) {
       {!d.over && !d.on && (
         <div class="card stack center-text tv-intro">
           <h2>{TIT(d.stage)}</h2>
-          {d.stage === 1 && <><p style={{ margin: 0 }}>Dues proves, les mateixes preguntes per a tots dos. Un punt per prova. Si empateu, <b>mort sobtada</b>. El guanyador s'endú un <b>formatget</b> 🧀.</p>{my >= 0 && <MilioRules />}</>}
+          {d.stage === 1 && <><p style={{ margin: 0 }}>Dues proves, les mateixes preguntes per a tots dos. Un punt per prova. Si empateu, <b>mort sobtada</b>. El guanyador s'endú un <b>formatget</b> 🧀.</p>{my >= 0 && <MilioRules noPublic />}</>}
           {d.stage === 2 && <p style={{ margin: 0 }}>{DUEL_MIDA.length} comparacions de 20 segons. El <b class="mida-ref">blau</b> està a escala: arrossega el <b class="mida-tgt">groc</b> fins a la mida real i bloqueja. Guanya qui sumi més.</p>}
           {d.stage > 2 && <p style={{ margin: 0 }}>Empat! Una sola comparació. Qui s'hi acosti més, guanya el duel.</p>}
           <div class="row duel-ready">{ms.map((m) => <span class={'small' + (ready(m.id) ? ' yes' : '')}>{ready(m.id) ? '✅' : '⏳'} {m.nickname}</span>)}</div>
