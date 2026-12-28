@@ -142,14 +142,14 @@ function Page({ path }: { path: string[] }) {
   const g = path[0] ? Number(path[0]) - 1 : -1, ok = !!GAMES[g];
   return (
     <div class="page">
-      <Header title={ok ? `🤑 Partida ${g + 1}` : '🤑 Milionari'} back={ok ? 'milionari' : ''} />
+      <Header title={ok ? `🤑 Partida ${g + 1}` : '🤑 Milionari'} back={ok ? 'milionari' : 'antics'} />
       {meId && (ok ? <OneGame key={g + meId} g={g} me={meId} /> : <List me={meId} />)}
     </div>
   );
 }
 
 export const milionari: ModuleDef = {
-  id: 'milionari', title: 'Qui vol ser milionari?', emoji: '🤑', description: '15 preguntes de tot, sense formatgets. Només per l\'honor.', Page,
+  id: 'milionari', title: 'Qui vol ser milionari?', emoji: '🤑', description: '15 preguntes de tot, sense formatgets. Només per l\'honor.', Page, legacy: true,
   useBadge: () => {
     const { meId } = useStore(), rs = useResults(), n = GAMES.filter((_, g) => !rs[g + ':' + meId]).length;
     return n ? `${n} per jugar` : null;

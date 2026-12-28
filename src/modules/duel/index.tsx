@@ -267,13 +267,13 @@ function Page() {
   const me = (as && getState().data.members.find((m) => m.nickname === as)?.id) || meId;
   return (
     <div class="page">
-      <Header title="⚔️ Duel a mort" back="" />
+      <Header title="⚔️ Duel a mort" back="antics" />
       {x && y && me ? <Arena me={me} ms={[x, y]} /> : <p class="muted">Carregant…</p>}
     </div>
   );
 }
 
-/** Banner on the home screen, only while the duel is on. */
+/** Banner for the home screen while a duel is on. Not used now: put <DuelCard /> back in Home.tsx (and set DUEL_SHOW_UNTIL) for the next one. */
 export function DuelCard() {
   const { meId } = useStore();
   const [x, y] = fighters();
@@ -285,4 +285,4 @@ export function DuelCard() {
   );
 }
 
-export const duelo: ModuleDef = { id: 'duel', title: 'Duel a mort', emoji: '⚔️', description: 'Dos jugadors, un formatget.', Page, hideOnHome: true };
+export const duelo: ModuleDef = { id: 'duel', title: 'Duel a mort', emoji: '⚔️', description: 'Dos jugadors, un formatget.', Page, legacy: true };
