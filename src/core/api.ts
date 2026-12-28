@@ -8,6 +8,8 @@ import type {
 
 export type MeetupDraft = Omit<Meetup, 'id' | 'created_at' | 'created_by' | 'deleted_at' | 'attendance'> & { id?: string };
 
+export interface LiveOn { msg: (m: any) => void; up: (ok: boolean) => void; watch: (ids: string[]) => void }
+
 export interface Api {
   readonly demo: boolean;
   /** Returns the member id bound to this device, or null. */
@@ -107,6 +109,9 @@ export interface Api {
   tvRounds(): Promise<TvRoundRow[]>;
   /** Totals of one day (no answers): today's table is visible before playing. */
   tvBoard(day: string): Promise<TvDay['board']>;
+
+  /** Live channel (nothing is stored): the duel. `on.up` = connected or not; `on.watch` = members with it open. */
+  live(name: string, me: string, on: LiveOn): { send: (m: unknown) => void; close: () => void };
 
   // push notifications (this device)
   pushSubscribe(sub: PushSub): Promise<void>;

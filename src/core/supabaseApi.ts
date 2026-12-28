@@ -1,6 +1,6 @@
 import type { MAct, MExtra, MView } from '../modules/formatgets/milio';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import type { Api, MeetupDraft } from './api';
+import { createClient, type RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { Api, LiveOn, MeetupDraft } from './api';
 import type { AppData, Attendance, EqDay, EqQueued, EqResult, EqState, PushSub, TierComment, TdState, TdResult, TdDay, TdQueued, Placements, FsVote, FsVoteDraft, FsVoteFilter, Meetup, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvStatRow, TvRoundRow } from './types';
 
 function ok<T>(r: { data: T; error: any }): T {
@@ -338,5 +338,23 @@ export class SupabaseApi implements Api {
   }
   async tvBoard(day: string) {
     return ((ok(await this.sb.rpc('tv_board', { p_day: day })) as any[]) ?? []).map((b) => ({ ...b, score: Number(b.score), p2: Number(b.p2 ?? 0), t2: Number(b.t2 ?? 0) })) as TvDay['board'];
+  }
+  // The channel stays open for the session: leaving and re-entering at once would get the old, still closing, one from supabase-js.
+  private lives = new Map<string, { on: LiveOn | null; ok: boolean; ch: RealtimeChannel }>();
+  live(name: string, me: string, on: LiveOn) {
+    const key = name + '|' + me;
+    let l = this.lives.get(key);
+    if (!l) {
+      const x = { on: on as LiveOn | null, ok: false, ch: this.sb.channel(name, { config: { broadcast: { self: false }, presence: { key: me } } }) };
+      this.lives.set(key, l = x);
+      x.ch.on('broadcast', { event: 'm' }, ({ payload }) => x.on?.msg(payload))
+        .on('presence', { event: 'sync' }, () => x.on?.watch(Object.keys(x.ch.presenceState())))
+        .subscribe((st) => { x.ok = st === 'SUBSCRIBED'; x.on?.up(x.ok); if (x.ok && x.on) x.ch.track({ at: Date.now() }); });
+    } else {
+      const x = l; x.on = on;
+      setTimeout(() => { if (x.on === on && x.ok) { x.ch.track({ at: Date.now() }); on.up(true); on.watch(Object.keys(x.ch.presenceState())); } }, 0);
+    }
+    const x = l;
+    return { send: (m: unknown) => { if (x.ok) x.ch.send({ type: 'broadcast', event: 'm', payload: m }); }, close: () => { if (x.on === on) { x.on = null; if (x.ok) x.ch.untrack(); } } };
   }
 }

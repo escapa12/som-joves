@@ -19,7 +19,7 @@ function columns(kind: TvKind): Col[] {
     { key: 'pod', label: 'Podi', title: 'Dies entre els 3 primers', get: (m) => m.seny.podiums, fmt: String },
     { key: 'avg', label: 'Mitj.', title: 'Mitjana diària d\'encerts', get: (m) => m.seny.dailyAvg, fmt: (v) => f1(v) },
     { key: 'pct', label: '%', title: "% d'encerts total", get: (m) => m.seny.hitPct, fmt: pct },
-    ...SENY_COLS.map((c): Col => ({ key: c, label: CAT_INFO[c].emoji, title: `% d'encerts de ${CAT_INFO[c].name.toLowerCase()}`, get: (m) => catValue(m, 'coneixement', c), fmt: pct })),
+    ...SENY_COLS.map((c): Col => ({ key: c, label: CAT_INFO[c].emoji, title: `% d'encerts de ${CAT_INFO[c].name.toLowerCase()}${c === 'mates' ? ' (prova retirada)' : ''}`, get: (m) => catValue(m, 'coneixement', c), fmt: pct })),
     { key: 'ms', label: '⚡', title: 'Temps mitjà per encert', get: (m) => m.seny.avgMsHit, fmt: (v) => f1(v / 1000) + 's', low: true },
   ];
   return [
@@ -129,7 +129,7 @@ export function Stats() {
   const played = (m: MemberStats) => (kind === 'coneixement' ? m.seny.days : m.rauxa.days) > 0;
   const list = (stats ?? []).filter(played);
   const prova = useMemo(() => (rounds ? buildProva(rounds, kind, cat).filter((r) => ids.includes(r.member_id)) : null), [rounds, kind, cat, ids.join()]);
-  const cats: [string, string][] = kind === 'coneixement' ? SENY_COLS.map((c) => [c, `${CAT_INFO[c].emoji} ${CAT_INFO[c].name}`]) : RAUXA_COLS.map((g) => [g, `${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`]);
+  const cats: [string, string][] = kind === 'coneixement' ? SENY_COLS.map((c) => [c, `${CAT_INFO[c].emoji} ${CAT_INFO[c].name}${c === 'mates' ? ' (retirada)' : ''}`]) : RAUXA_COLS.map((g) => [g, `${GAME_INFO[g].emoji} ${GAME_INFO[g].name}`]);
   const aw = stats ? awards(stats.filter(played)).filter((a) => a.kind === kind) : [];
   const info = KIND_INFO[kind];
 

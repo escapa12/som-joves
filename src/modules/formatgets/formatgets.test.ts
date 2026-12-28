@@ -7,6 +7,7 @@ import lexic from './bank/lexic.json';
 import general from './bank/general.json';
 import esports from './bank/esports.json';
 import cultura from './bank/cultura.json';
+import ciencia from './bank/ciencia.json';
 import paisos from './bank/paisos.json';
 
 describe('scoring (Perceptle formula)', () => {
@@ -114,7 +115,7 @@ describe('generators', () => {
   });
   it('choice questions keep the right answer', () => {
     const r = rng(9);
-    for (const b of [...lexic, ...general, ...esports, ...cultura]) {
+    for (const b of [...lexic, ...ciencia, ...general, ...esports, ...cultura]) {
       const { item, secret } = genChoice(r, 'lexic', b);
       expect(checkKnow(item, secret, (secret as any).answer)).toEqual({ correct: true, expected: b.a });
     }
@@ -132,7 +133,7 @@ describe('generators', () => {
     expect(norm('Brussel·les')).toBe(norm('Brussel.les'));
   });
   it('bank data is sane', () => {
-    for (const b of [...lexic, ...general, ...esports, ...cultura]) expect(new Set([b.a, ...b.w]).size).toBe(4);
+    for (const b of [...lexic, ...ciencia, ...general, ...esports, ...cultura]) expect(new Set([b.a, ...b.w]).size).toBe(4);
     expect(new Set(paisos.map((p) => p.iso)).size).toBe(paisos.length);
   });
 });
@@ -189,6 +190,10 @@ describe('genOvelles / Seny 6', () => {
   it('Seny: 4 questions until 2026-12-16, 6 from 2026-12-17', () => {
     expect(knowCats('2026-12-15')).toHaveLength(4);
     expect(knowCats('2026-12-17')).toHaveLength(6);
+    expect(knowCats('2026-12-29')[1]).toBe('mates');
+    expect(knowCats('2026-12-31')[1]).toBe('ciencia');
+    expect(dayKind('2026-12-31')).toBe('coneixement');
+    for (const n of [1, 2, 3]) expect(ciencia.filter((q) => q.n === n).length).toBeGreaterThan(ciencia.length / 5);
     expect(winners('coneixement', [row('a', 4, 9000), row('b', 5, 9000), row('c', 6, 9999)], '2026-12-17')).toEqual(['c']);
     expect(winners('coneixement', [row('a', 4, 9000), row('b', 4, 8000)], '2026-12-15')).toEqual(['b', 'a']);
     expect(dayRounds('coneixement', '2026-12-19')).toBe(6);

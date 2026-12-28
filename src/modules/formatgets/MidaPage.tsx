@@ -13,7 +13,7 @@ import { MIDA_MAX, MIDA_QS, MIDA_TRAIN, fmtSize, scoreMida, type MidaQ, type Mid
 
 const AKA: Record<string, string> = { Roc: 'Roco' }; // changed his nickname in the app
 export const faceOf = (who?: string) => (who ? getState().data.members.find((m) => m.nickname === who || m.nickname === AKA[who])?.avatar_data ?? (window as any).__DEMO_AVATARS?.[who] : null);
-const box = (a: Art) => ({ w: a.w, h: a.h, len: artLen(a) });
+export const box = (a: Art) => ({ w: a.w, h: a.h, len: artLen(a) });
 
 /** Size arrow along the measured segment (stage px). */
 function Dim({ a, k, cls }: { a: Art; k: number; cls: string }) {
@@ -31,7 +31,7 @@ function Dim({ a, k, cls }: { a: Art; k: number; cls: string }) {
   );
 }
 
-function Stage({ q, zoom, k: baseK, setK, locked, guessK: baseGuess }: { q: MidaQ; zoom: number; k: number; setK: (f: (k: number) => number) => void; locked: boolean; guessK: number | null }) {
+export function Stage({ q, zoom, k: baseK, setK, locked, guessK: baseGuess }: { q: MidaQ; zoom: number; k: number; setK: (f: (k: number) => number) => void; locked: boolean; guessK: number | null }) {
   const ra = ART[q.ref.art], ta = ART[q.target.art], real = midaLayout(q, box(ra), box(ta)).kReal;
   // after locking, keep the player's size in view too (unless it's huge: then it runs off the screen)
   const L = midaLayout(q, box(ra), box(ta), baseGuess === null ? baseK : Math.max(baseK, Math.min(baseGuess, real * 2.5)), zoom);
@@ -78,13 +78,14 @@ const Tag = ({ t, cls, size }: { t: MidaThing; cls: string; size?: boolean }) =>
 );
 
 /** onLock: the real day, sends the answer as soon as it's locked; `saved` = the server has it (with its score: 0 if it arrived too late), `busy` = sending. */
-export function Round({ q, onDone, last, train, onLock, saved, busy, refSize }: { q: MidaQ; train: boolean; /** chain mode: the reference's size is known from the start */ refSize?: boolean; onDone: (score: number, guess: number) => void; last: boolean; onLock?: (cm: number) => void; saved?: { score: number; expected: string } | null; busy?: boolean }) {
+export function Round({ q, onDone, last, train, onLock, saved, busy, refSize, onLive }: { /** live duel: the size on screen while it changes, and once locked */ onLive?: (cm: number, locked: boolean) => void; q: MidaQ; train: boolean; /** chain mode: the reference's size is known from the start */ refSize?: boolean; onDone: (score: number, guess: number) => void; last: boolean; onLock?: (cm: number) => void; saved?: { score: number; expected: string } | null; busy?: boolean }) {
   const ra = ART[q.ref.art], ta = ART[q.target.art], L = midaLayout(q, box(ra), box(ta));
   const clamp = (v: number) => Math.max(2 / Math.max(ta.w, ta.h), v); // no upper limit
   const [k, setK] = useState(() => L.kStart);
   const [zoom, setZoom] = useState(1);
   const [guess, setGuess] = useState<number | null>(null); // k when locked
-  const lock = () => { if (guess === null) { setGuess(k); setZoom(1); onLock?.((k / L.kReal) * q.target.cm); } };
+  const lock = () => { if (guess === null) { setGuess(k); setZoom(1); onLive?.((k / L.kReal) * q.target.cm, true); onLock?.((k / L.kReal) * q.target.cm); } };
+  useEffect(() => { if (guess === null) onLive?.((k / L.kReal) * q.target.cm, false); }, [k]);
   // reveal: the drawing slides from your size to the real one
   useEffect(() => {
     if (guess === null) return;
@@ -118,7 +119,7 @@ export function Round({ q, onDone, last, train, onLock, saved, busy, refSize }: 
             <div class="grow small"><b>{late ? 'Ha arribat tard ⏰' : r.pct === 0 ? 'Clavat! 🎯' : r.pct >= 200 ? `L'has fet ${Math.round(cm / q.target.cm)} vegades més gran` : r.pct > 0 ? `T'has passat un ${r.pct} %` : `T'has quedat un ${-r.pct} % curt`}</b><div>Tu: {fmtSize(cm)} · real: {fmtSize(q.target.cm)}</div><div class="muted">{q.fact}</div></div>
           </div>
           {onLock && !saved ? <button class="btn block" disabled={busy} onClick={() => onLock(cm)}>{busy ? 'Desant…' : '📡 Tornar a enviar'}</button>
-            : <button class="btn primary block" disabled={busy} onClick={() => onDone(r.score, cm)}>{last ? (train ? 'Acabar' : onLock ? 'Veure resultats' : 'Veure el total') : 'Següent ›'}</button>}
+            : <button class="btn primary block" disabled={busy} onClick={() => onDone(r.score, cm)}>{last ? (onLive ? 'Continuar' : train ? 'Acabar' : onLock ? 'Veure resultats' : 'Veure el total') : 'Següent ›'}</button>}
         </div>
       )}
     </div>
