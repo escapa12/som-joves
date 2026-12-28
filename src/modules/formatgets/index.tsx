@@ -364,10 +364,10 @@ function DemoTools() {
 // Shown once a day per device (the first time you open Seny i Rauxa). «Novetats» shows until seen once.
 const POPUP_KEY = 'somjoves-tv-popup';
 const NEWS_KEY = 'somjoves-tv-novetats';
-const NEWS_ID = '2026-12-22';
+const NEWS_ID = '2026-12-28';
 const NEWS: [string, string][] = [
-  ['🎄', 'Divendres, dia de Nadal: SuperNadal. Com un Superdiumenge, amb dues proves noves i un formatget comodí en joc. Reserva\'t una estona entre l\'escudella i els torrons.'],
-  ['🧀', 'Norma nova: si hi ha empat a punts al primer lloc d\'un Superdiumenge, el comodí se l\'enduen tots els empatats.'],
+  ['🧪', 'A partir de dijous 31, la prova de Matemàtiques de Seny passa a ser Ciències: física, química, biologia, astronomia… i algun càlcul de tant en tant. Uns dies serà fàcil i d\'altres, no tant.'],
+  ['📊', 'Ciències comença de zero a les estadístiques. Els resultats de Mates es queden guardats.'],
 ];
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };

@@ -1268,6 +1268,7 @@ create table if not exists tv_lexic (id int primary key, q text not null, a text
 create table if not exists tv_general (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_esports (id int primary key, q text not null, a text not null, w text[] not null);
 create table if not exists tv_cultura (id int primary key, q text not null, a text not null, w text[] not null);
+create table if not exists tv_ciencia (id int primary key, q text not null, a text not null, w text[] not null);
 -- Superdiumenge «Banderes»: real and fake flags; the image is public/flags/<id>.svg (scripts/gen-flags.ts).
 create table if not exists tv_flags (id text primary key, real boolean not null, label text not null);
 alter table tv_flags add column if not exists easy boolean not null default false; -- real flag everybody knows: never asked as real
@@ -1282,10 +1283,6 @@ create table if not exists tv_wild (
 create table if not exists tv_milio_bank (
   id text primary key, slot text not null, q text not null, o text[] not null check (array_length(o, 1) = 4), fact text not null default '', used_on date
 );
--- One game per member and day. state: {i, status, at (epoch ms), hidden, used, pick, timeout, joke, picks, extra}; same rules as milio.ts.
-create table if not exists tv_milio_games (
-  day date not null references tv_days(day) on delete cascade, member_id uuid not null references members(id) on delete cascade, state jsonb not null, primary key (day, member_id)
-);
 create table if not exists tv_places (iso text primary key, country text not null, capital text not null, country_acc text[] not null, capital_acc text[] not null);
 alter table tv_places add column if not exists de text; -- 'de França', 'del Brasil', "d'Itàlia"…
 create table if not exists tv_days (
@@ -1296,6 +1293,10 @@ create table if not exists tv_days (
 );
 alter table tv_days drop constraint if exists tv_days_kind_check;
 alter table tv_days add constraint tv_days_kind_check check (kind in ('coneixement', 'sensorial', 'super'));
+-- One game per member and day. state: {i, status, at (epoch ms), hidden, used, pick, timeout, joke, picks, extra}; same rules as milio.ts.
+create table if not exists tv_milio_games (
+  day date not null references tv_days(day) on delete cascade, member_id uuid not null references members(id) on delete cascade, state jsonb not null, primary key (day, member_id)
+);
 create table if not exists tv_items (
   day date not null references tv_days(day) on delete cascade,
   idx smallint not null,
@@ -1322,6 +1323,7 @@ alter table tv_lexic enable row level security;
 alter table tv_general enable row level security;
 alter table tv_esports enable row level security;
 alter table tv_cultura enable row level security;
+alter table tv_ciencia enable row level security;
 alter table tv_flags enable row level security;
 alter table tv_wild enable row level security;
 alter table tv_milio_bank enable row level security;
@@ -1330,7 +1332,7 @@ alter table tv_places enable row level security;
 alter table tv_days enable row level security;
 alter table tv_items enable row level security;
 alter table tv_plays enable row level security;
-revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_flags, tv_wild, tv_milio_bank, tv_milio_games, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
+revoke all on tv_lexic, tv_general, tv_esports, tv_cultura, tv_ciencia, tv_flags, tv_wild, tv_milio_bank, tv_milio_games, tv_places, tv_days, tv_items, tv_plays from anon, authenticated;
 
 -- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)
 insert into tv_lexic(id, q, a, w) values
@@ -1572,6 +1574,150 @@ insert into tv_cultura(id, q, a, w) values
   (50, 'Quina pel·lícula d''Almodóvar va guanyar l''Oscar a la millor pel·lícula estrangera (2000)?', 'Todo sobre mi madre', array['Volver', 'Hable con ella', 'Mujeres al borde de un ataque de nervios']::text[]),
   (51, 'Amb quina pel·lícula va guanyar Javier Bardem l''Oscar?', 'No és país per a vells', array['Mar adentro', 'Biutiful', 'Skyfall']::text[]),
   (52, 'Qui canta «Rolling in the Deep»?', 'Adele', array['Amy Winehouse', 'Duffy', 'Florence + The Machine']::text[])
+on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
+insert into tv_ciencia(id, q, a, w) values
+  (1, 'Quin gas respirem per viure?', 'Oxigen', array['Nitrogen', 'Heli', 'Hidrogen']::text[]),
+  (2, 'A quina temperatura bull l''aigua a nivell del mar?', '100 °C', array['90 °C', '110 °C', '120 °C']::text[]),
+  (3, 'Quina és la fórmula de l''aigua?', 'H₂O', array['HO₂', 'H₂O₂', 'CO₂']::text[]),
+  (4, 'Quin planeta es coneix com el planeta vermell?', 'Mart', array['Venus', 'Júpiter', 'Mercuri']::text[]),
+  (5, 'Quina força ens manté enganxats a terra?', 'La gravetat', array['La fricció', 'El magnetisme', 'La inèrcia']::text[]),
+  (6, 'Què mesura un termòmetre?', 'La temperatura', array['La pressió', 'La humitat', 'El pes']::text[]),
+  (7, 'Quants costats té un hexàgon?', '6', array['5', '7', '8']::text[]),
+  (8, 'Quants graus sumen els angles d''un triangle?', '180°', array['90°', '270°', '360°']::text[]),
+  (9, 'Quin òrgan bombeja la sang?', 'El cor', array['El fetge', 'Els pulmons', 'El ronyó']::text[]),
+  (10, 'Què neix d''un capgròs?', 'Una granota', array['Un peix', 'Una sargantana', 'Una libèl·lula']::text[]),
+  (11, 'Què fa un gas quan s''escalfa, si el deixes?', 'S''expandeix', array['Es contrau', 'Es congela', 'S''oxida']::text[]),
+  (12, 'Quin metall atrau un imant?', 'El ferro', array['L''alumini', 'El coure', 'L''or']::text[]),
+  (13, 'Com es diu el pas de líquid a gas?', 'Evaporació', array['Condensació', 'Fusió', 'Solidificació']::text[]),
+  (14, 'Com es diu el pas de sòlid a líquid?', 'Fusió', array['Sublimació', 'Condensació', 'Ebullició']::text[]),
+  (15, 'Quina part de la planta absorbeix l''aigua del sòl?', 'L''arrel', array['La fulla', 'La flor', 'El fruit']::text[]),
+  (16, 'Quin planeta té els anells més visibles?', 'Saturn', array['Mart', 'Venus', 'Neptú']::text[]),
+  (17, 'Quant triga la Terra a fer la volta al Sol?', 'Un any', array['Un dia', 'Un mes', 'Deu anys']::text[]),
+  (18, 'Què provoca les marees, sobretot?', 'La Lluna', array['El vent', 'Els volcans', 'La rotació de Mart']::text[]),
+  (19, 'Quina és la fórmula de la sal de cuina?', 'NaCl', array['KCl', 'CaCO₃', 'NaOH']::text[]),
+  (20, 'Amb quina unitat es mesura la força?', 'Newton', array['Watt', 'Volt', 'Pascal']::text[]),
+  (21, 'Amb quina unitat es mesura el corrent elèctric?', 'Ampere', array['Volt', 'Ohm', 'Joule']::text[]),
+  (22, 'Què és més petit?', 'Un àtom', array['Una cèl·lula', 'Un bacteri', 'Un gra de sorra']::text[]),
+  (23, 'Quin d''aquests animals és un mamífer?', 'El dofí', array['El tauró', 'El pingüí', 'La tortuga']::text[]),
+  (24, 'On és la molècula d''ADN, sobretot, en una cèl·lula humana?', 'Al nucli', array['A la membrana', 'Als ribosomes', 'Al citoplasma']::text[]),
+  (25, 'Quin sentit perds si se''t fa malbé la retina?', 'La vista', array['L''oïda', 'L''olfacte', 'El gust']::text[]),
+  (26, 'Quin d''aquests nombres és primer?', '17', array['15', '21', '27']::text[]),
+  (27, 'Quant val el nombre pi, aproximadament?', '3,14', array['2,72', '1,62', '3,41']::text[]),
+  (28, 'Quin científic s''associa amb una poma que cau?', 'Newton', array['Galileu', 'Darwin', 'Einstein']::text[]),
+  (29, 'Qui va proposar l''evolució per selecció natural?', 'Charles Darwin', array['Gregor Mendel', 'Louis Pasteur', 'Isaac Newton']::text[]),
+  (30, 'De què està fet, sobretot, el Sol?', 'Hidrogen', array['Oxigen', 'Ferro', 'Carboni']::text[]),
+  (31, 'Quin gas fa que les begudes tinguin bombolles?', 'Diòxid de carboni', array['Oxigen', 'Monòxid de carboni', 'Nitrogen']::text[]),
+  (32, 'Quin gas fa que els globus de fira pugin?', 'Heli', array['Oxigen', 'Argó', 'Diòxid de carboni']::text[]),
+  (33, 'Quants grams té un quilo i mig?', '1.500', array['150', '1.050', '15.000']::text[]),
+  (34, 'Per què sura el gel a l''aigua?', 'És menys dens', array['És més fred', 'És més dens', 'Té sal a dins']::text[]),
+  (35, 'Què arriba abans en una tempesta?', 'El llamp', array['El tro', 'Arriben alhora', 'Depèn del vent']::text[]),
+  (36, 'Quina estructura separa una cèl·lula de l''exterior?', 'La membrana', array['El nucli', 'El mitocondri', 'El cromosoma']::text[]),
+  (37, 'Quin gas és el més abundant a l''aire?', 'Nitrogen', array['Oxigen', 'Argó', 'Diòxid de carboni']::text[]),
+  (38, 'Quin element té el símbol «K»?', 'Potassi', array['Criptó', 'Calci', 'Cobalt']::text[]),
+  (39, 'Quin element té el símbol «Na»?', 'Sodi', array['Nitrogen', 'Neó', 'Níquel']::text[]),
+  (40, 'Quin element té el símbol «Ag»?', 'Plata', array['Or', 'Argó', 'Alumini']::text[]),
+  (41, 'Quin element té el símbol «Pb»?', 'Plom', array['Fòsfor', 'Platí', 'Pal·ladi']::text[]),
+  (42, 'Quin és l''element número 1 de la taula periòdica?', 'Hidrogen', array['Heli', 'Carboni', 'Oxigen']::text[]),
+  (43, 'De què són fets tant el diamant com el grafit?', 'Carboni', array['Silici', 'Quars', 'Plom']::text[]),
+  (44, 'Quina partícula de l''àtom té càrrega negativa?', 'L''electró', array['El protó', 'El neutró', 'El fotó']::text[]),
+  (45, 'Quina partícula de l''àtom no té càrrega?', 'El neutró', array['El protó', 'L''electró', 'L''ió']::text[]),
+  (46, 'Quina cèl·lula de la sang transporta l''oxigen?', 'El glòbul vermell', array['El glòbul blanc', 'La plaqueta', 'El limfòcit']::text[]),
+  (47, 'Quants cromosomes té una cèl·lula humana normal?', '46', array['23', '44', '48']::text[]),
+  (48, 'Quin òrgan produeix la insulina?', 'El pàncrees', array['El fetge', 'La melsa', 'El ronyó']::text[]),
+  (49, 'Quina part de la cèl·lula produeix l''energia?', 'El mitocondri', array['El nucli', 'El ribosoma', 'El vacúol']::text[]),
+  (50, 'Quina molècula dona el color verd a les plantes?', 'Clorofil·la', array['Carotè', 'Melanina', 'Hemoglobina']::text[]),
+  (51, 'Amb quina unitat es mesura la potència?', 'Watt', array['Joule', 'Newton', 'Ampere']::text[]),
+  (52, 'Amb quina unitat es mesura la resistència elèctrica?', 'Ohm', array['Volt', 'Farad', 'Tesla']::text[]),
+  (53, 'Amb quina unitat es mesura la freqüència?', 'Hertz', array['Decibel', 'Joule', 'Lux']::text[]),
+  (54, 'Quina és la temperatura del zero absolut?', '−273 °C', array['−100 °C', '−459 °C', '−200 °C']::text[]),
+  (55, 'A quina velocitat va el so a l''aire, més o menys?', '340 m/s', array['34 m/s', '1.500 m/s', '3.400 m/s']::text[]),
+  (56, 'Quant triga la llum del Sol a arribar a la Terra?', '8 minuts', array['8 segons', '1 hora', '1 dia']::text[]),
+  (57, 'Quin és el planeta més calent del sistema solar?', 'Venus', array['Mercuri', 'Mart', 'Júpiter']::text[]),
+  (58, 'Al voltant de quin planeta gira Tità?', 'Saturn', array['Júpiter', 'Neptú', 'Urà']::text[]),
+  (59, 'Al voltant de quin planeta gira Europa?', 'Júpiter', array['Saturn', 'Mart', 'Urà']::text[]),
+  (60, 'En quina galàxia som?', 'La Via Làctia', array['Andròmeda', 'Orió', 'Magallanes']::text[]),
+  (61, 'Què mesura l''escala de Richter?', 'Els terratrèmols', array['Els huracans', 'Els volcans', 'Els tsunamis']::text[]),
+  (62, 'Quin instrument mesura la pressió atmosfèrica?', 'El baròmetre', array['L''higròmetre', 'L''anemòmetre', 'El sismògraf']::text[]),
+  (63, 'En quina capa de l''atmosfera vivim?', 'Troposfera', array['Estratosfera', 'Mesosfera', 'Termosfera']::text[]),
+  (64, 'Quina capa de la Terra és líquida?', 'El nucli extern', array['El nucli intern', 'L''escorça', 'La litosfera']::text[]),
+  (65, 'Si el pH d''un líquid és 2, com és?', 'Àcid', array['Bàsic', 'Neutre', 'Salat']::text[]),
+  (66, 'Quin àcid tens a l''estómac?', 'Clorhídric', array['Sulfúric', 'Cítric', 'Acètic']::text[]),
+  (67, 'Quin àcid té el vinagre?', 'Acètic', array['Cítric', 'Làctic', 'Clorhídric']::text[]),
+  (68, 'Què es forma quan el ferro s''oxida?', 'Rovell', array['Acer', 'Sutge', 'Calç']::text[]),
+  (69, 'De quins metalls és l''aliatge del bronze?', 'Coure i estany', array['Coure i zinc', 'Ferro i carboni', 'Plom i estany']::text[]),
+  (70, 'Amb què es fa l''acer, a més de ferro?', 'Carboni', array['Coure', 'Plom', 'Sofre']::text[]),
+  (71, 'Quin planeta és el més lluny del Sol?', 'Neptú', array['Urà', 'Saturn', 'Júpiter']::text[]),
+  (72, 'Quina vitamina prevé l''escorbut?', 'Vitamina C', array['Vitamina D', 'Vitamina A', 'Vitamina K']::text[]),
+  (73, 'Quin grup sanguini és el donant universal?', 'O negatiu', array['AB positiu', 'A positiu', 'B negatiu']::text[]),
+  (74, 'Per què veiem el cel blau?', 'L''aire dispersa la llum', array['Reflecteix el mar', 'L''ozó és blau', 'El Sol fa llum blava']::text[]),
+  (75, 'Llences dues monedes: quina probabilitat hi ha de dues cares?', '1/4', array['1/2', '1/3', '1/8']::text[]),
+  (76, 'Quina és l''arrel quadrada de 169?', '13', array['12', '14', '17']::text[]),
+  (77, 'Quant fa 2 elevat a 10?', '1.024', array['512', '1.000', '2.048']::text[]),
+  (78, 'Quina és la hipotenusa si els catets fan 3 i 4?', '5', array['6', '7', '12']::text[]),
+  (79, 'Quants litres té un metre cúbic?', '1.000', array['100', '10', '10.000']::text[]),
+  (80, 'Quina àrea té un triangle de base 10 i altura 6?', '30', array['60', '16', '36']::text[]),
+  (81, 'Quins raigs s''usen en una radiografia?', 'Raigs X', array['Ultraviolats', 'Infrarojos', 'Raigs gamma']::text[]),
+  (82, 'A la Lluna, què cau més de pressa?', 'Cauen igual', array['Un martell', 'Una ploma', 'Depèn de la mida']::text[]),
+  (83, 'Quina llei diu que tota acció té una reacció igual i oposada?', 'La 3a de Newton', array['La 1a de Newton', 'La d''Ohm', 'La de Hooke']::text[]),
+  (84, 'Quin animal té tres cors?', 'El pop', array['El cavall', 'La balena', 'El cocodril']::text[]),
+  (85, 'Quin d''aquests mamífers pon ous?', 'L''ornitorinc', array['El koala', 'L''ós formiguer', 'El castor']::text[]),
+  (86, 'Quants parells de costelles té normalment una persona?', '12', array['10', '11', '14']::text[]),
+  (87, 'Què causa la grip?', 'Un virus', array['Un bacteri', 'Un fong', 'Un paràsit']::text[]),
+  (88, 'Contra què no serveixen els antibiòtics?', 'Els virus', array['Els bacteris', 'La salmonel·la', 'La tuberculosi']::text[]),
+  (89, 'Quin satèl·lit va ser el primer a orbitar la Terra?', 'Sputnik 1', array['Apollo 11', 'Hubble', 'Explorer 1']::text[]),
+  (90, 'Quants anys té la Terra, més o menys?', '4.500 milions', array['450 milions', '45 milions', '13.800 milions']::text[]),
+  (91, 'Quants anys té l''univers, més o menys?', '13.800 milions', array['4.500 milions', '8.200 milions', '20.000 milions']::text[]),
+  (92, 'Quin element té el símbol «W»?', 'Tungstè', array['Vanadi', 'Wolfeni', 'Zirconi']::text[]),
+  (93, 'Quin element té el símbol «Sn»?', 'Estany', array['Antimoni', 'Sofre', 'Seleni']::text[]),
+  (94, 'Quin element té el símbol «Hg»?', 'Mercuri', array['Hafni', 'Heli', 'Holmi']::text[]),
+  (95, 'Quin element té el símbol «Sb»?', 'Antimoni', array['Estany', 'Estronci', 'Escandi']::text[]),
+  (96, 'Quants protons té un àtom de carboni?', '6', array['4', '8', '12']::text[]),
+  (97, 'Quin d''aquests és un gas noble?', 'Criptó', array['Clor', 'Nitrogen', 'Fluor']::text[]),
+  (98, 'Quin element és líquid a temperatura ambient?', 'Brom', array['Clor', 'Iode', 'Sofre']::text[]),
+  (99, 'Quin és l''element més electronegatiu?', 'Fluor', array['Oxigen', 'Clor', 'Cesi']::text[]),
+  (100, 'Quant val el nombre d''Avogadro?', '6,022 × 10²³', array['3 × 10⁸', '6,626 × 10⁻³⁴', '1,602 × 10⁻¹⁹']::text[]),
+  (101, 'Què representa la «h» a la fórmula E = h·f?', 'La constant de Planck', array['L''altura', 'L''entalpia', 'La constant de Hubble']::text[]),
+  (102, 'Quina fórmula dona l''energia cinètica?', '½·m·v²', array['m·g·h', 'm·v', 'm·a']::text[]),
+  (103, 'Quina llei relaciona voltatge, corrent i resistència?', 'La llei d''Ohm', array['La llei de Hooke', 'La llei de Boyle', 'La llei de Snell']::text[]),
+  (104, 'Quina llei descriu la refracció de la llum?', 'La llei de Snell', array['La llei de Boyle', 'La llei de Faraday', 'La llei d''Ohm']::text[]),
+  (105, 'Quina magnitud mesura el desordre d''un sistema?', 'L''entropia', array['L''entalpia', 'La inèrcia', 'La impedància']::text[]),
+  (106, 'Quin principi impedeix saber alhora posició i velocitat exactes?', 'El d''incertesa', array['El d''exclusió', 'El de Pascal', 'El de Bernoulli']::text[]),
+  (107, 'Qui va formular el principi d''incertesa?', 'Heisenberg', array['Schrödinger', 'Bohr', 'Dirac']::text[]),
+  (108, 'Per què li van donar el Nobel a Einstein?', 'L''efecte fotoelèctric', array['La relativitat', 'La bomba atòmica', 'El bosó de Higgs']::text[]),
+  (109, 'Quin científic va posar un gat en una caixa (de pensament)?', 'Schrödinger', array['Heisenberg', 'Pavlov', 'Feynman']::text[]),
+  (110, 'Qui va ordenar els elements en la primera taula periòdica d''èxit?', 'Mendeléiev', array['Lavoisier', 'Dalton', 'Rutherford']::text[]),
+  (111, 'Qui va descobrir les lleis de l''herència amb pèsols?', 'Gregor Mendel', array['Charles Darwin', 'Louis Pasteur', 'Francis Crick']::text[]),
+  (112, 'Quina base de l''ADN s''aparella amb l''adenina?', 'Timina', array['Guanina', 'Citosina', 'Uracil']::text[]),
+  (113, 'Quina base té l''ARN que no té l''ADN?', 'Uracil', array['Timina', 'Adenina', 'Guanina']::text[]),
+  (114, 'Quin orgànul fabrica les proteïnes?', 'El ribosoma', array['El lisosoma', 'El mitocondri', 'El vacúol']::text[]),
+  (115, 'Quin és l''os més petit del cos humà?', 'L''estrep', array['El martell', 'L''enclusa', 'El calcani']::text[]),
+  (116, 'Quin metall té l''hemoglobina?', 'Ferro', array['Coure', 'Zinc', 'Magnesi']::text[]),
+  (117, 'Quin metall té la clorofil·la al centre?', 'Magnesi', array['Ferro', 'Calci', 'Manganès']::text[]),
+  (118, 'Quina hormona regula el son?', 'Melatonina', array['Cortisol', 'Adrenalina', 'Insulina']::text[]),
+  (119, 'Quina glàndula fabrica l''adrenalina?', 'La suprarenal', array['La tiroide', 'La hipòfisi', 'El pàncrees']::text[]),
+  (120, 'Quin és el mineral més dur de l''escala de Mohs?', 'Diamant', array['Quars', 'Corindó', 'Topazi']::text[]),
+  (121, 'Quin és el mineral més tou de l''escala de Mohs?', 'Talc', array['Guix', 'Calcita', 'Fluorita']::text[]),
+  (122, 'Quin tipus de roca és el marbre?', 'Metamòrfica', array['Ígnia', 'Sedimentària', 'Volcànica']::text[]),
+  (123, 'Quin tipus de roca és el basalt?', 'Volcànica', array['Sedimentària', 'Metamòrfica', 'Orgànica']::text[]),
+  (124, 'Quina és l''estrella més propera després del Sol?', 'Pròxima Centauri', array['Sírius', 'Polar', 'Betelgeuse']::text[]),
+  (125, 'Quin planeta gira gairebé estirat de costat?', 'Urà', array['Neptú', 'Saturn', 'Mart']::text[]),
+  (126, 'En quin planeta un dia dura més que un any?', 'Venus', array['Mercuri', 'Mart', 'Neptú']::text[]),
+  (127, 'Què mesura un any llum?', 'Distància', array['Temps', 'Velocitat', 'Brillantor']::text[]),
+  (128, 'Quina és la derivada de x³?', '3x²', array['x²', '3x', 'x⁴/4']::text[]),
+  (129, 'Quant fa el logaritme en base 10 de 1.000?', '3', array['10', '100', '4']::text[]),
+  (130, 'Quina probabilitat hi ha de sumar 7 amb dos daus?', '1/6', array['1/7', '1/12', '1/9']::text[]),
+  (131, 'Quin és el següent nombre: 1, 1, 2, 3, 5, 8…?', '13', array['11', '12', '16']::text[]),
+  (132, 'Quant sumen tots els nombres de l''1 al 100?', '5.050', array['5.000', '4.950', '10.100']::text[]),
+  (133, 'Quin nombre és primer?', '97', array['91', '87', '93']::text[]),
+  (134, 'Quantes cares té un dodecàedre?', '12', array['10', '20', '8']::text[]),
+  (135, 'Quant fa 5! (factorial de 5)?', '120', array['25', '60', '125']::text[]),
+  (136, 'Quina és la fórmula del metà?', 'CH₄', array['C₂H₆', 'NH₃', 'CO']::text[]),
+  (137, 'Quina és la fórmula de l''amoníac?', 'NH₃', array['NO₂', 'CH₄', 'HNO₃']::text[]),
+  (138, 'Quin gas és el principal del gas natural?', 'Metà', array['Butà', 'Propà', 'Età']::text[]),
+  (139, 'Quin gas fa olor d''ou podrit?', 'Sulfur d''hidrogen', array['Monòxid de carboni', 'Metà', 'Amoníac']::text[]),
+  (140, 'Quina partícula van confirmar al CERN el 2012?', 'El bosó de Higgs', array['El neutrí', 'El gravitó', 'El quark dalt']::text[]),
+  (141, 'Quin telescopi espacial es va llançar el Nadal del 2021?', 'James Webb', array['Hubble', 'Kepler', 'Spitzer']::text[]),
+  (142, 'Quant pesa a la Lluna qui aquí pesa 60 kg?', 'Com 10 kg aquí', array['Com 30 kg aquí', 'Com 20 kg aquí', 'Com 6 kg aquí']::text[])
 on conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;
 insert into tv_places(iso, country, capital, de, country_acc, capital_acc) values
   ('ES', 'Espanya', 'Madrid', 'd''Espanya', array['espanya']::text[], array['madrid']::text[]),
@@ -2021,18 +2167,20 @@ begin
     insert into tv_items(day, idx, data) values (p_day, 10, jsonb_build_object('game', 'paperera', 'params', jsonb_build_object('seed', tv_rand(1, 2147483646))));
   elsif v_kind = 'coneixement' then
     -- 0 lèxic, 3 cultura general (+ from 2026-12-17: 4 esports, 5 música i cinema): multiple choice, least recently used question
-    foreach cat in array case when p_day >= date '2026-12-17' then array['lexic', 'general', 'esports', 'cultura'] else array['lexic', 'general'] end loop
+    foreach cat in array case when p_day >= date '2026-12-17' then array['lexic', 'general', 'esports', 'cultura'] else array['lexic', 'general'] end
+      -- 1 ciències (from 2026-12-31, SCI_FROM in logic.ts; before that, maths): one day in four it is a sum, see below
+      || case when p_day >= date '2026-12-31' and random() >= 0.25 then array['ciencia'] else array[]::text[] end loop
       execute format(
         'select x.id, x.q, x.a, x.w from %I x
            left join (select bank_ref, max(day) last from tv_items group by bank_ref) u on u.bank_ref = %L || '':'' || x.id
            order by u.last nulls first, random() limit 1', 'tv_' || cat, cat) into b;
       v_opts := array(select o from unnest(array[b.a] || b.w) o order by random());
-      insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, case cat when 'lexic' then 0 when 'general' then 3 when 'esports' then 4 else 5 end,
+      insert into tv_items(day, idx, data, secret, bank_ref) values (p_day, case cat when 'lexic' then 0 when 'ciencia' then 1 when 'general' then 3 when 'esports' then 4 else 5 end,
         jsonb_build_object('cat', cat, 'input', 'choice', 'q', b.q, 'options', to_jsonb(v_opts), 'limit_s', 10),
         jsonb_build_object('answer', array_position(v_opts, b.a) - 1), cat || ':' || b.id);
     end loop;
 
-    -- 1 mates
+    -- 1 mates (or ciències, the days without a multiple-choice question)
     -- mental-arithmetic level, 12 s (too short for a calculator)
     v_t := tv_rand(0, 4);
     if v_t = 0 then a := tv_rand(3, 9); c := tv_rand(6, 19); v_q := a || ' × ' || c; v_ans := a * c;
@@ -2041,9 +2189,9 @@ begin
     elsif v_t = 3 then a := tv_rand(20, 99); c := tv_rand(11, 59); k := tv_rand(10, a + c - 1); v_q := a || ' + ' || c || ' − ' || k; v_ans := a + c - k;
     else c := tv_rand(3, 9); k := tv_rand(6, 15); v_q := (c * k) || ' ÷ ' || c; v_ans := k;
     end if;
-    insert into tv_items(day, idx, data, secret) values (p_day, 1,
-      jsonb_build_object('cat', 'mates', 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 10),
-      jsonb_build_object('answer', v_ans, 'num', true));
+    if not exists(select 1 from tv_items where day = p_day and idx = 1) then insert into tv_items(day, idx, data, secret) values (p_day, 1,
+      jsonb_build_object('cat', case when p_day >= date '2026-12-31' then 'ciencia' else 'mates' end, 'input', 'number', 'q', 'Quant fa ' || v_q || '?', 'limit_s', 10),
+      jsonb_build_object('answer', v_ans, 'num', true)); end if;
 
     -- 2 geografia: least recently used country
     select x.* into p from tv_places x
@@ -2421,7 +2569,7 @@ grant execute on function tv_norm(text), tv_super_for(date), tv_kind_for(date), 
   tv_results(date), tv_items_reveal(date), tv_history(int) to authenticated;
 revoke execute on function tv_rand(int, int) from public, anon, authenticated;
 
--- Stats page: per member × category (lexic/mates/geo/general) or game, closed days only (no spoilers of today).
+-- Stats page: per member × category (lexic/ciencia/geo/general…; mates until 2026-12-30) or game, closed days only (no spoilers of today).
 -- n = rounds played (lost ones count), score = points (1/0 in Seny, 0–100 in Rauxa), correct = Seny hits,
 -- ms_correct = total time of the hits, best = best round (Esquiva: seconds survived).
 create or replace function tv_stats()

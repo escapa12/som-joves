@@ -5,14 +5,18 @@
 /** 'super' = Superdiumenge: a special Seny test + a special Rauxa test; the winner gets a wildcard wedge (comodí). */
 export type TvKind = 'coneixement' | 'sensorial' | 'super';
 export type TvGame = 'ovelles' | 'tempo' | 'angle' | 'split' | 'track' | 'esquiva' | 'paperera' | 'milio' | 'mida';
-export type TvCat = 'lexic' | 'mates' | 'geo' | 'general' | 'esports' | 'cultura' | 'banderes';
-export type ChoiceCat = 'lexic' | 'general' | 'esports' | 'cultura';
+export type TvCat = 'lexic' | 'mates' | 'ciencia' | 'geo' | 'general' | 'esports' | 'cultura' | 'banderes';
+export type ChoiceCat = 'lexic' | 'ciencia' | 'general' | 'esports' | 'cultura';
 
 export const CHEESE = 6;                 // wedges per category
-export const KNOW_CATS: TvCat[] = ['lexic', 'mates', 'geo', 'general', 'esports', 'cultura'];
+export const KNOW_CATS: TvCat[] = ['lexic', 'ciencia', 'geo', 'general', 'esports', 'cultura'];
 /** Seny has 6 questions (+ esports, cultura) from SIX_FROM; before that, the first 4. */
 export const SIX_FROM = '2026-12-17';
-export const knowCats = (day?: string): TvCat[] => (!day || day >= SIX_FROM ? KNOW_CATS : KNOW_CATS.slice(0, 4));
+/** Question 2 was Matemàtiques (only sums) until SCI_FROM; since then Ciències: multiple choice, and a sum one day in four (SCI_SUMS). Same in tv_ensure_day. */
+export const SCI_FROM = '2026-12-31';
+export const SCI_SUMS = 0.25;
+export const knowCats = (day?: string): TvCat[] =>
+  (!day || day >= SIX_FROM ? KNOW_CATS : KNOW_CATS.slice(0, 4)).map((c) => (c === 'ciencia' && day && day < SCI_FROM ? 'mates' : c));
 export const GAMES: TvGame[] = ['ovelles', 'tempo', 'angle', 'split', 'track', 'esquiva'];
 export const SENS_ROUNDS = GAMES.length;  // Rauxa day: one round of each game (GAMES order)
 const EPOCH = Date.UTC(2026, 0, 1);
@@ -36,6 +40,7 @@ export const GAME_INFO: Record<TvGame, { name: string; emoji: string; how: strin
 export const CAT_INFO: Record<TvCat, { name: string; emoji: string }> = {
   lexic: { name: 'Lèxic', emoji: '✍️' },
   mates: { name: 'Matemàtiques', emoji: '🧮' },
+  ciencia: { name: 'Ciències', emoji: '🧪' },
   geo: { name: 'Geografia', emoji: '🌍' },
   general: { name: 'Cultura general', emoji: '📚' },
   esports: { name: 'Esports', emoji: '⚽' },
@@ -347,7 +352,7 @@ export interface Place { iso: string; country: string; capital: string; country_
 
 export type KnowItem =
   | { cat: ChoiceCat; input: 'choice'; q: string; options: string[]; limit_s: number }
-  | { cat: 'mates'; input: 'number'; q: string; limit_s: number }
+  | { cat: 'mates' | 'ciencia'; input: 'number'; q: string; limit_s: number }
   | { cat: 'geo'; input: 'country' | 'capital'; q: string; flag?: string; limit_s: number }
   /** img: id of an image in public/flags/ (real and fake flags look the same; the id doesn't tell which). */
   | { cat: 'banderes'; input: 'choice'; q: string; options: string[]; img: string; limit_s: number };
@@ -361,7 +366,7 @@ export function genChoice(r: Rand, cat: ChoiceCat, b: BankQ): { item: KnowItem; 
   return { item: { cat, input: 'choice', q: b.q, options, limit_s: LIMIT.choice }, secret: { answer: options.indexOf(b.a) } };
 }
 
-export function genMath(r: Rand): { item: KnowItem; secret: KnowSecret } {
+export function genMath(r: Rand, cat: 'mates' | 'ciencia' = 'mates'): { item: KnowItem; secret: KnowSecret } {
   const t = randInt(r, 0, 4);
   let q: string, ans: number;
   // mental-arithmetic level: quick for a person, too short to reach for a calculator (12 s)
@@ -370,7 +375,7 @@ export function genMath(r: Rand): { item: KnowItem; secret: KnowSecret } {
   else if (t === 2) { const a = randInt(r, 11, 15); q = `${a}²`; ans = a * a; }
   else if (t === 3) { const a = randInt(r, 20, 99), b = randInt(r, 11, 59), c = randInt(r, 10, a + b - 1); q = `${a} + ${b} − ${c}`; ans = a + b - c; }
   else { const b = randInt(r, 3, 9), k = randInt(r, 6, 15); q = `${b * k} ÷ ${b}`; ans = k; }
-  return { item: { cat: 'mates', input: 'number', q: `Quant fa ${q}?`, limit_s: LIMIT.number }, secret: { answer: ans, num: true } };
+  return { item: { cat, input: 'number', q: `Quant fa ${q}?`, limit_s: LIMIT.number }, secret: { answer: ans, num: true } };
 }
 
 const sameName = (p: Place) => norm(p.capital) === norm(p.country);

@@ -6,12 +6,14 @@ import lexic from './bank/lexic.json';
 import general from './bank/general.json';
 import paisos from './bank/paisos.json';
 import esports from './bank/esports.json';
+import ciencia from './bank/ciencia.json';
 import cultura from './bank/cultura.json';
 import banderes from './bank/banderes.json';
 
 export const LEXIC = lexic as BankQ[];
 export const GENERAL = general as BankQ[];
 export const ESPORTS = esports as BankQ[];
+export const CIENCIA = ciencia as BankQ[];
 export const CULTURA = cultura as BankQ[];
 export const FLAGS = banderes.flags as FlagQ[];
 export const PLACES = paisos as Place[];
