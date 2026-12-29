@@ -1,7 +1,7 @@
 // «Què t'hi jugues?» (prototype, only in the demo: #/formatgets/aposta). Topic → bet → question. Rules and questions in aposta.ts.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header } from '../../ui/components';
-import { BET_MS, delta, GIVE_UP, MAX_PCT, MIN_PCT, N_BET, ORDER, stakeOf, START, STEP_PCT, TOPIC, trainGame, type BetQ, type End } from './aposta';
+import { BET_MS, delta, MAX_PCT, MIN_PCT, N_BET, ORDER, stakeOf, START, STEP_PCT, TOPIC, trainGame, type BetQ, type End } from './aposta';
 
 const eur = (v: number) => v.toLocaleString('ca-ES', { useGrouping: 'always' as any }) + ' €';
 const diff = (v: number) => (v < 0 ? '−' : '+') + eur(Math.abs(v));
@@ -88,7 +88,7 @@ export function ApostaPage() {
             <div class="row small-gap"><span class="mil-ico">1</span><span class="grow">Veus la <b>temàtica</b>, però no la pregunta.</span></div>
             <div class="row small-gap"><span class="mil-ico">2</span><span class="grow">Apostes entre el <b>{MIN_PCT} %</b> i el <b>{MAX_PCT} %</b> dels teus diners.</span></div>
             <div class="row small-gap"><span class="mil-ico">3</span><span class="grow">Surt la pregunta i tens <b>{BET_MS / 1000} segons</b>. Si l'encertes, guanyes el que has apostat. Si la falles o se t'acaba el temps, ho perds.</span></div>
-            <div class="row small-gap"><span class="mil-ico">🏳️</span><span class="grow">Si no la saps, pots <b>rendir-te</b>: només perds el {GIVE_UP * 100} % de l'aposta.</span></div>
+            <div class="row small-gap"><span class="mil-ico">🏳️</span><span class="grow">Si no la saps, pots <b>rendir-te</b>: només perds la meitat de l'aposta.</span></div>
           </div>
           <span class="small muted">3 de futbol, 3 de bàsquet, 1 de ciclisme i 3 d'esports en general. Respondre ràpid no dona cap avantatge.</span>
           <button class="btn primary block" onClick={play}>Jugar</button>

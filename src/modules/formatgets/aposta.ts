@@ -14,7 +14,7 @@ export const START = 10000;
 export const MIN_PCT = 10, MAX_PCT = 90, STEP_PCT = 5;
 export const BET_MS = 20000;
 /** Part of the bet lost when giving up. */
-export const GIVE_UP = 0.75;
+export const GIVE_UP = 0.5; // decided by Arnau: the same a blind guess loses on average
 
 export type End = 'ok' | 'ko' | 'rendit' | 'temps';
 export const stakeOf = (money: number, pct: number) => Math.round((money * Math.min(MAX_PCT, Math.max(MIN_PCT, pct))) / 100);

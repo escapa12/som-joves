@@ -11,7 +11,7 @@ describe('Què t\'hi jugues?', () => {
     expect([stakeOf(START, 0), stakeOf(START, 50), stakeOf(START, 100)]).toEqual([1000, 5000, 9000]);
   });
   it('guanya, perd o es rendeix', () => {
-    expect([delta(10000, 4000, 'ok'), delta(10000, 4000, 'ko'), delta(10000, 4000, 'temps'), delta(10000, 4000, 'rendit')]).toEqual([4000, -4000, -4000, -3000]);
+    expect([delta(10000, 4000, 'ok'), delta(10000, 4000, 'ko'), delta(10000, 4000, 'temps'), delta(10000, 4000, 'rendit')]).toEqual([4000, -4000, -4000, -2000]);
   });
   it('mai deixa ningú a zero', () => {
     let m = START; for (let i = 0; i < 50; i++) m += delta(m, stakeOf(m, 90), 'ko');
