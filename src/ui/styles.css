@@ -636,3 +636,11 @@ body.tv-noscroll { overflow: hidden; }
 .duel-row { display: grid; grid-template-columns: 1fr 5.2rem 5.2rem; gap: .4rem; align-items: center; } .duel-row > :not(:first-child) { text-align: right; overflow: hidden; text-overflow: ellipsis; }
 .duel-off { background: #ff6b6b22; color: var(--red); }
 .module-card[href="#/milionari"] { background: linear-gradient(135deg, #6b5a1f, #2d1d3d); border-color: #8a7830; }
+
+/* Què t'hi jugues? */
+.ap-steps { display: flex; gap: 4px; } .ap-steps span { flex: 1; height: 8px; border-radius: 4px; background: var(--card2); } .ap-steps .cur { background: var(--accent); } .ap-steps .ok { background: var(--green); } .ap-steps .ko { background: var(--red); } .ap-steps .mid { background: var(--muted); }
+.ap-topic { gap: .2rem; padding: 1.2rem 1rem; animation: up .25s ease-out; } .ap-ico { font-size: 3.2rem; line-height: 1.2; }
+.ap-range { padding: 0; height: 44px; background: none; border: 0; accent-color: var(--accent); touch-action: pan-y; } .ap-ends { width: 100%; justify-content: space-between; margin-top: -.6rem; }
+.ap-if { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; } .ap-if span { display: grid; padding: .5rem; border-radius: 12px; background: var(--card2); font-size: .82rem; } .ap-if b { font-size: 1.05rem; font-variant-numeric: tabular-nums; } .ap-if .ok b, .ap-delta.ok { color: var(--green); } .ap-if .ko b, .ap-delta.ko { color: var(--red); }
+.ap-give { margin-top: .7rem; } .ap-delta { font-size: 1.5rem; font-weight: 800; } .ap-rules { text-align: left; } .ap-row { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .ap-topic { animation: none; } }

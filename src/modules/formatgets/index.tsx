@@ -7,6 +7,7 @@ import { fmtSize, MIDA_QS } from './mida';
 import type { MPlay, MQ } from './milio';
 import { GeoLab } from './GeoLab';
 import { SignePage } from './SignePage';
+import { ApostaPage } from './ApostaPage';
 import { VoicePage } from './VoicePage';
 import { Extra, extraLeft, MilioGame, MilioPage, MilioResults, MilioRules } from './MilioPage';
 import type { ModuleDef } from '../../core/registry';
@@ -384,6 +385,7 @@ function SuperLab({ flags }: { flags: boolean }) {
     { e: '🤑', name: 'Qui vol ser milionari?', cat: '🧠 Seny', test: ['Nivell, sense temps', to('milio/test')], train: ['Partida amb preguntes de mostra', to('milio')], official: 'Secret fins al 25' },
     { e: '📏', name: 'La mida importa', cat: '🔥 Rauxa', train: ['5 exemples sense temps', () => { musicPrime(); to('mida/test')(); }], official: ['Les 12 del dia 25', to('mida')] },
     { e: '➗', name: 'El signe perdut', cat: '🧠 Seny', test: ['6 operacions, dibuix o botons', to('signe/test')], train: ['20 a l\'atzar', to('signe/entrena')], official: ['Les 20 del dia', to('signe')] },
+    { e: '💸', name: 'Què t\'hi jugues?', cat: '🧠 Seny', train: ['10 preguntes de mostra', to('aposta')], official: 'Preguntes secretes' },
     { e: '🎤', name: 'Cantar els noms', cat: '🔥 Rauxa', test: ['Prova de veu, amb nota', to('veu')], official: ['Els 3 nivells', to('noms')] },
   ];
   if (flags) return <div class="page"><Header title="🏳️ Banderes · entrenament" back="formatgets/super" /><div class="card tv-intro"><FlagsIntro /></div><a class="btn block" href={href('formatgets/super')}>Tornar a les proves</a></div>;
@@ -1128,6 +1130,7 @@ function Page({ path }: { path: string[] }) {
   if (p === 'mida' && api.demo) return <MidaPage test={id === 'test'} key={id ?? ''} />;
   if (p === 'geo' && api.demo) return <GeoLab />;
   if (p === 'signe' && api.demo) return <SignePage mode={id === 'test' ? 'test' : id === 'entrena' ? 'train' : 'official'} key={id ?? ''} />;
+  if (p === 'aposta' && api.demo) return <ApostaPage />;
   if (p === 'cadena') return <Cadena />;
   if (p === 'so') return <SoundTest />;
   if (p === 'noms' && api.demo) return <VoicePage real key="noms" />; // the game itself, not official yet
