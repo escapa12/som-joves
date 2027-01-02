@@ -7,7 +7,8 @@
 "The Beatles",
 "Pink Floyd",
 "The Rolling Stones"
-]
+],
+"easy": true
 },
 {
 "id": 2,
@@ -17,7 +18,8 @@
 "Martin Scorsese",
 "Steven Spielberg",
 "Guy Ritchie"
-]
+],
+"easy": true
 },
 {
 "id": 3,
@@ -27,7 +29,8 @@
 "Els Pets",
 "Txarango",
 "Manel"
-]
+],
+"easy": true
 },
 {
 "id": 4,
@@ -47,7 +50,8 @@
 "Jules Verne",
 "Victor Hugo",
 "Albert Camus"
-]
+],
+"easy": true
 },
 {
 "id": 6,
@@ -57,7 +61,8 @@
 "Prince",
 "Stevie Wonder",
 "Lionel Richie"
-]
+],
+"easy": true
 },
 {
 "id": 7,
@@ -67,7 +72,8 @@
 "Steven Spielberg",
 "Ridley Scott",
 "Christopher Nolan"
-]
+],
+"easy": true
 },
 {
 "id": 8,
@@ -77,7 +83,8 @@
 "Pearl Jam",
 "Soundgarden",
 "Foo Fighters"
-]
+],
+"easy": true
 },
 {
 "id": 9,
@@ -87,7 +94,8 @@
 "Manchester",
 "Londres",
 "Birmingham"
-]
+],
+"easy": true
 },
 {
 "id": 10,
@@ -97,7 +105,8 @@
 "Cyndi Lauper",
 "Whitney Houston",
 "Kylie Minogue"
-]
+],
+"easy": true
 },
 {
 "id": 11,
@@ -107,7 +116,8 @@
 "Orlando Bloom",
 "Brad Pitt",
 "Javier Bardem"
-]
+],
+"easy": true
 },
 {
 "id": 12,
@@ -117,7 +127,8 @@
 "J. R. R. Tolkien",
 "Roald Dahl",
 "C. S. Lewis"
-]
+],
+"easy": true
 },
 {
 "id": 13,
@@ -127,7 +138,8 @@
 "Charles Dickens",
 "Oscar Wilde",
 "Christopher Marlowe"
-]
+],
+"easy": true
 },
 {
 "id": 14,
@@ -237,7 +249,8 @@
 "Rambo",
 "Robocop",
 "Predator"
-]
+],
+"easy": true
 },
 {
 "id": 25,
@@ -247,7 +260,8 @@
 "Star Trek",
 "Dune",
 "Matrix"
-]
+],
+"easy": true
 },
 {
 "id": 26,
@@ -257,7 +271,8 @@
 "DreamWorks",
 "Illumination",
 "Blue Sky"
-]
+],
+"easy": true
 },
 {
 "id": 27,
@@ -267,7 +282,8 @@
 "Martin Scorsese",
 "Brian De Palma",
 "Sergio Leone"
-]
+],
+"easy": true
 },
 {
 "id": 28,
@@ -297,7 +313,8 @@
 "The Rolling Stones",
 "The Who",
 "The Kinks"
-]
+],
+"easy": true
 },
 {
 "id": 31,
@@ -307,7 +324,8 @@
 "Blur",
 "Radiohead",
 "Coldplay"
-]
+],
+"easy": true
 },
 {
 "id": 32,
@@ -317,7 +335,8 @@
 "Justin Bieber",
 "Sam Smith",
 "Harry Styles"
-]
+],
+"easy": true
 },
 {
 "id": 33,
@@ -327,7 +346,8 @@
 "Katy Perry",
 "Lady Gaga",
 "Ariana Grande"
-]
+],
+"easy": true
 },
 {
 "id": 34,
@@ -347,7 +367,8 @@
 "Cuba",
 "Trinitat i Tobago",
 "Barbados"
-]
+],
+"easy": true
 },
 {
 "id": 36,
@@ -357,7 +378,8 @@
 "Enrique Iglesias",
 "J Balvin",
 "Ricky Martin"
-]
+],
+"easy": true
 },
 {
 "id": 37,
@@ -367,7 +389,8 @@
 "Los Chunguitos",
 "Camela",
 "King África"
-]
+],
+"easy": true
 },
 {
 "id": 38,
@@ -387,7 +410,8 @@
 "Kevin Costner",
 "Robin Williams",
 "Jim Carrey"
-]
+],
+"easy": true
 },
 {
 "id": 40,
@@ -397,7 +421,8 @@
 "C. S. Lewis",
 "George R. R. Martin",
 "J. K. Rowling"
-]
+],
+"easy": true
 },
 {
 "id": 41,
@@ -407,7 +432,8 @@
 "Scar",
 "Rafiki",
 "Zazu"
-]
+],
+"easy": true
 },
 {
 "id": 42,
@@ -417,7 +443,8 @@
 "George Lucas",
 "James Cameron",
 "Robert Zemeckis"
-]
+],
+"easy": true
 },
 {
 "id": 43,
@@ -447,7 +474,8 @@
 "Noruega",
 "Dinamarca",
 "Finlàndia"
-]
+],
+"easy": true
 },
 {
 "id": 46,
@@ -457,7 +485,8 @@
 "Escòcia",
 "Anglaterra",
 "Gal·les"
-]
+],
+"easy": true
 },
 {
 "id": 47,
@@ -467,7 +496,8 @@
 "Chuck Berry",
 "Little Richard",
 "Jerry Lee Lewis"
-]
+],
+"easy": true
 },
 {
 "id": 48,
@@ -517,6 +547,457 @@
 "Amy Winehouse",
 "Duffy",
 "Florence + The Machine"
+],
+"easy": true
+},
+{
+"id": 53,
+"q": "Quina pel·lícula va guanyar l'Oscar a la millor pel·lícula el 2026?",
+"a": "One Battle After Another",
+"w": [
+"Sinners",
+"Hamnet",
+"Frankenstein"
+]
+},
+{
+"id": 54,
+"q": "Qui va guanyar l'Oscar al millor actor el 2026?",
+"a": "Michael B. Jordan",
+"w": [
+"Leonardo DiCaprio",
+"Timothée Chalamet",
+"Ethan Hawke"
+]
+},
+{
+"id": 55,
+"q": "Qui va guanyar l'Oscar a la millor direcció el 2026?",
+"a": "Paul Thomas Anderson",
+"w": [
+"Ryan Coogler",
+"Chloé Zhao",
+"Joachim Trier"
+]
+},
+{
+"id": 56,
+"q": "Qui va guanyar el 2026 el primer Grammy a l'àlbum de l'any per a un disc en castellà?",
+"a": "Bad Bunny",
+"w": [
+"Rosalía",
+"Karol G",
+"Shakira"
+]
+},
+{
+"id": 57,
+"q": "Quin grup va fer quatre concerts seguits a l'Estadi Olímpic l'octubre del 2026?",
+"a": "Oques Grasses",
+"w": [
+"Els Catarres",
+"The Tyets",
+"Mishima"
+]
+},
+{
+"id": 58,
+"q": "Quin actor va plegar de «Polònia» el 2026, després de més de vint anys?",
+"a": "Queco Novell",
+"w": [
+"Pep Plaza",
+"Cesc Casanova",
+"Ivan Labanda"
+]
+},
+{
+"id": 59,
+"q": "Quina va guanyar l'Oscar a la millor pel·lícula d'animació el 2026?",
+"a": "KPop Demon Hunters",
+"w": [
+"Zootròpolis 2",
+"Elio",
+"Arco"
+]
+},
+{
+"id": 60,
+"q": "Qui va dirigir «Vertigen»?",
+"a": "Alfred Hitchcock",
+"w": [
+"Orson Welles",
+"Billy Wilder",
+"Fritz Lang"
+]
+},
+{
+"id": 61,
+"q": "Qui va dirigir «2001: Una odissea de l'espai»?",
+"a": "Stanley Kubrick",
+"w": [
+"Ridley Scott",
+"Andrei Tarkovski",
+"George Lucas"
+]
+},
+{
+"id": 62,
+"q": "Qui va dirigir «Blade Runner» (1982)?",
+"a": "Ridley Scott",
+"w": [
+"James Cameron",
+"Paul Verhoeven",
+"John Carpenter"
+]
+},
+{
+"id": 63,
+"q": "Qui va dirigir «El viatge de Chihiro»?",
+"a": "Hayao Miyazaki",
+"w": [
+"Isao Takahata",
+"Mamoru Hosoda",
+"Satoshi Kon"
+]
+},
+{
+"id": 64,
+"q": "Qui va dirigir «Anora»?",
+"a": "Sean Baker",
+"w": [
+"Yorgos Lanthimos",
+"Greta Gerwig",
+"Ari Aster"
+]
+},
+{
+"id": 65,
+"q": "Qui va dirigir «Paràsits»?",
+"a": "Bong Joon-ho",
+"w": [
+"Park Chan-wook",
+"Lee Chang-dong",
+"Kim Ki-duk"
+]
+},
+{
+"id": 66,
+"q": "Quin actor feia de Tony Soprano?",
+"a": "James Gandolfini",
+"w": [
+"Steve Buscemi",
+"Joe Pesci",
+"Ray Liotta"
+]
+},
+{
+"id": 67,
+"q": "A quina ciutat passa «Breaking Bad»?",
+"a": "Albuquerque",
+"w": [
+"Phoenix",
+"El Paso",
+"Tucson"
+]
+},
+{
+"id": 68,
+"q": "A quina ciutat passa «The Wire»?",
+"a": "Baltimore",
+"w": [
+"Detroit",
+"Chicago",
+"Filadèlfia"
+]
+},
+{
+"id": 69,
+"q": "Quin grup va treure «OK Computer»?",
+"a": "Radiohead",
+"w": [
+"Blur",
+"Muse",
+"The Verve"
+]
+},
+{
+"id": 70,
+"q": "Quin grup va treure «Rumours»?",
+"a": "Fleetwood Mac",
+"w": [
+"Eagles",
+"Bee Gees",
+"Supertramp"
+]
+},
+{
+"id": 71,
+"q": "Quin grup va treure «The Dark Side of the Moon»?",
+"a": "Pink Floyd",
+"w": [
+"Led Zeppelin",
+"Genesis",
+"Deep Purple"
+]
+},
+{
+"id": 72,
+"q": "Qui canta «Purple Rain»?",
+"a": "Prince",
+"w": [
+"David Bowie",
+"Stevie Wonder",
+"George Michael"
+]
+},
+{
+"id": 73,
+"q": "Quin grup va treure «London Calling»?",
+"a": "The Clash",
+"w": [
+"Sex Pistols",
+"Ramones",
+"The Jam"
+]
+},
+{
+"id": 74,
+"q": "Qui és el cantant de The Cure?",
+"a": "Robert Smith",
+"w": [
+"Morrissey",
+"Ian Curtis",
+"Dave Gahan"
+]
+},
+{
+"id": 75,
+"q": "Quin grup canta «Blue Monday»?",
+"a": "New Order",
+"w": [
+"Depeche Mode",
+"The Cure",
+"Pet Shop Boys"
+]
+},
+{
+"id": 76,
+"q": "Quin grup va treure el disc «Batiscafo Katiuscas»?",
+"a": "Antònia Font",
+"w": [
+"Manel",
+"Mishima",
+"Els Pets"
+]
+},
+{
+"id": 77,
+"q": "Quin grup canta «Llença't»?",
+"a": "Lax'n'Busto",
+"w": [
+"Sopa de Cabra",
+"Gossos",
+"Els Pets"
+]
+},
+{
+"id": 78,
+"q": "Quin grup canta «Corren», amb Macaco?",
+"a": "Gossos",
+"w": [
+"Lax'n'Busto",
+"Sau",
+"Txarango"
+]
+},
+{
+"id": 79,
+"q": "Quin grup canta «La flama»?",
+"a": "Obrint Pas",
+"w": [
+"La Gossa Sorda",
+"Txarango",
+"Zoo"
+]
+},
+{
+"id": 80,
+"q": "Quin grup canta «Jean-Luc»?",
+"a": "Els Amics de les Arts",
+"w": [
+"Manel",
+"Antònia Font",
+"Blaumut"
+]
+},
+{
+"id": 81,
+"q": "Quin grup canta «Coti x Coti»?",
+"a": "The Tyets",
+"w": [
+"Figa Flawas",
+"Stay Homas",
+"31 FAM"
+]
+},
+{
+"id": 82,
+"q": "Com es diu el disc que Rosalía va treure el 2025?",
+"a": "Lux",
+"w": [
+"Motomami",
+"El mal querer",
+"Los Ángeles"
+]
+},
+{
+"id": 83,
+"q": "Qui va dirigir «Estiu 1993»?",
+"a": "Carla Simón",
+"w": [
+"Neus Ballús",
+"Isabel Coixet",
+"Elena Martín"
+]
+},
+{
+"id": 84,
+"q": "Quin actor fa de conductor d'autobús a «El 47»?",
+"a": "Eduard Fernández",
+"w": [
+"Sergi López",
+"David Verdaguer",
+"Francesc Orella"
+]
+},
+{
+"id": 85,
+"q": "Qui va dirigir «La societat de la neu»?",
+"a": "J. A. Bayona",
+"w": [
+"Alejandro Amenábar",
+"Rodrigo Sorogoyen",
+"Cesc Gay"
+]
+},
+{
+"id": 86,
+"q": "Qui va dirigir «Mar adentro»?",
+"a": "Alejandro Amenábar",
+"w": [
+"Fernando León de Aranoa",
+"Julio Medem",
+"Pedro Almodóvar"
+]
+},
+{
+"id": 87,
+"q": "Qui va dirigir la pel·lícula «Fargo»?",
+"a": "Els germans Coen",
+"w": [
+"David Fincher",
+"Quentin Tarantino",
+"David Lynch"
+]
+},
+{
+"id": 88,
+"q": "Qui va crear «Twin Peaks» amb Mark Frost?",
+"a": "David Lynch",
+"w": [
+"David Fincher",
+"Tim Burton",
+"Chris Carter"
+]
+},
+{
+"id": 89,
+"q": "Qui va escriure «Crim i càstig»?",
+"a": "Fiódor Dostoievski",
+"w": [
+"Lev Tolstoi",
+"Ivan Turguénev",
+"Mikhaïl Bulgàkov"
+]
+},
+{
+"id": 90,
+"q": "Qui va escriure «El vigilant en el camp de sègol»?",
+"a": "J. D. Salinger",
+"w": [
+"Jack Kerouac",
+"John Steinbeck",
+"Ernest Hemingway"
+]
+},
+{
+"id": 91,
+"q": "Qui va escriure «Un món feliç»?",
+"a": "Aldous Huxley",
+"w": [
+"George Orwell",
+"Ray Bradbury",
+"Isaac Asimov"
+]
+},
+{
+"id": 92,
+"q": "Qui va escriure «Canto jo i la muntanya balla»?",
+"a": "Irene Solà",
+"w": [
+"Eva Baltasar",
+"Marta Orriols",
+"Maria Barbal"
+]
+},
+{
+"id": 93,
+"q": "Qui va escriure «El nom de la rosa»?",
+"a": "Umberto Eco",
+"w": [
+"Italo Calvino",
+"Ken Follett",
+"Primo Levi"
+]
+},
+{
+"id": 94,
+"q": "Qui era el bateria de Nirvana?",
+"a": "Dave Grohl",
+"w": [
+"Krist Novoselic",
+"Chad Smith",
+"Lars Ulrich"
+]
+},
+{
+"id": 95,
+"q": "Qui és el guitarrista de Queen?",
+"a": "Brian May",
+"w": [
+"Jimmy Page",
+"David Gilmour",
+"Keith Richards"
+]
+},
+{
+"id": 96,
+"q": "Qui va compondre la música d'«El bo, el lleig i el dolent»?",
+"a": "Ennio Morricone",
+"w": [
+"Nino Rota",
+"John Williams",
+"Bernard Herrmann"
+]
+},
+{
+"id": 97,
+"q": "Qui va compondre la música d'«Interstellar»?",
+"a": "Hans Zimmer",
+"w": [
+"John Williams",
+"Howard Shore",
+"Ludwig Göransson"
 ]
 }
 ]

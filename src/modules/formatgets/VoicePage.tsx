@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, getState } from '../../core/store';
 import { Avatar, Header } from '../../ui/components';
 import { isIOS, isStandalone, setPlaybackSession } from './sound';
+import { NOMS_CLAIMS, nomsScore, rng, type NomsA, type NomsP } from './logic';
 import { crossed, judge, learn, listen, to16k, type Heard, type Sample } from './voice';
 
 import { groove } from './groove';
 import { BAR, BPM, REAL, TEST, TRAIN, layout, plain, round, type Cell, type Plan, type Word } from './rondes';
 
 declare const __BUILD__: string;
-const face = (w: Word) => getState().data.members.find((m) => m.nickname === w.nick);
+const face = (w: Word) => getState().data.members.find((m) => m.nickname === w.nick || (w.nick === 'Roc' && m.nickname === 'Roco'));
 /** The picture of a word: a member's face, an emoji, or a foot. */
 function Pic({ w, size }: { w: Word; size: number }) {
   if (w.nick) return <Avatar m={face(w)} size={size} />;
@@ -70,8 +71,19 @@ const fail = (e: any): string => e?.name === 'NotAllowedError' ? 'No tinc permí
           : e?.message === 'so' ? 'El so no arrenca. Torna a tocar el botó; si no, prova-ho a Safari o Chrome.'
             : e?.message === 'tall' ? 'S\'ha tallat el so a mitja gravació. Torna-hi sense sortir de la pàgina.'
               : e?.message === 'mut' ? 'No he sentit res. Mira si el micròfon està tapat o silenciat.' : `No s'ha pogut gravar (${e?.message || e?.name || e}).`;
-/** real = the game's own words and tricks (#/formatgets/noms); otherwise the voice test for friends, with other words (#/formatgets/veu). */
-export function VoicePage({ real: game = false }: { real?: boolean }) {
+/** «Els noms al ritme», the game: same rounds for everyone (seed), one score per level, the app judges and up to NOMS_CLAIMS crosses per level can be appealed.
+ * from = first level still to play · free = the trial page (any level, as many times as you like, nothing is saved). */
+export interface Official {
+  from: number; free?: boolean;
+  /** Opens the level (from here on, leaving loses it). Called again after a cut take: same round. null = it was already lost. */
+  start: (level: number) => Promise<NomsP | null>;
+  /** What counts if the player leaves before confirming. */ draft: (a: NomsA) => void;
+  submit: (level: number, a: NomsA) => Promise<number>;
+  end: () => void;
+}
+/** off = the game with its own words and tricks; otherwise the voice test for friends, with other words (#/formatgets/veu). */
+export function VoicePage({ off }: { off?: Official }) {
+  const game = !!off;
   const LEVELS = game ? REAL : TEST;
   const [step, setStep] = useState<'intro' | 'sound' | 'deaf' | 'pick' | 'train' | 'trained' | 'sing' | 'ask' | 'check' | 'end'>('intro');
   const [phones, setPhones] = useState(true);
@@ -84,11 +96,13 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [scores, setScores] = useState<Score[]>([]);
   const [copied, setCopied] = useState('');
-  const [turn, setTurn] = useState(0); // round to sing, or the one just sung
+  const [marks, setMarks] = useState<(number | null)[]>([null, null, null]); // official scores of this visit
+  const [claims, setClaims] = useState<number[]>([]); // crosses appealed
+  const [turn, setTurn] = useState(off?.from ?? 0); // round to sing, or the one just sung
   const [way, setWay] = useState(0); // sound route in use
   const [sel, setSel] = useState(-1); // face being checked
   const [heard, setHeard] = useState(-1); // face sounding now
-  const g = useRef({ c: null as AudioContext | null, stream: null as MediaStream | null, samples: [] as Sample[], train: null as Float32Array | null, take: null as Take | null, retry: 0, run: 0, done: false, ghosts: 0, rests: 0, snr: 0, stop: null as null | (() => void), src: null as AudioBufferSourceNode | null, out: null as AudioNode | null, el: null as HTMLAudioElement | null, loop: null as null | (() => void), way: 0, deaf: false, info: '' }).current;
+  const g = useRef({ c: null as AudioContext | null, stream: null as MediaStream | null, samples: [] as Sample[], train: null as Float32Array | null, take: null as Take | null, retry: 0, run: 0, words: null as null | ReturnType<typeof listen>['words'], again: 0, began: false, done: false, plan: null as Plan | null, ghosts: 0, rests: 0, snr: 0, stop: null as null | (() => void), src: null as AudioBufferSourceNode | null, out: null as AudioNode | null, el: null as HTMLAudioElement | null, loop: null as null | (() => void), way: 0, deaf: false, info: '' }).current;
 
   const WORDS = LEVELS[turn].words, name = (w: number) => (w < 0 ? 'res' : WORDS[w].say);
 
@@ -172,7 +186,8 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
       return to16k(x, c.sampleRate);
     } catch (e: any) {
       const m = fail(e);
-      release(); setErr(m); setStep(g.samples.length ? 'trained' : 'intro');
+      release(); setErr(m);
+      if (g.words) { setPlan(g.plan); setStep('ask'); } else setStep(g.samples.length ? 'trained' : 'intro');
       return null;
     } finally { setBusy(false); }
   };
@@ -183,14 +198,37 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
     if (!x) return;
     const r = learn(x, p.cells.map((c) => ({ t: p.at[c.beat], word: c.show })), p.rests.map((b) => p.at[b]), 60 / BPM, 4);
     if (r.bad.length) g.retry++;
-    g.train = x; g.samples = r.samples; setBad(r.bad); setStep('trained');
+    g.train = x; g.samples = r.samples; setBad(r.bad);
+    if (off && g.words && g.samples.length) assess(); else setStep('trained'); // recorded again after the round: the same round, judged again
+  };
+  /** The official game: marks the round just sung. */
+  const assess = (p: Plan = g.plan!) => {
+    const h = judge(g.words!, g.samples, 4, p.cells.map((c) => c.show), p.cells.map((c) => c.text));
+    const l = p.cells.map((c, i) => ({ c, h: h[i], real: h[i].heard }));
+    setPlan(p); setRows(l); setSel(-1); setClaims([]); window.scrollTo(0, 0);
+    const a = answer(l, []); off!.draft(a);
+    if (a.good === a.of) send(a); else setStep('ask');
+  };
+  const answer = (l: Row[], cl: number[]): NomsA => ({ good: l.filter((q) => q.h.heard === q.c.show).length + cl.length, of: l.length, ...(cl.length ? { claims: cl.length } : {}), ...(g.again ? { again: g.again } : {}) });
+  const send = async (a: NomsA) => {
+    setBusy(true); setErr('');
+    try { const n = await off!.submit(turn, a); g.words = null; g.again = 0; g.began = false; setMarks((m) => m.map((v, i) => (i === turn ? n : v))); setStep('end'); }
+    catch { setErr('No s\'ha pogut enviar el resultat. Mira la connexió i torna-hi: no surtis d\'aquesta pantalla.'); setStep('ask'); }
+    setBusy(false); window.scrollTo(0, 0);
   };
   const sing = async () => {
-    const p = round(LEVELS[turn]), x = await record(p, 'sing');
+    let p: Plan;
+    if (off) {
+      setBusy(true);
+      try { const q = await off.start(turn); if (!q) return; p = round(LEVELS[q.level], rng(q.seed)); } catch { setErr('No hi ha connexió. Torna-hi.'); return; } finally { setBusy(false); }
+      if (g.began) g.again++; g.began = true;
+    } else p = round(LEVELS[turn]);
+    const x = await record(p, 'sing');
     if (!x) return;
     const r = listen(x, p.cells.map((c) => p.at[c.beat]), p.rests.map((b) => p.at[b]), 60 / Math.max(...p.bpm), p.cells.map((c) => p.at[c.beat + 1] - p.at[c.beat]));
     g.ghosts = r.ghosts; g.rests = p.rests.length;
     g.done = false; g.take = { x, lag: r.lag }; g.snr = r.lv.voice - r.lv.bg;
+    if (off) { g.words = r.words; g.plan = p; return assess(p); }
     const h = judge(r.words, g.samples, 4, p.cells.map((c) => c.show), p.cells.map((c) => c.text));
     const l = p.cells.map((c, i) => ({ c, h: h[i], real: h[i].heard === c.show ? c.show : null }));
     setRows(l); setSel(-1); window.scrollTo(0, 0);
@@ -256,7 +294,7 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
     <div class="card stack tight">
       <div class="row small-gap"><b class="grow">Fila {r + 1}</b><button class="btn small" onClick={() => play(r * 8, r * 8 + 7)}>▶️ Escoltar la fila</button></div>
       <div class="voc-rev">{rows.slice(r * 8, r * 8 + 8).map((q, k) => {
-        const i = r * 8 + k, st = q.real === null ? 'open' : q.h.heard === q.real ? 'ok' : 'ko';
+        const i = r * 8 + k, st = off ? (claims.includes(i) ? 'open' : q.h.heard === q.c.show ? 'ok' : 'ko') : q.real === null ? 'open' : q.h.heard === q.real ? 'ok' : 'ko';
         return (
           <button id={'voc-' + i} class={st + (sel === i ? ' sel' : '') + (heard === i ? ' on' : '')} aria-label={`Fila ${r + 1}, cara ${k + 1}: tocava ${name(q.c.show)}, l'app ha sentit ${name(q.h.heard)}`} onClick={() => (edit ? pick(i) : play(i, i))}>
             <i>{st === 'open' ? '?' : st === 'ok' ? '✓' : '✗'}</i>
@@ -264,10 +302,17 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
             <small>Tocava</small><b>{name(q.c.show)}</b>
             {q.c.text !== q.c.show && <><small>Hi posava</small><b class="voc-red">{WORDS[q.c.text].say}</b></>}
             <small>App</small><b>{name(q.h.heard)}</b>
-            {q.real !== null && q.real !== q.c.show && <><small>Vas dir</small><b>{name(q.real)}</b></>}
+            {!off && q.real !== null && q.real !== q.c.show && <><small>Vas dir</small><b>{name(q.real)}</b></>}
           </button>);
       })}</div>
-      {edit && sel >= r * 8 && sel < r * 8 + 8 && (
+      {off && edit && sel >= r * 8 && sel < r * 8 + 8 && rows[sel].h.heard !== rows[sel].c.show && (
+        <div class="row small-gap voc-ask">
+          <button class="btn small" onClick={() => play(sel, sel)}>🔁 Repetir</button>
+          {claims.includes(sel) ? <button class="btn small grow" onClick={() => setClaims(claims.filter((x) => x !== sel))}>Desfer la reclamació</button>
+            : <button class="btn small primary grow" disabled={claims.length >= NOMS_CLAIMS} onClick={() => setClaims([...claims, sel])}>{claims.length >= NOMS_CLAIMS ? 'Ja n\'has reclamat 3' : <>✋ Vaig dir «{name(rows[sel].c.show)}»</>}</button>}
+        </div>
+      )}
+      {!off && edit && sel >= r * 8 && sel < r * 8 + 8 && (
         <div class="stack tight voc-ask">
           <div class="row small-gap"><b class="grow small">Cara {sel - r * 8 + 1}: què vas dir de veritat?</b><button class="btn small" onClick={() => play(sel, sel)}>🔁 Repetir</button></div>
           <div class="voc-pick">{[0, 1, 2, 3, -1].map((w) => <button class={'btn small' + (rows[sel].real === w ? ' primary' : '')} aria-pressed={rows[sel].real === w} onClick={() => settle(sel, w)}><span>{w < 0 ? 'Res' : WORDS[w].say}</span><small>{[w === rows[sel].c.show && 'tocava', w === rows[sel].h.heard && 'app'].filter(Boolean).join(' · ') || '\u00a0'}</small></button>)}</div>
@@ -277,16 +322,18 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
   const recording = step === 'train' || step === 'sing';
   return (
     <div class="page">
-      <Header title={game ? 'Els noms al ritme' : 'Prova de veu'} back={api.demo ? 'formatgets/super' : 'formatgets'} />
+      <Header title={game ? 'Els noms al ritme' : 'Prova de veu'} back={api.demo && (!off || off.free) ? 'formatgets/super' : 'formatgets'} />
       {err && <div class="card" style={{ borderColor: 'var(--red)' }} role="alert">{err}</div>}
       {step === 'intro' && (
         <div class="card stack center-text tv-intro">
           <span class="big">🎤</span><h2>{game ? 'Canta els noms al ritme' : 'Et reconeix la veu?'}</h2>
-          {game ? <p style={{ margin: 0 }}>Tres nivells. A cadascun, primer aprèn com dius els quatre noms i després els cantes al ritme.</p>
+          {game ? <p style={{ margin: 0 }}>Tres nivells. A cadascun, primer l'app aprèn com dius quatre noms i després els cantes al ritme. Cada nivell val <b>100 punts</b>: els noms que dius bé, al seu temps.</p>
             : <p style={{ margin: 0 }}>Un entrenament de <b>5 minuts</b> per comprovar que l'app t'entén. Té nota sobre 100, però <b>no compta per a res</b>. Les paraules no són les del joc de debò.</p>}
           <div class="row small-gap">{[true, false].map((v) => <button class={'btn grow' + (phones === v ? ' primary' : '')} aria-pressed={phones === v} onClick={() => setPhones(v)}>{v ? '🎧 Amb auriculars' : '🔊 Sense'}</button>)}</div>
           <p class="small muted" style={{ margin: 0 }}>{phones ? 'Posa\'t els auriculars ara. Millor amb cable: els Bluetooth poden empitjorar el micròfon.' : 'Puja el volum a la meitat i parla a un pam del mòbil.'}</p>
           {game && LEVELS.some((l) => l.words.some((w) => w.nick && !face(w)?.avatar_data)) && <p class="small" role="alert" style={{ margin: 0, color: 'var(--accent)' }}>⚠️ No veus les cares, i sense cares la prova no serveix. Entra primer a <a href="../">l'app oficial</a> <b>en aquest mateix navegador</b> i després torna a obrir aquest enllaç.</p>}
+          {off && !off.free && <div class="tv-warn"><b>⚠️ Cada nivell només es canta un cop</b><span class="small">Gravar la veu no compta i ho pots repetir. Quan comenci la ronda, si surts perds el nivell. Busca un lloc tranquil i obre-ho a Safari o Chrome si aquí no et deixa gravar.</span></div>}
+          {off && !off.free && <a class="btn block" href="#/formatgets/veu">🏋️ Entrenar amb altres paraules (il·limitat)</a>}
           <button class="btn primary block" disabled={busy} onClick={() => { g.deaf = false; check(0); }}>{busy ? '…' : '🎙️ Començar'}</button>
           <p class="small muted" style={{ margin: 0 }}>Et demanarà permís per al micròfon. La gravació no surt del teu mòbil i s'esborra en tancar la pàgina.</p>
           <p class="small muted" style={{ margin: 0 }}>Quan soni, digues cada {game ? 'nom quan s\'il·lumina la seva cara' : 'paraula quan s\'il·lumina el seu dibuix'}.</p>
@@ -311,6 +358,7 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
           <p style={{ margin: 0 }}>Copia això i envia-ho a l'Arnau: ens serveix per arreglar-ho.</p>
           <button class="btn primary block" onClick={copy}>📋 Copiar</button>{copied && <span class="small muted">{copied}</span>}
           <button class="btn block" disabled={busy} onClick={() => { g.deaf = false; check(0); }}>Tornar-hi</button>
+          {off && <button class="btn block" onClick={() => setStep('pick')}>👀 Jugar sense música, seguint la cara que s'il·lumina</button>}
         </div>
       )}
       {recording && plan && (
@@ -324,13 +372,13 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
             </div>
           ))}</div>
           <div class="voc-level"><i style={{ width: Math.min(100, Math.sqrt(level) * 220) + '%' }} /></div>
-          <button class="btn ghost block" onClick={() => { release(); setStep(g.samples.length ? 'trained' : 'intro'); }}>Parar</button>
+          {(!off || off.free || step === 'train') && <button class="btn ghost block" onClick={() => { release(); if (g.words) { setPlan(g.plan); setStep('ask'); } else setStep(g.samples.length ? 'trained' : 'intro'); }}>Parar</button>}
         </div>
       )}
       {step === 'pick' && (
         <div class="card stack tv-intro">
-          <b class="center-text">{game ? 'Tria el nivell' : 'Són tres proves. Fes-les en ordre.'}</b>
-          {LEVELS.map((q, k) => <button class={'btn block' + (k === 0 ? ' primary' : '')} style={{ textAlign: 'left' }} disabled={busy} onClick={() => { poke(); g.loop?.(); g.loop = null; train(k); }}><span>{q.emoji} <b>{q.name}</b><br /><small>{q.words.map((w) => w.say).join(', ')} · {q.about}</small></span></button>)}
+          <b class="center-text">{off ? off.free ? 'Tria el nivell' : `Nivell ${turn + 1} de 3` : 'Són tres proves. Fes-les en ordre.'}</b>
+          {LEVELS.map((q, k) => (off && !off.free && k !== turn ? null : <button class={'btn block' + (k === 0 || (off && !off.free) ? ' primary' : '')} style={{ textAlign: 'left' }} disabled={busy} onClick={() => { poke(); g.loop?.(); g.loop = null; train(k); }}><span>{q.emoji} <b>{q.name}</b><br /><small>{q.words.map((w) => w.say).join(', ')} · {q.about}</small></span></button>))}
           <span class="small muted center-text">Primer digues cada {game ? 'nom' : 'paraula'} quatre cops i un parell de files barrejades: així l'app aprèn la teva veu.</span>
         </div>
       )}
@@ -345,7 +393,44 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
           {!bad.length && <button class="btn ghost block" disabled={busy} onClick={() => train(turn)}>Tornar a gravar {game ? 'els noms' : 'les paraules'}</button>}
         </div>
       )}
-      {step === 'ask' && (
+      {off && step === 'ask' && (() => { const a = answer(rows, claims), miss = a.of - a.good; return (
+        <div class="card stack center-text tv-intro">
+          <span class="tv-score">{nomsScore(turn, a)}<small>/100</small></span>
+          <p style={{ margin: 0 }}><b>{a.good} de {a.of}</b> noms bé.{miss > 0 && <> L'app ha sentit {miss === 1 ? 'un error' : `${miss} errors`}.</>}</p>
+          {miss > a.of * 0.25 && !claims.length && <><p class="small" role="alert" style={{ margin: 0, color: 'var(--accent)' }}>⚠️ Són molts: potser l'app no t'ha après bé la veu. Pots tornar a gravar els quatre noms i et corregirà la mateixa ronda, sense tornar-la a cantar.</p>
+            <button class="btn block" disabled={busy} onClick={() => train(turn)}>🎙️ Gravar la veu i tornar a corregir</button></>}
+          <button class="btn primary block" disabled={busy} onClick={() => send(a)}>{busy ? '…' : '👍 D\'acord, envia-ho'}</button>
+          <button class="btn block" disabled={busy} onClick={() => { setStep('check'); window.scrollTo(0, 0); }}>🔍 Escoltar-ho i reclamar</button>
+          <span class="small muted">Si l'app t'ha entès malament, pots reclamar fins a {NOMS_CLAIMS} noms. Tothom veurà quants n'has reclamat.</span>
+        </div>); })()}
+      {off && step === 'check' && (
+        <>
+          <div class="card stack tight">
+            <b>Escolta't i reclama</b>
+            <span class="small">Toca una cara en vermell per sentir-te. Si vas dir el nom bo, reclama-la. Et queden <b>{NOMS_CLAIMS - claims.length}</b> reclamacions.</span>
+          </div>
+          {review(true)}
+          <button class="btn primary block" disabled={busy} onClick={() => send(answer(rows, claims))}>{busy ? '…' : `Enviar: ${nomsScore(turn, answer(rows, claims))}/100`}</button>
+        </>
+      )}
+      {off && step === 'end' && (() => { const a = answer(rows, claims), last = turn === LEVELS.length - 1, sum = marks.reduce<number>((t, v) => t + (v ?? 0), 0); return (
+        <>
+          <div class="card stack center-text tv-intro">
+            <b class="small muted">{LEVELS[turn].emoji} {LEVELS[turn].name}</b>
+            <span class="tv-score">{marks[turn]}<small>/100</small></span>
+            <b>{a.good === a.of ? 'Perfecte! 🎯' : `${a.good} de ${a.of} noms bé`}</b>
+            {marks.filter((v) => v !== null).length > 1 && <span class="small">{off.free ? 'Suma dels nivells fets' : 'Total fins ara'}: <b>{sum}</b>{last && off.from === 0 ? '/300' : ''}</span>}
+            {!last && <button class="btn primary block" disabled={busy} onClick={() => train(turn + 1)}>{busy ? '…' : <>{LEVELS[turn + 1].emoji} Següent: {LEVELS[turn + 1].name}</>}</button>}
+            {last && !off.free && <button class="btn primary block" onClick={off.end}>Veure la classificació ›</button>}
+            {off.free && <button class={'btn block' + (last ? ' primary' : '')} disabled={busy} onClick={sing}>🔁 Repetir el nivell</button>}
+            {off.free && <button class="btn block" disabled={busy} onClick={() => { setStep('pick'); window.scrollTo(0, 0); }}>Triar un altre nivell</button>}
+            {off.free && <button class="btn block" onClick={save}>💾 Baixar la gravació</button>}
+            {off.free && <span class="small muted">Pàgina de prova: no es desa res. El dia de veritat surt exactament aquesta ronda.</span>}
+          </div>
+          <div class="card stack tight"><b>Cara per cara</b><span class="small muted">✓ bé · ✗ malament{claims.length ? ' · ? reclamat' : ''}. Toca una cara per sentir-la.</span></div>
+          {review(false)}
+        </>); })()}
+      {!off && step === 'ask' && (
         <div class="card stack center-text tv-intro">
           <span class="tv-score">{mark(rows.length - left, rows.length)}<small>/100</small></span>
           <p style={{ margin: 0 }}>L'app creu que t'has equivocat en <b>{left}</b> {left === 1 ? 'cop' : 'cops'} de {rows.length}. És veritat?</p>
@@ -356,7 +441,7 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
           <button class="btn block" onClick={() => { setStep('check'); window.scrollTo(0, 0); }}>🔍 No ho tinc clar: escoltar-ho</button>
         </div>
       )}
-      {step === 'check' && (
+      {!off && step === 'check' && (
         <>
           <div class="card stack">
             <b>Qui té raó, tu o l'app?</b>
@@ -367,7 +452,7 @@ export function VoicePage({ real: game = false }: { real?: boolean }) {
           <button class="btn primary block" disabled={left > 0} onClick={() => finish(rows)}>{left ? `En falten ${left}` : 'Veure el resultat'}</button>
         </>
       )}
-      {step === 'end' && s && (
+      {!off && step === 'end' && s && (
         <>
           <div class="card stack center-text tv-intro">
             <b class="small muted">{LEVELS[turn].emoji} {LEVELS[turn].name}</b>

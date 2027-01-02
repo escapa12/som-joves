@@ -1,0 +1,822 @@
+[
+{
+"id": 1,
+"q": "Qui és el primer ministre del Regne Unit?",
+"a": "Andy Burnham",
+"w": [
+"Keir Starmer",
+"Rishi Sunak",
+"Wes Streeting"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 2,
+"q": "Qui és el canceller d'Alemanya?",
+"a": "Friedrich Merz",
+"w": [
+"Olaf Scholz",
+"Robert Habeck",
+"Markus Söder"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 3,
+"q": "Qui és el primer ministre del Canadà?",
+"a": "Mark Carney",
+"w": [
+"Justin Trudeau",
+"Pierre Poilievre",
+"Jagmeet Singh"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 4,
+"q": "Qui està al capdavant del govern del Japó?",
+"a": "Sanae Takaichi",
+"w": [
+"Shigeru Ishiba",
+"Fumio Kishida",
+"Shinjirō Koizumi"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 5,
+"q": "Qui és el primer ministre d'Israel?",
+"a": "Gadi Eisenkot",
+"w": [
+"Benjamin Netanyahu",
+"Yair Lapid",
+"Benny Gantz"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 6,
+"q": "Qui és el primer ministre d'Hongria?",
+"a": "Péter Magyar",
+"w": [
+"Viktor Orbán",
+"Péter Szijjártó",
+"Robert Fico"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 7,
+"q": "Qui presideix Mèxic?",
+"a": "Claudia Sheinbaum",
+"w": [
+"Andrés Manuel López Obrador",
+"Xóchitl Gálvez",
+"Marcelo Ebrard"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 8,
+"q": "Qui està al capdavant del govern d'Itàlia?",
+"a": "Giorgia Meloni",
+"w": [
+"Matteo Salvini",
+"Elly Schlein",
+"Mario Draghi"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 9,
+"q": "Qui presideix el Brasil?",
+"a": "Lula da Silva",
+"w": [
+"Jair Bolsonaro",
+"Flávio Bolsonaro",
+"Dilma Rousseff"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 10,
+"q": "Qui és el president de Xile?",
+"a": "José Antonio Kast",
+"w": [
+"Gabriel Boric",
+"Jeannette Jara",
+"Evelyn Matthei"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 11,
+"q": "Qui és el president de Colòmbia?",
+"a": "Abelardo de la Espriella",
+"w": [
+"Gustavo Petro",
+"Iván Cepeda",
+"Iván Duque"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 12,
+"q": "Qui presideix el Perú?",
+"a": "Keiko Fujimori",
+"w": [
+"Dina Boluarte",
+"Pedro Castillo",
+"Roberto Sánchez"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 13,
+"q": "Qui és el primer ministre dels Països Baixos?",
+"a": "Rob Jetten",
+"w": [
+"Mark Rutte",
+"Geert Wilders",
+"Dick Schoof"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 14,
+"q": "Qui és el primer ministre de França?",
+"a": "Sébastien Lecornu",
+"w": [
+"François Bayrou",
+"Michel Barnier",
+"Gabriel Attal"
+],
+"fins": "2027-04-15"
+},
+{
+"id": 15,
+"q": "Qui és el president de Polònia?",
+"a": "Karol Nawrocki",
+"w": [
+"Andrzej Duda",
+"Rafał Trzaskowski",
+"Lech Wałęsa"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 16,
+"q": "Qui és el president de Portugal?",
+"a": "António José Seguro",
+"w": [
+"Marcelo Rebelo de Sousa",
+"André Ventura",
+"António Costa"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 17,
+"q": "Qui és el primer ministre de Portugal?",
+"a": "Luís Montenegro",
+"w": [
+"António Costa",
+"André Ventura",
+"Pedro Nuno Santos"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 18,
+"q": "Qui és el primer ministre de Txèquia?",
+"a": "Andrej Babiš",
+"w": [
+"Petr Fiala",
+"Petr Pavel",
+"Robert Fico"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 19,
+"q": "Qui presideix Irlanda?",
+"a": "Catherine Connolly",
+"w": [
+"Michael D. Higgins",
+"Heather Humphreys",
+"Micheál Martin"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 20,
+"q": "Qui és el president de Corea del Sud?",
+"a": "Lee Jae-myung",
+"w": [
+"Yoon Suk-yeol",
+"Moon Jae-in",
+"Han Duck-soo"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 21,
+"q": "Qui és el president de Bolívia?",
+"a": "Rodrigo Paz",
+"w": [
+"Luis Arce",
+"Evo Morales",
+"Jorge Quiroga"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 22,
+"q": "Qui presideix Veneçuela des de la captura de Nicolás Maduro?",
+"a": "Delcy Rodríguez",
+"w": [
+"María Corina Machado",
+"Edmundo González",
+"Diosdado Cabello"
+],
+"fins": "2027-04-30"
+},
+{
+"id": 23,
+"q": "Qui és el president de Síria?",
+"a": "Ahmed al-Sharaa",
+"w": [
+"Baixar al-Assad",
+"Mazloum Abdi",
+"Riad Hijab"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 24,
+"q": "Qui és el rei de Noruega?",
+"a": "Haakon VIII",
+"w": [
+"Harald V",
+"Olav V",
+"Frederic X"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 25,
+"q": "Qui és el rei de Dinamarca?",
+"a": "Frederic X",
+"w": [
+"Cristià XI",
+"Haakon VIII",
+"Carles XVI Gustau"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 26,
+"q": "Qui és el líder suprem de l'Iran?",
+"a": "Mojtaba Khamenei",
+"w": [
+"Ali Khamenei",
+"Masoud Pezeshkian",
+"Hassan Rouhani"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 27,
+"q": "Qui és el president de l'Argentina?",
+"a": "Javier Milei",
+"w": [
+"Alberto Fernández",
+"Sergio Massa",
+"Mauricio Macri"
+],
+"fins": "2027-10-20"
+},
+{
+"id": 28,
+"q": "Qui és el president de l'Uruguai?",
+"a": "Yamandú Orsi",
+"w": [
+"Luis Lacalle Pou",
+"Álvaro Delgado",
+"Tabaré Vázquez"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 29,
+"q": "Qui és el cap de govern d'Andorra?",
+"a": "Xavier Espot",
+"w": [
+"Antoni Martí",
+"Jaume Bartumeu",
+"Albert Pintat"
+],
+"fins": "2027-02-28"
+},
+{
+"id": 30,
+"q": "Qui presideix el Parlament de Catalunya?",
+"a": "Josep Rull",
+"w": [
+"Anna Erra",
+"Laura Borràs",
+"Roger Torrent"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 31,
+"q": "Qui presideix el Congrés dels Diputats?",
+"a": "Cayetana Álvarez de Toledo",
+"w": [
+"Francina Armengol",
+"Meritxell Batet",
+"Cuca Gamarra"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 32,
+"q": "Qui és l'alcalde de Barcelona?",
+"a": "Jaume Collboni",
+"w": [
+"Xavier Trias",
+"Ada Colau",
+"Ernest Maragall"
+],
+"fins": "2027-05-15"
+},
+{
+"id": 33,
+"q": "Qui és el president de Romania?",
+"a": "Nicușor Dan",
+"w": [
+"Klaus Iohannis",
+"George Simion",
+"Călin Georgescu"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 34,
+"q": "Qui és el primer ministre d'Austràlia?",
+"a": "Anthony Albanese",
+"w": [
+"Scott Morrison",
+"Peter Dutton",
+"Malcolm Turnbull"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 35,
+"q": "Qui és el president d'Indonèsia?",
+"a": "Prabowo Subianto",
+"w": [
+"Joko Widodo",
+"Ferdinand Marcos Jr.",
+"Anwar Ibrahim"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 36,
+"q": "Qui és el primer ministre de Grècia?",
+"a": "Kyriakos Mitsotakis",
+"w": [
+"Alexis Tsipras",
+"Iannis Varufakis",
+"Andonis Samaràs"
+],
+"fins": "2027-04-30"
+},
+{
+"id": 37,
+"q": "Qui és el president de Finlàndia?",
+"a": "Alexander Stubb",
+"w": [
+"Sauli Niinistö",
+"Petteri Orpo",
+"Sanna Marin"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 38,
+"q": "Qui és el secretari general de l'OTAN?",
+"a": "Mark Rutte",
+"w": [
+"Jens Stoltenberg",
+"Ben Wallace",
+"Kaja Kallas"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 39,
+"q": "Qui presideix el Consell Europeu?",
+"a": "António Costa",
+"w": [
+"Charles Michel",
+"Ursula von der Leyen",
+"Roberta Metsola"
+],
+"fins": "2027-05-15"
+},
+{
+"id": 40,
+"q": "Qui és el gran duc de Luxemburg?",
+"a": "Guillem V",
+"w": [
+"Enric",
+"Joan",
+"Lluís"
+],
+"fins": "2027-12-31"
+},
+{
+"id": 101,
+"q": "Com es deia el papa Lleó XIV abans de ser papa?",
+"a": "Robert Prevost",
+"w": [
+"Pietro Parolin",
+"Matteo Zuppi",
+"Luis Antonio Tagle"
+]
+},
+{
+"id": 102,
+"q": "Qui va ser secretari general de l'ONU fins al desembre del 2026?",
+"a": "António Guterres",
+"w": [
+"Ban Ki-moon",
+"Kofi Annan",
+"Rafael Grossi"
+]
+},
+{
+"id": 103,
+"q": "Quin país va adoptar l'euro l'1 de gener del 2026?",
+"a": "Bulgària",
+"w": [
+"Romania",
+"Croàcia",
+"Polònia"
+]
+},
+{
+"id": 104,
+"q": "Qui va guanyar el Nobel de la Pau del 2026?",
+"a": "Navi Pillay",
+"w": [
+"María Corina Machado",
+"Greta Thunberg",
+"Volodímir Zelenski"
+]
+},
+{
+"id": 105,
+"q": "Qui va guanyar el Nobel de Literatura del 2026?",
+"a": "Anne Carson",
+"w": [
+"Margaret Atwood",
+"László Krasznahorkai",
+"Haruki Murakami"
+]
+},
+{
+"id": 106,
+"q": "Quin partit va ser primera força a Catalunya a les generals del 29 de novembre del 2026?",
+"a": "PSC",
+"w": [
+"ERC",
+"Junts",
+"PP"
+]
+},
+{
+"id": 107,
+"q": "En quin parc va parlar Carles Puigdemont el dia que va tornar a Catalunya, el desembre del 2026?",
+"a": "Parc de la Ciutadella",
+"w": [
+"Parc del Fòrum",
+"Parc de Montjuïc",
+"Parc de Joan Miró"
+]
+},
+{
+"id": 108,
+"q": "Quants anys va passar Carles Puigdemont a l'exili?",
+"a": "9",
+"w": [
+"7",
+"8",
+"11"
+]
+},
+{
+"id": 109,
+"q": "Quant fa d'alçada la torre de Jesús de la Sagrada Família?",
+"a": "172,5 m",
+"w": [
+"162,5 m",
+"182,5 m",
+"152,5 m"
+]
+},
+{
+"id": 110,
+"q": "Quin país va guanyar Eurovisió 2026?",
+"a": "Bulgària",
+"w": [
+"Finlàndia",
+"Israel",
+"Suècia"
+]
+},
+{
+"id": 111,
+"q": "Quina missió va fer volar astronautes al voltant de la Lluna l'abril del 2026?",
+"a": "Artemis II",
+"w": [
+"Artemis I",
+"Gateway I",
+"Apollo 18"
+]
+},
+{
+"id": 112,
+"q": "Qui va ser la primera persona del món amb una fortuna d'un bilió de dòlars?",
+"a": "Elon Musk",
+"w": [
+"Jeff Bezos",
+"Larry Ellison",
+"Jensen Huang"
+]
+},
+{
+"id": 113,
+"q": "Quina empresa d'Elon Musk va sortir a borsa el juny del 2026?",
+"a": "SpaceX",
+"w": [
+"Neuralink",
+"The Boring Company",
+"xAI"
+]
+},
+{
+"id": 114,
+"q": "Quin pas marítim va bloquejar l'Iran el 2026?",
+"a": "Estret d'Ormuz",
+"w": [
+"Canal de Suez",
+"Bab al-Mandeb",
+"Estret del Bòsfor"
+]
+},
+{
+"id": 115,
+"q": "Quin país va deixar l'OPEP el maig del 2026?",
+"a": "Emirats Àrabs Units",
+"w": [
+"Kuwait",
+"Aràbia Saudita",
+"Iraq"
+]
+},
+{
+"id": 116,
+"q": "Què va passar a les eleccions de mig mandat dels Estats Units del 2026?",
+"a": "Els demòcrates van guanyar les dues cambres",
+"w": [
+"Els republicans van guanyar les dues cambres",
+"Els demòcrates només van guanyar el Senat",
+"Els republicans només van guanyar el Senat"
+]
+},
+{
+"id": 117,
+"q": "Quin mes del 2026 va sortir a la venda «GTA VI»?",
+"a": "Novembre",
+"w": [
+"Maig",
+"Setembre",
+"Desembre"
+]
+},
+{
+"id": 118,
+"q": "Quina ciutat va acollir els Jocs d'hivern del 2026 amb Cortina d'Ampezzo?",
+"a": "Milà",
+"w": [
+"Torí",
+"Innsbruck",
+"Bolzano"
+]
+},
+{
+"id": 119,
+"q": "Quin dia va ser l'eclipsi total de Sol del 2026?",
+"a": "12 d'agost",
+"w": [
+"2 d'agost",
+"21 d'agost",
+"12 de juliol"
+]
+},
+{
+"id": 120,
+"q": "A quina línia de Rodalies va ser l'accident de Gelida del gener del 2026?",
+"a": "R4",
+"w": [
+"R1",
+"R2",
+"R3"
+]
+},
+{
+"id": 121,
+"q": "Quin problema va centrar la vaga general de l'11 de novembre del 2026 a Catalunya?",
+"a": "L'habitatge",
+"w": [
+"Les pensions",
+"La sanitat",
+"L'educació"
+]
+},
+{
+"id": 122,
+"q": "Quina va ser la paraula de l'any 2026 del diccionari d'Oxford?",
+"a": "Slopaganda",
+"w": [
+"Rage bait",
+"Brain rot",
+"Maxxing"
+]
+},
+{
+"id": 123,
+"q": "Quina malaltia dels animals va fer tancar Collserola el març del 2026?",
+"a": "Pesta porcina africana",
+"w": [
+"Grip aviària",
+"Llengua blava",
+"Dermatosi nodular"
+]
+},
+{
+"id": 124,
+"q": "Contra qui va guanyar Lula les eleccions brasileres del 2026?",
+"a": "Flávio Bolsonaro",
+"w": [
+"Jair Bolsonaro",
+"Tarcísio de Freitas",
+"Fernando Haddad"
+]
+},
+{
+"id": 125,
+"q": "Quants anys seguits havia governat Viktor Orbán quan va perdre, l'abril del 2026?",
+"a": "16",
+"w": [
+"8",
+"12",
+"20"
+]
+},
+{
+"id": 126,
+"q": "Quina proposta van rebutjar els islandesos en referèndum l'agost del 2026?",
+"a": "Reprendre les negociacions amb la UE",
+"w": [
+"Sortir de l'OTAN",
+"Abolir la caça de balenes",
+"Adoptar la corona danesa"
+]
+},
+{
+"id": 127,
+"q": "Quin expresident de la Generalitat va morir el desembre del 2026?",
+"a": "Pasqual Maragall",
+"w": [
+"Jordi Pujol",
+"José Montilla",
+"Artur Mas"
+]
+},
+{
+"id": 128,
+"q": "Amb quin país va signar la UE un acord de lliure comerç el desembre del 2026?",
+"a": "Índia",
+"w": [
+"Indonèsia",
+"Austràlia",
+"Tailàndia"
+]
+},
+{
+"id": 129,
+"q": "Quin telescopi espacial va llançar la NASA l'agost del 2026?",
+"a": "Nancy Grace Roman",
+"w": [
+"James Webb",
+"Euclid",
+"Vera C. Rubin"
+]
+},
+{
+"id": 130,
+"q": "Quina sonda va arribar el 2026 a un dia llum de la Terra?",
+"a": "Voyager 1",
+"w": [
+"Voyager 2",
+"New Horizons",
+"Pioneer 10"
+]
+},
+{
+"id": 131,
+"q": "Quin altre microestat va signar l'acord d'associació amb la UE alhora que Andorra?",
+"a": "San Marino",
+"w": [
+"Mònaco",
+"Liechtenstein",
+"El Vaticà"
+]
+},
+{
+"id": 132,
+"q": "Quin país va acollir la COP31, el 2026?",
+"a": "Turquia",
+"w": [
+"Austràlia",
+"Brasil",
+"Egipte"
+]
+},
+{
+"id": 133,
+"q": "Quin càrrec ocupa una dona per primer cop des del gener del 2026?",
+"a": "Arquebisbe de Canterbury",
+"w": [
+"Secretària general de l'ONU",
+"Presidenta del BCE",
+"Presidenta d'Islàndia"
+]
+},
+{
+"id": 134,
+"q": "Quants diputats calen per tenir majoria absoluta al Congrés espanyol?",
+"a": "176",
+"w": [
+"175",
+"180",
+"186"
+]
+},
+{
+"id": 135,
+"q": "Qui va dimitir com a primer ministre britànic el juny del 2026?",
+"a": "Keir Starmer",
+"w": [
+"Rishi Sunak",
+"Boris Johnson",
+"Liz Truss"
+]
+},
+{
+"id": 136,
+"q": "Quina eina va anunciar OpenAI que tancava el març del 2026?",
+"a": "Sora",
+"w": [
+"Codex",
+"Whisper",
+"ChatGPT"
+]
+},
+{
+"id": 137,
+"q": "Quants anys feia de la mort de Gaudí el 2026?",
+"a": "100",
+"w": [
+"75",
+"125",
+"150"
+]
+},
+{
+"id": 138,
+"q": "Quin dictador derrocat va ser condemnat a mort en absència l'agost del 2026?",
+"a": "Baixar al-Assad",
+"w": [
+"Omar al-Baixir",
+"Ben Ali",
+"Iahya Jammeh"
+]
+}
+]

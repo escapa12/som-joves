@@ -7,7 +7,8 @@
 "Fluor",
 "Fòsfor",
 "Fermi"
-]
+],
+"easy": true
 },
 {
 "id": 2,
@@ -17,7 +18,8 @@
 "186",
 "256",
 "306"
-]
+],
+"easy": true
 },
 {
 "id": 3,
@@ -67,7 +69,8 @@
 "Saturn",
 "Neptú",
 "Urà"
-]
+],
+"easy": true
 },
 {
 "id": 8,
@@ -77,7 +80,8 @@
 "Venus",
 "Mart",
 "la Terra"
-]
+],
+"easy": true
 },
 {
 "id": 9,
@@ -87,7 +91,8 @@
 "6",
 "7",
 "4"
-]
+],
+"easy": true
 },
 {
 "id": 10,
@@ -97,7 +102,8 @@
 "4",
 "6",
 "3"
-]
+],
+"easy": true
 },
 {
 "id": 11,
@@ -107,7 +113,8 @@
 "Salvador Dalí",
 "Joan Miró",
 "Antoni Tàpies"
-]
+],
+"easy": true
 },
 {
 "id": 12,
@@ -117,7 +124,8 @@
 "Lluís Domènech i Montaner",
 "Josep Puig i Cadafalch",
 "Ildefons Cerdà"
-]
+],
+"easy": true
 },
 {
 "id": 13,
@@ -137,7 +145,8 @@
 "Oxigen",
 "Nitrogen",
 "Metà"
-]
+],
+"easy": true
 },
 {
 "id": 15,
@@ -157,7 +166,8 @@
 "1500",
 "1488",
 "1512"
-]
+],
+"easy": true
 },
 {
 "id": 17,
@@ -167,7 +177,8 @@
 "1988",
 "1996",
 "1990"
-]
+],
+"easy": true
 },
 {
 "id": 18,
@@ -177,7 +188,8 @@
 "Isaac Newton",
 "Niels Bohr",
 "Max Planck"
-]
+],
+"easy": true
 },
 {
 "id": 19,
@@ -187,7 +199,8 @@
 "5",
 "7",
 "8"
-]
+],
+"easy": true
 },
 {
 "id": 20,
@@ -217,7 +230,8 @@
 "6",
 "10",
 "12"
-]
+],
+"easy": true
 },
 {
 "id": 23,
@@ -227,7 +241,8 @@
 "Països Baixos",
 "Alemanya",
 "Brasil"
-]
+],
+"easy": true
 },
 {
 "id": 24,
@@ -237,7 +252,8 @@
 "França",
 "Croàcia",
 "Marroc"
-]
+],
+"easy": true
 },
 {
 "id": 25,
@@ -247,7 +263,8 @@
 "Fórmula 1",
 "Ciclisme",
 "Ral·li"
-]
+],
+"easy": true
 },
 {
 "id": 26,
@@ -257,7 +274,8 @@
 "1.240",
 "1.640",
 "1.400"
-]
+],
+"easy": true
 },
 {
 "id": 27,
@@ -267,7 +285,8 @@
 "El lleó",
 "L'antílop",
 "La llebre"
-]
+],
+"easy": true
 },
 {
 "id": 28,
@@ -277,7 +296,8 @@
 "Anglès",
 "Castellà",
 "Hindi"
-]
+],
+"easy": true
 },
 {
 "id": 29,
@@ -307,7 +327,8 @@
 "Aldous Huxley",
 "Ray Bradbury",
 "H. G. Wells"
-]
+],
+"easy": true
 },
 {
 "id": 32,
@@ -317,7 +338,8 @@
 "Mèxic",
 "Sudan",
 "Líbia"
-]
+],
+"easy": true
 },
 {
 "id": 33,
@@ -327,7 +349,8 @@
 "Ag",
 "Or",
 "Go"
-]
+],
+"easy": true
 },
 {
 "id": 34,
@@ -337,7 +360,8 @@
 "Vitamina A",
 "Vitamina C",
 "Vitamina B12"
-]
+],
+"easy": true
 },
 {
 "id": 35,
@@ -357,7 +381,8 @@
 "1944",
 "1946",
 "1939"
-]
+],
+"easy": true
 },
 {
 "id": 37,
@@ -367,7 +392,8 @@
 "Buzz Aldrin",
 "Iuri Gagarin",
 "Michael Collins"
-]
+],
+"easy": true
 },
 {
 "id": 38,
@@ -377,7 +403,8 @@
 "Atlàntic",
 "Índic",
 "Àrtic"
-]
+],
+"easy": true
 },
 {
 "id": 39,
@@ -397,7 +424,8 @@
 "13",
 "11",
 "12"
-]
+],
+"easy": true
 },
 {
 "id": 41,
@@ -417,7 +445,8 @@
 "Rafael",
 "Miquel Àngel",
 "Botticelli"
-]
+],
+"easy": true
 },
 {
 "id": 43,
@@ -437,7 +466,8 @@
 "Louis Pasteur",
 "Marie Curie",
 "Robert Koch"
-]
+],
+"easy": true
 },
 {
 "id": 45,
@@ -477,7 +507,8 @@
 "24 de juny",
 "11 de setembre",
 "23 de juny"
-]
+],
+"easy": true
 },
 {
 "id": 49,
@@ -487,7 +518,8 @@
 "Steven Spielberg",
 "Ridley Scott",
 "Christopher Nolan"
-]
+],
+"easy": true
 },
 {
 "id": 50,
@@ -497,7 +529,8 @@
 "The Rolling Stones",
 "Queen",
 "Pink Floyd"
-]
+],
+"easy": true
 },
 {
 "id": 51,
@@ -537,7 +570,8 @@
 "Los Angeles",
 "Tòquio",
 "Londres"
-]
+],
+"easy": true
 },
 {
 "id": 55,
@@ -547,7 +581,8 @@
 "5",
 "7",
 "4"
-]
+],
+"easy": true
 },
 {
 "id": 56,
@@ -567,7 +602,8 @@
 "Agatha Christie",
 "Edgar Allan Poe",
 "Charles Dickens"
-]
+],
+"easy": true
 },
 {
 "id": 58,
@@ -577,7 +613,8 @@
 "Steve Jobs",
 "Steve Wozniak",
 "Larry Page"
-]
+],
+"easy": true
 },
 {
 "id": 59,
@@ -587,7 +624,8 @@
 "2",
 "3",
 "6"
-]
+],
+"easy": true
 },
 {
 "id": 60,
@@ -607,7 +645,8 @@
 "Lope de Vega",
 "Francisco de Quevedo",
 "Calderón de la Barca"
-]
+],
+"easy": true
 },
 {
 "id": 62,
@@ -627,7 +666,8 @@
 "1713",
 "1701",
 "1640"
-]
+],
+"easy": true
 },
 {
 "id": 64,
@@ -647,7 +687,8 @@
 "Pròxima Centauri",
 "Sírius",
 "Betelgeuse"
-]
+],
+"easy": true
 },
 {
 "id": 66,
@@ -687,6 +728,456 @@
 "4",
 "6",
 "3"
+]
+},
+{
+"id": 70,
+"q": "En quin any va esclatar la Revolució Francesa?",
+"a": "1789",
+"w": [
+"1776",
+"1804",
+"1815"
+]
+},
+{
+"id": 71,
+"q": "Qui va pintar «Les senyoretes del carrer d'Avinyó»?",
+"a": "Pablo Picasso",
+"w": [
+"Joan Miró",
+"Ramon Casas",
+"Santiago Rusiñol"
+]
+},
+{
+"id": 72,
+"q": "Qui va escriure «Així parlà Zaratustra»?",
+"a": "Friedrich Nietzsche",
+"w": [
+"Arthur Schopenhauer",
+"Immanuel Kant",
+"G. W. F. Hegel"
+]
+},
+{
+"id": 73,
+"q": "Quina guerra va tancar el tractat de Versalles del 1919?",
+"a": "La Primera Guerra Mundial",
+"w": [
+"La guerra francoprussiana",
+"La guerra de Crimea",
+"La guerra dels Balcans"
+]
+},
+{
+"id": 74,
+"q": "Quina institució va presidir Enric Prat de la Riba des del 1914?",
+"a": "La Mancomunitat",
+"w": [
+"La Generalitat",
+"El Parlament",
+"L'Ateneu Barcelonès"
+]
+},
+{
+"id": 75,
+"q": "Qui va projectar el Palau de la Música Catalana?",
+"a": "Lluís Domènech i Montaner",
+"w": [
+"Antoni Gaudí",
+"Josep Puig i Cadafalch",
+"Josep Maria Jujol"
+]
+},
+{
+"id": 76,
+"q": "Qui va projectar la Casa Amatller, al passeig de Gràcia?",
+"a": "Josep Puig i Cadafalch",
+"w": [
+"Antoni Gaudí",
+"Lluís Domènech i Montaner",
+"Enric Sagnier"
+]
+},
+{
+"id": 77,
+"q": "En quin any va ser la Setmana Tràgica de Barcelona?",
+"a": "1909",
+"w": [
+"1902",
+"1917",
+"1923"
+]
+},
+{
+"id": 78,
+"q": "Quin imperi va governar Solimà el Magnífic?",
+"a": "L'otomà",
+"w": [
+"El persa",
+"El mogol",
+"El bizantí"
+]
+},
+{
+"id": 79,
+"q": "En quin any va caure Constantinoble en mans dels otomans?",
+"a": "1453",
+"w": [
+"1204",
+"1492",
+"1517"
+]
+},
+{
+"id": 80,
+"q": "Qui va escriure «El príncep», el tractat de política del segle XVI?",
+"a": "Nicolau Maquiavel",
+"w": [
+"Thomas Hobbes",
+"Jean-Jacques Rousseau",
+"Montesquieu"
+]
+},
+{
+"id": 81,
+"q": "Qui va escriure «Guerra i pau»?",
+"a": "Lev Tolstoi",
+"w": [
+"Fiódor Dostoievski",
+"Anton Txékhov",
+"Nikolai Gógol"
+]
+},
+{
+"id": 82,
+"q": "Qui va escriure «La metamorfosi»?",
+"a": "Franz Kafka",
+"w": [
+"Albert Camus",
+"Thomas Mann",
+"Hermann Hesse"
+]
+},
+{
+"id": 83,
+"q": "Qui va escriure «Solitud»?",
+"a": "Víctor Català",
+"w": [
+"Mercè Rodoreda",
+"Narcís Oller",
+"Montserrat Roig"
+]
+},
+{
+"id": 84,
+"q": "Qui va escriure «Pedra de tartera»?",
+"a": "Maria Barbal",
+"w": [
+"Carme Riera",
+"Imma Monsó",
+"Mercè Rodoreda"
+]
+},
+{
+"id": 85,
+"q": "Qui va escriure «Incerta glòria»?",
+"a": "Joan Sales",
+"w": [
+"Pere Calders",
+"Salvador Espriu",
+"Josep Pla"
+]
+},
+{
+"id": 86,
+"q": "Qui va escriure «El quadern gris»?",
+"a": "Josep Pla",
+"w": [
+"Salvador Espriu",
+"Josep Maria de Sagarra",
+"J. V. Foix"
+]
+},
+{
+"id": 87,
+"q": "Qui va pintar «La noia de la perla»?",
+"a": "Johannes Vermeer",
+"w": [
+"Rembrandt",
+"Jan van Eyck",
+"Peter Paul Rubens"
+]
+},
+{
+"id": 88,
+"q": "Qui va pintar «El jardí de les delícies»?",
+"a": "El Bosch",
+"w": [
+"Pieter Brueghel el Vell",
+"Albrecht Dürer",
+"Jan van Eyck"
+]
+},
+{
+"id": 89,
+"q": "Qui va esculpir «El pensador»?",
+"a": "Auguste Rodin",
+"w": [
+"Gian Lorenzo Bernini",
+"Constantin Brâncuși",
+"Aristides Maillol"
+]
+},
+{
+"id": 90,
+"q": "Qui va compondre «La flauta màgica»?",
+"a": "Wolfgang Amadeus Mozart",
+"w": [
+"Gioachino Rossini",
+"Richard Wagner",
+"Franz Schubert"
+]
+},
+{
+"id": 91,
+"q": "Qui va compondre l'òpera «Aida»?",
+"a": "Giuseppe Verdi",
+"w": [
+"Giacomo Puccini",
+"Gioachino Rossini",
+"Georges Bizet"
+]
+},
+{
+"id": 92,
+"q": "Qui va compondre l'òpera «Carmen»?",
+"a": "Georges Bizet",
+"w": [
+"Giuseppe Verdi",
+"Charles Gounod",
+"Manuel de Falla"
+]
+},
+{
+"id": 93,
+"q": "Quin músic va fer famós «El cant dels ocells» arreu del món?",
+"a": "Pau Casals",
+"w": [
+"Jordi Savall",
+"Gaspar Cassadó",
+"Isaac Albéniz"
+]
+},
+{
+"id": 94,
+"q": "Qui era el déu grec del vi?",
+"a": "Dionís",
+"w": [
+"Hermes",
+"Hefest",
+"Apol·lo"
+]
+},
+{
+"id": 95,
+"q": "Com es deia Atena a la mitologia romana?",
+"a": "Minerva",
+"w": [
+"Juno",
+"Diana",
+"Vesta"
+]
+},
+{
+"id": 96,
+"q": "Quant va durar la guerra dels Cent Anys?",
+"a": "116 anys",
+"w": [
+"100 anys",
+"99 anys",
+"108 anys"
+]
+},
+{
+"id": 97,
+"q": "Qui va ser l'últim tsar de Rússia?",
+"a": "Nicolau II",
+"w": [
+"Alexandre III",
+"Alexandre II",
+"Pau I"
+]
+},
+{
+"id": 98,
+"q": "Qui va ser el primer emperador romà?",
+"a": "August",
+"w": [
+"Juli Cèsar",
+"Neró",
+"Tiberi"
+]
+},
+{
+"id": 99,
+"q": "Qui va ser la primera dona del món que va ser primera ministra (Ceilan, 1960)?",
+"a": "Sirimavo Bandaranaike",
+"w": [
+"Indira Gandhi",
+"Golda Meir",
+"Benazir Bhutto"
+]
+},
+{
+"id": 100,
+"q": "Quina moneda tenia Portugal abans de l'euro?",
+"a": "L'escut",
+"w": [
+"El real",
+"La lira",
+"La dracma"
+]
+},
+{
+"id": 101,
+"q": "Quina és la tercera lletra de l'alfabet grec?",
+"a": "Gamma",
+"w": [
+"Delta",
+"Beta",
+"Èpsilon"
+]
+},
+{
+"id": 102,
+"q": "Quin any és MCMLXXXIV?",
+"a": "1984",
+"w": [
+"1974",
+"1986",
+"1964"
+]
+},
+{
+"id": 103,
+"q": "Què estudia la numismàtica?",
+"a": "Les monedes",
+"w": [
+"Els segells",
+"Els escuts",
+"Els nombres"
+]
+},
+{
+"id": 104,
+"q": "Qui va fundar la Companyia de Jesús (els jesuïtes)?",
+"a": "Ignasi de Loiola",
+"w": [
+"Francesc Xavier",
+"Domènec de Guzmán",
+"Ramon de Penyafort"
+]
+},
+{
+"id": 105,
+"q": "Qui era l'esposa de Ramon Berenguer IV, que va unir Catalunya i Aragó?",
+"a": "Peronella",
+"w": [
+"Maria de Montpeller",
+"Violant d'Hongria",
+"Elionor de Castella"
+]
+},
+{
+"id": 106,
+"q": "A quina illa va morir Napoleó?",
+"a": "Santa Helena",
+"w": [
+"Elba",
+"Còrsega",
+"Malta"
+]
+},
+{
+"id": 107,
+"q": "Quin país va ser el primer a aprovar el vot de les dones, el 1893?",
+"a": "Nova Zelanda",
+"w": [
+"Finlàndia",
+"Regne Unit",
+"Estats Units"
+]
+},
+{
+"id": 108,
+"q": "Quin president dels Estats Units va dimitir pel cas Watergate?",
+"a": "Richard Nixon",
+"w": [
+"Gerald Ford",
+"Lyndon B. Johnson",
+"Jimmy Carter"
+]
+},
+{
+"id": 109,
+"q": "En quin any van assassinar John F. Kennedy?",
+"a": "1963",
+"w": [
+"1961",
+"1965",
+"1968"
+]
+},
+{
+"id": 110,
+"q": "En quin any va ser la Revolució dels Clavells?",
+"a": "1974",
+"w": [
+"1968",
+"1976",
+"1978"
+]
+},
+{
+"id": 111,
+"q": "Quin rei va abolir les institucions catalanes amb el decret de Nova Planta?",
+"a": "Felip V",
+"w": [
+"Felip IV",
+"Carles III",
+"Ferran VII"
+]
+},
+{
+"id": 112,
+"q": "Qui va escriure la lletra actual d'«Els Segadors»?",
+"a": "Emili Guanyavents",
+"w": [
+"Jacint Verdaguer",
+"Joan Maragall",
+"Àngel Guimerà"
+]
+},
+{
+"id": 113,
+"q": "De quin color és la camisa dels Castellers de Vilafranca?",
+"a": "Verda",
+"w": [
+"Vermella",
+"Blava",
+"Rosa"
+]
+},
+{
+"id": 114,
+"q": "A quina ciutat se celebra la Patum?",
+"a": "Berga",
+"w": [
+"Solsona",
+"Manresa",
+"Vic"
 ]
 }
 ]

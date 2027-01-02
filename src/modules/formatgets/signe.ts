@@ -1,6 +1,7 @@
 // «El signe perdut» (prototype, demo only): a ▢ b = r, draw the missing sign. Inspired by the sign game of Brain Training (Nintendo DS).
 // Pure logic: the 20 operations and the reading of what's drawn. UI in SignePage.tsx.
 import { rng } from './milio';
+import { SIGNE_PENALTY } from './logic';
 
 export type Op = '+' | '−' | '×' | '÷';
 export const OPS: Op[] = ['+', '−', '×', '÷'];
@@ -8,7 +9,7 @@ export interface Sum { a: number; b: number; r: number; op: Op }
 export const N_SUMS = 20;
 /** The 20 operations of the day, the same for everyone. Change the text to get another set. */
 export const OFFICIAL_SEED = 'oficial-1';
-/** ms added per mistake */ export const PENALTY = 3000;
+/** ms added per mistake */ export const PENALTY = SIGNE_PENALTY;
 
 export const calc = (a: number, b: number, op: Op) => (op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b);
 /** Every sign that makes it true: a valid operation has just one (2 ▢ 2 = 4 is out). */

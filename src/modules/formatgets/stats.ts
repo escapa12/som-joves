@@ -70,11 +70,12 @@ export const AWARDS: AwardDef[] = [
   { id: 'seny:mvp', kind: 'coneixement', title: 'El Cervell', emoji: '🧠', what: 'millor mitjana diària de Seny', get: (m) => m.seny.dailyAvg, n: (m) => m.seny.days, tie: (m) => m.seny.avgMsHit, show: (v) => `${fmt1(v)} encerts per dia` },
   catDef('coneixement', 'lexic', 'El Pompeu Fabra', '✍️', 'el que en sap més de lèxic'),
   catDef('coneixement', 'ciencia', 'El Nobel', '🧪', 'el que en sap més de ciències'),
-  catDef('coneixement', 'geo', 'El Geògraf', '🌍', 'el que en sap més de geografia'),
+  catDef('coneixement', 'actualitat', 'El Telenotícies', '📰', "el que està més al dia de l'actualitat"),
   catDef('coneixement', 'general', "L'Enciclopèdia", '📚', 'el que en sap més de cultura general'),
   catDef('coneixement', 'esports', 'El Cruyff', '⚽', "el que en sap més d'esports"),
   catDef('coneixement', 'cultura', 'El Crític', '🎬', 'el que en sap més de música, cinema i literatura'),
   catDef('coneixement', 'mates', 'La Calculadora', '🧮', 'el rei de les mates (prova retirada, premi per sempre)'),
+  catDef('coneixement', 'geo', 'El Geògraf', '🌍', 'el que en sap més de geografia (prova retirada, premi per sempre)'),
   { id: 'seny:speed', kind: 'coneixement', title: 'El Llamp', emoji: '⚡', what: 'el més ràpid encertant', get: (m) => m.seny.avgMsHit, n: (m) => Object.values(m.seny.cats).reduce((a, c) => a + c.correct, 0), lowWins: true, show: (v) => `${fmt1(v / 1000)} s per encert` },
   { id: 'rauxa:mvp', kind: 'sensorial', title: 'La Bèstia', emoji: '🔥', what: 'millor mitjana diària de Rauxa', get: (m) => m.rauxa.dailyAvg, n: (m) => m.rauxa.days, show: (v) => `${Math.round(v)}/${SENS_ROUNDS * 100} per dia` },
   catDef('sensorial', 'ovelles', 'El Comptapolles', '🍆', 'el que compta millor polles'),
@@ -99,8 +100,8 @@ export function awards(stats: MemberStats[]): Award[] {
   });
 }
 
-/** Matemàtiques became Ciències on SCI_FROM: a new category that starts from zero; the maths results stay, closed, at the end. */
-export const SENY_COLS: TvCat[] = [...KNOW_CATS, 'mates'];
+/** Matemàtiques became Ciències on SCI_FROM: a new category that starts from zero; the maths results stay, closed, at the end. The same with Geografia → Actualitat on ACT_FROM. */
+export const SENY_COLS: TvCat[] = [...KNOW_CATS, 'geo', 'mates'];
 export const RAUXA_COLS: TvGame[] = GAMES;
 
 // ───────────── detailed stats of one prova (a Seny category or a Rauxa game) ─────────────

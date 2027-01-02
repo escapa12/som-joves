@@ -13,6 +13,12 @@ const bank = (table: string, rows: { id: number; q: string; a: string; w: string
   rows.map((r) => `  (${r.id}, ${q(r.q)}, ${q(r.a)}, ${arr(r.w)})`).join(',\n') +
   `\non conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w;\n`;
 
+// with the extra columns: easy (never asked) and fins (last day it can be asked)
+const bank2 = (table: string, rows: { id: number; q: string; a: string; w: string[]; easy?: boolean; fins?: string }[], col: 'easy' | 'fins') =>
+  `insert into ${table}(id, q, a, w, ${col}) values\n` +
+  rows.map((r) => `  (${r.id}, ${q(r.q)}, ${q(r.a)}, ${arr(r.w)}, ${col === 'easy' ? !!r.easy : r.fins ? `date ${q(r.fins)}` : 'null::date'})`).join(',\n') +
+  `\non conflict (id) do update set q = excluded.q, a = excluded.a, w = excluded.w, ${col} = excluded.${col};\n`;
+
 const places = read('paisos.json') as { iso: string; country: string; capital: string; country_alts: string[]; capital_alts: string[]; de: string }[];
 const placesSql =
   'insert into tv_places(iso, country, capital, de, country_acc, capital_acc) values\n' +
@@ -27,7 +33,7 @@ const flagsSql =
 
 const BEGIN = '-- >>> tv_bank (generat per scripts/gen-formatgets-sql.ts a partir de src/modules/formatgets/bank/*.json: no editar a mà)\n';
 const END = '-- <<< tv_bank\n';
-const block = BEGIN + bank('tv_lexic', read('lexic.json')) + bank('tv_general', read('general.json')) + bank('tv_esports', read('esports.json')) + bank('tv_cultura', read('cultura.json')) + bank('tv_ciencia', read('ciencia.json')) + placesSql + flagsSql + END;
+const block = BEGIN + bank('tv_lexic', read('lexic.json')) + bank2('tv_general', read('general.json'), 'easy') + bank('tv_esports', read('esports.json')) + bank2('tv_cultura', read('cultura.json'), 'easy') + bank('tv_ciencia', read('ciencia.json')) + bank2('tv_actualitat', read('actualitat.json'), 'fins') + placesSql + flagsSql + END;
 
 const path = new URL('../supabase/schema.sql', import.meta.url);
 const sql = readFileSync(path, 'utf8');

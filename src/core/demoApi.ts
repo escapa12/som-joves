@@ -1,10 +1,11 @@
 // Demo backend: everything in this browser (localStorage). Used when no Supabase env is configured.
+import { genSums, signs } from '../modules/formatgets/signe';
 import { fallTo, type MAct, type MExtra, type MState, type MView } from '../modules/formatgets/milio';
 import type { Api, MeetupDraft } from './api';
 import { BANK } from '../modules/enquesta/bank';
 import { TD_BANK } from '../modules/tierdia/bank';
 import type { AppData, Attendance, AuditEntry, EqDay, EqQueued, EqState, PushSub, TierComment, TdState, TdDay, TdQueued, TdResult, Placements, Tier, FsVote, FsVoteDraft, FsVoteFilter, Member, NmMatch, TierGame, TvState, TvItem, TvAnswer, TvPlay, TvReveal, TvDay, TvData, TvStatRow, TvRoundRow } from './types';
-import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, SCI_SUMS, pick, genFlags, scoreSensorial, paperAttempts, isPaperData, isUntimed, setSuperAlias, superDef, PAPER_THROWS, PAPER_TRIES, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
+import { checkKnow, dayKind, genChoice, genGeo, genMath, genSensorial, GAMES, knowCats, SCI_SUMS, pick, genFlags, scoreSensorial, paperAttempts, isPaperData, isUntimed, isSenyGame, signeResult, NOMS_OF, NOMS_SEEDS, SIGNE_LOST, setSuperAlias, superDef, PAPER_THROWS, PAPER_TRIES, GRACE_MS, type KnowItem, type KnowSecret, type TvKind } from '../modules/formatgets/logic';
 
 interface DemoState extends AppData {
   me: string | null;
@@ -95,6 +96,8 @@ function fakeSens(it: { data: TvData }): unknown {
   if (game === 'split') return Math.round((p.target + n() * 0.09) * 1000) / 1000;
   if (game === 'track') return Math.round(p.land + n() * 110);
   if (game === 'paperera') return Array.from({ length: 10 }, (_, k) => { const p = 0.75 - k * 0.06; return Math.random() < p ? { in: true, v: 'in', n: 1 } : { in: Math.random() < p * 0.7, v: 'x', n: 2 }; });
+  if (game === 'signe') return { ms: 24000 + Math.random() * 30000, given: p.sums.map((s: any) => (Math.random() < 0.93 ? signs(s.a, s.b, s.r)[0] : '?')) };
+  if (game === 'noms') return { good: Math.round(NOMS_OF[p.level] * (1 - Math.random() * (0.08 + p.level * 0.09))), of: NOMS_OF[p.level], claims: Math.random() < 0.2 ? 1 : 0 };
   if (game === 'mida') return p.cm * Math.exp((n() + n()) * 0.3);
   return Math.round(2000 + Math.random() * 11000);
 }
@@ -108,10 +111,10 @@ function fakePlay(it: { data: TvData; secret: KnowSecret | null }) {
     return { answer: { right, status: left ? 'left' : 'lost', used, picks: [...Array(right).fill(-1), ...(left ? [] : [-2])], extra: left && Math.random() < 0.6 ? [Math.random() < 0.5 ? -1 : -2] : [] }, correct: null, score: left ? right : fallTo(right), ms: 180000 };
   }
   const answer = know ? fakeAnswer(it, ok) : fakeSens(it);
-  return { answer, correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial(game, (it.data as any).params, answer).score, ms: isPaperData(it.data) ? paperAttempts(answer) : ms };
+  return { answer, correct: know ? ok : null, score: know ? (ok ? 1 : 0) : scoreSensorial(game, (it.data as any).params, answer).score, ms: isPaperData(it.data) ? paperAttempts(answer) : game === 'signe' ? signeResult((it.data as any).params, answer as any).total : ms };
 }
 /** Points of the Rauxa test (p2 of the board). */
-const inP2 = (data: TvData) => !('input' in data) && (data as any).game !== 'milio';
+const inP2 = (data: TvData) => !('input' in data) && !isSenyGame(data);
 
 /** Board times: ms = answer time (paper bin excluded), t2 = paper bin attempts (its play's ms; 20 if not played). */
 function tvTimes(items: { data: TvData }[], ps: ({ ms: number | null } | undefined)[]) {
@@ -528,20 +531,23 @@ export class DemoApi implements Api {
   private async tvEnsure(day: string, force?: { kind: TvKind; as?: string }) {
     let d = this.tvD.find((x) => x.day === day);
     if (d) return d;
-    const { LEXIC, GENERAL, ESPORTS, CULTURA, CIENCIA, PLACES } = await import('../modules/formatgets/bank');
+    const { LEXIC, GENERAL, ESPORTS, CULTURA, CIENCIA, ACTUALITAT, PLACES } = await import('../modules/formatgets/bank');
     const again = this.tvD.find((x) => x.day === day); // created by a concurrent call while importing
     if (again) return again;
     const r = Math.random;
     const kind = force?.kind ?? dayKind(day);
     const items: { data: TvData; secret: KnowSecret | null }[] = [];
     if (kind === 'coneixement') {
-      const BANKS = { lexic: LEXIC, general: GENERAL, esports: ESPORTS, cultura: CULTURA, ciencia: CIENCIA } as const;
+      const BANKS = { lexic: LEXIC, general: GENERAL, esports: ESPORTS, cultura: CULTURA, ciencia: CIENCIA, actualitat: ACTUALITAT.filter((q) => !q.fins || q.fins >= day) } as const;
       // demo: today already has the 6 questions (to try them before 2026-12-17); seeded past days keep their real count
       for (const cat of knowCats(day < this.madrid() ? day : undefined)) {
         const g = cat === 'ciencia' && r() < SCI_SUMS ? genMath(r, 'ciencia') : cat in BANKS ? genChoice(r, cat as keyof typeof BANKS, pick(r, BANKS[cat as keyof typeof BANKS]))
           : cat === 'mates' ? genMath(r) : genGeo(r, pick(r, PLACES));
         items.push({ data: g.item, secret: g.secret });
       }
+    } else if (kind === 'super' && superDef(force?.as ?? day).senyTest === 'signe') {
+      items.push({ data: { game: 'signe', limit_s: SIGNE_LOST / 1000, params: { sums: genSums('dia-' + r()).map(({ a, b, r }) => ({ a, b, r })) } } as any, secret: null });
+      NOMS_SEEDS.forEach((seed, level) => items.push({ data: { game: 'noms', params: { level, seed } }, secret: null }));
     } else if (kind === 'super' && superDef(force?.as ?? day).senyTest === 'milio') {
       const { MIDA_QS, midaParams } = await import('../modules/formatgets/mida');
       items.push({ data: { game: 'milio', params: {} as any }, secret: null }); // its questions are made when the game starts
@@ -576,7 +582,7 @@ export class DemoApi implements Api {
       const who = others.filter(() => Math.random() < (k === 0 ? 0.35 : 0.7)).filter((id) => k > 0 || id !== this.s.me);
       if (demoSuper && this.s.me) {
         if (!who.includes(this.s.me)) who.push(this.s.me);
-        d.items.forEach((it, idx) => this.tvP.push({ day, idx, member_id: this.s.me!, started: Date.now() - 1200, answered: Date.now(),
+        d.items.forEach((it, idx) => this.tvP.push(!('input' in it.data) && !isPaperData(it.data) ? { day, idx, member_id: this.s.me!, started: Date.now(), answered: Date.now(), ...fakePlay(it) } : { day, idx, member_id: this.s.me!, started: Date.now() - 1200, answered: Date.now(),
           answer: 'input' in it.data ? (it.secret as any).answer : Array.from({ length: 10 }, () => ({ in: true, v: 'in', n: 1 })),
           correct: 'input' in it.data ? true : null, score: 'input' in it.data ? 1 : 10, ms: 'input' in it.data ? 1200 : PAPER_THROWS }));
       }
@@ -630,6 +636,7 @@ export class DemoApi implements Api {
       const res = scoreSensorial((it.data as any).game, (it.data as any).params, answer);
       score = res.score; expected = res.expected;
       if ((it.data as any).game === 'paperera') ms = paperAttempts(answer);
+      if ((it.data as any).game === 'signe') ms = signeResult((it.data as any).params, answer as any).total;
     }
     Object.assign(p!, { answered: Date.now(), answer, correct, score, ms }); this.save();
     return { score, correct, ms, timeout, expected };
@@ -751,6 +758,7 @@ export class DemoApi implements Api {
     for (const m of rivals) d.items.forEach((it, idx) => this.tvP.push({ day, idx, member_id: m, started: Date.now(), answered: Date.now(), ...fakePlay(it) }));
     // demo shortcut: my flags already answered (about 7 of 10 right), so the next test is the paper bin
     if (skipFlags && kind === 'super') d.items.forEach((it, idx) => {
+      if (isSenyGame(it.data) && (it.data as any).game === 'signe') this.tvP.push({ day, idx, member_id: this.s.me!, started: Date.now(), answered: Date.now(), ...fakePlay(it) });
       if (!('input' in it.data)) return;
       const ok = Math.random() < 0.7, ms = Math.round(2000 + Math.random() * 4000);
       this.tvP.push({ day, idx, member_id: this.s.me!, started: Date.now() - ms, answered: Date.now(), answer: fakeAnswer(it, ok), correct: ok, score: ok ? 1 : 0, ms });
